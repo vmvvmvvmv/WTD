@@ -63,7 +63,7 @@
             {
               "name": "TodayWidget",
               "label": "웨더투두 오늘",
-              "description": "현재 기온, 시간대별 날씨, 미세먼지, 오늘 일정",
+              "description": "지금 날씨와 미세먼지, 다음 일정과 옮기기 추천",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,

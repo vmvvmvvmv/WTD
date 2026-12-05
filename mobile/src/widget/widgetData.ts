@@ -1,50 +1,29 @@
 import { getOptionalCurrentDust } from '../api/dustEndpoints';
+import { evaluateCalendarEventRisk } from '../components/calendar/calendarRiskEvaluator';
 import { isDateInEventRange } from '../components/calendar/calendarUtils';
 import { weatherIconKind, type WeatherIconKind } from '../components/shared/WeatherIcon';
 import { getAirQualityGrade, getAirQualityMeta, type AirQualityGrade } from '../features/airQuality/airQualityGrade';
 import { fetchDashboardWeather } from '../features/dashboard/dashboardService';
 import { loadStoredAppState } from '../storage/appStorage';
-import type { CalendarEvent } from '../types/calendar';
 import type { CurrentDustItem } from '../types/dust';
-import type { WeatherHourlyItem } from '../types/weather';
 import { toIsoDate } from '../utils/date';
 import { toNumber } from '../utils/format';
-
-export type WidgetHour = {
-  kind: WeatherIconKind;
-  rainProbability?: number;
-  temperature?: number;
-  timeLabel: string;
-};
+import { pickNextEvent, shortRegionLabel, widgetRiskLine, widgetSuggestionLine } from './widgetSummary';
 
 export type WidgetData = {
   dustGrade: AirQualityGrade;
   dustLabel: string;
-  dustValue?: number;
-  events: CalendarEvent[];
-  hours: WidgetHour[];
+  measuredLabel: string;
+  nextEvent?: { riskLine: string; suggestionLine: string; title: string };
   regionLabel: string;
   temperature?: number;
   weatherKind: WeatherIconKind;
-  weatherLabel: string;
 };
 
-const HOUR_STEP = 3;
-const HOUR_COUNT = 5;
-
-// 지금부터 3시간 간격으로 5칸(지금, +3시, ... +12시)을 고릅니다. 예보가 모자라면 있는 만큼만 보여 줍니다.
-function pickHours(items: WeatherHourlyItem[]): WidgetHour[] {
-  return Array.from({ length: HOUR_COUNT }, (_, index) => items[index * HOUR_STEP])
-    .flatMap((item, index) => {
-      if (!item) return [];
-      const time = item.hour?.slice(0, 5) || item.measuredAt?.slice(11, 16) || '';
-      return [{
-        kind: weatherIconKind(item.label),
-        rainProbability: toNumber(item.rain_probability),
-        temperature: toNumber(item.temperature),
-        timeLabel: index === 0 ? '지금' : `${Number(time.slice(0, 2))}시`,
-      }];
-    });
+// "2026-12-06T02:00:00" → "02:00 기준". 측정 시각이 없으면 비워 둔다.
+function measuredLabel(measuredAt?: string) {
+  const time = measuredAt?.match(/(\d{2}:\d{2})/)?.[1];
+  return time ? `${time} 기준` : '';
 }
 
 // 위젯 갱신 때마다 실행됩니다. 일부 요청이 실패해도 나머지는 보여 주려고 항목별로 따로 받습니다.
@@ -53,11 +32,8 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
   const region = state.selectedRegion ?? state.gpsRegion;
   if (!region) return null;
 
-  const today = toIsoDate(new Date());
-  const events = state.calendarEvents
-    .filter((event) => isDateInEventRange(today, event))
-    .sort((a, b) => a.time.localeCompare(b.time));
-
+  const now = new Date();
+  const today = toIsoDate(now);
   const [weatherResult, dustResult] = await Promise.allSettled([
     fetchDashboardWeather(region, today, []),
     getOptionalCurrentDust(region),
@@ -67,15 +43,26 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
   const dustValue = toNumber(dustItem?.pm10Value);
   const weatherData = weatherResult.status === 'fulfilled' ? weatherResult.value : null;
   const weather = weatherData?.weather;
+
+  const event = pickNextEvent(state.calendarEvents.filter((item) => isDateInEventRange(today, item)), today, now);
+  // 앱 일정 화면과 같은 판단(현재 지역 기준)을 쓴다. 장소별 예보까지는 받지 않는다.
+  const risk = event && evaluateCalendarEventRisk(event, {
+    currentPm10: dustValue,
+    todayDateLabel: today,
+    weather,
+    weatherItems: weatherData?.hourlyItems,
+  });
   return {
     dustGrade: getAirQualityGrade('pm10', dustValue),
     dustLabel: getAirQualityMeta('pm10', dustValue).label,
-    dustValue,
-    events,
-    hours: pickHours(weatherData?.hourlyItems ?? []),
-    regionLabel: region.label || region.region,
+    measuredLabel: measuredLabel(weather?.measured_at),
+    nextEvent: event && risk ? {
+      riskLine: widgetRiskLine(risk),
+      suggestionLine: widgetSuggestionLine(risk),
+      title: `${event.time} ${event.title}`,
+    } : undefined,
+    regionLabel: shortRegionLabel(region.label || region.region),
     temperature: weather?.temperature,
     weatherKind: weatherIconKind(weather?.label, weather?.windSpeed),
-    weatherLabel: weather?.label ?? '',
   };
 }

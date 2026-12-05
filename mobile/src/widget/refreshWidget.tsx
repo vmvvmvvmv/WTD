@@ -2,10 +2,10 @@
 export async function refreshWidget() {
   try {
     const { requestWidgetUpdate } = require('react-native-android-widget') as typeof import('react-native-android-widget');
-    const { TodayWidget, WIDGET_NAME } = require('./TodayWidget') as typeof import('./TodayWidget');
+    const { renderTodayWidget, WIDGET_NAME } = require('./TodayWidget') as typeof import('./TodayWidget');
     const { loadWidgetData } = require('./widgetData') as typeof import('./widgetData');
     await requestWidgetUpdate({
-      renderWidget: async () => <TodayWidget data={await loadWidgetData().catch(() => null)} />,
+      renderWidget: async () => renderTodayWidget(await loadWidgetData().catch(() => null)),
       widgetName: WIDGET_NAME,
     });
   } catch {
