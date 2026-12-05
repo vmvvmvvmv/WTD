@@ -47,4 +47,10 @@ export const outfitStyles = StyleSheet.create({
   weatherAlertBody: { flex: 1 },
   weatherAlertTitle: { color: semanticColors.weather.caution.tone, fontSize: 13, fontWeight: '700' },
   weatherAlertDetail: { color: textColors.secondary, fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 2 },
+  feedbackRow: { gap: 6, marginTop: 10 },
+  feedbackQuestion: { color: textColors.secondary, fontSize: 12, fontWeight: '700' },
+  feedbackButtons: { flexDirection: 'row', gap: 6 },
+  feedbackButton: { alignItems: 'center', borderColor: token.border, borderRadius: 8, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 44 },
+  feedbackButtonText: { color: token.accent, fontSize: 12, fontWeight: '700' },
+  feedbackDone: { color: textColors.muted, fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 10 },
 });

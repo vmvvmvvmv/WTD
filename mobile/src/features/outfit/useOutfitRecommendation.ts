@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiHttpError, postDailyOutfitRecommendation, postOutfitRecommendation } from '../../api/dustEndpoints';
 import type { CalendarEvent } from '../../types/calendar';
 import type { OutfitRecommendation, OutfitSensitivity } from '../../types/outfit';
+import { useOutfitFeedback } from './useOutfitFeedback';
 import { clearCachedOutfit, getCachedOutfit, getLastOutfit, outfitCacheKeyForEvents, setCachedOutfit } from './outfitCache';
 
 export type OutfitLoadStatus = 'idle' | 'loading' | 'ready' | 'error' | 'unavailable';
@@ -18,7 +19,8 @@ export function useOutfitRecommendation({ enabled, events, sensitivity }: {
   events: CalendarEvent[];
   sensitivity: OutfitSensitivity;
 }) {
-  const key = useMemo(() => outfitCacheKeyForEvents(events, sensitivity), [events, sensitivity]);
+  const { comfortOffset } = useOutfitFeedback();
+  const key = useMemo(() => outfitCacheKeyForEvents(events, sensitivity, comfortOffset), [comfortOffset, events, sensitivity]);
   // 결과가 어느 요청(일정·체감 성향)의 것인지 함께 둔다. 일정이 바뀌면 새 결과가 올 때까지 이전 일정의 추천을 보여 주지 않는다.
   const [resultEntry, setResultEntry] = useState<{ key: string; value: OutfitRecommendation } | null>(() => {
     const cached = getCachedOutfit(key);
@@ -50,8 +52,8 @@ export function useOutfitRecommendation({ enabled, events, sensitivity }: {
     const load = async () => {
       try {
         const next = events.length > 1
-          ? await postDailyOutfitRecommendation({ events, sensitivity, signal: controller.signal })
-          : await postOutfitRecommendation({ event: events[0], sensitivity, signal: controller.signal });
+          ? await postDailyOutfitRecommendation({ comfortOffset, events, sensitivity, signal: controller.signal })
+          : await postOutfitRecommendation({ comfortOffset, event: events[0], sensitivity, signal: controller.signal });
         if (!mounted) return;
         setResultEntry({ key, value: next });
         setCachedOutfit(key, next);
@@ -83,7 +85,7 @@ export function useOutfitRecommendation({ enabled, events, sensitivity }: {
       controller.abort();
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [enabled, events, key, retryVersion, sensitivity]);
+  }, [comfortOffset, enabled, events, key, retryVersion, sensitivity]);
 
   const retry = useCallback(() => {
     autoRetryAttemptRef.current = 0;

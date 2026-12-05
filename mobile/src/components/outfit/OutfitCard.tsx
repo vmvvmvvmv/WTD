@@ -16,8 +16,11 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { buildOutfitWeatherAlert } from '../../features/outfit/outfitWeatherAlert';
+import type { OutfitFeedbackValue } from '../../features/outfit/outfitFeedback';
+import { recordOutfitFeedback, useOutfitFeedback } from '../../features/outfit/useOutfitFeedback';
 import { useOutfitRecommendation } from '../../features/outfit/useOutfitRecommendation';
 import type { CalendarEvent } from '../../types/calendar';
+import { toIsoDate } from '../../utils/date';
 import type { OutfitFigure, OutfitRecommendation, OutfitSensitivity } from '../../types/outfit';
 import { MustHaveIcon, OutfitIcon } from './OutfitIcon';
 import { OUTFIT_MOTION } from './motion';
@@ -173,6 +176,47 @@ export function OutfitCard({ figure, onRetry, result, showBothFigures = false, s
   );
 }
 
+const FEEDBACK_OPTIONS: { label: string; value: OutfitFeedbackValue }[] = [
+  { label: '추웠어요', value: 'cold' },
+  { label: '딱 좋았어요', value: 'ok' },
+  { label: '더웠어요', value: 'hot' },
+];
+
+function comfortOffsetText(offset: number) {
+  if (offset < 0) return `앞으로 ${-offset}도만큼 더 따뜻하게 추천할게요.`;
+  if (offset > 0) return `앞으로 ${offset}도만큼 더 가볍게 추천할게요.`;
+  return '지금 추천 기준이 잘 맞아요.';
+}
+
+// 하루 한 번 답을 받는다. 답은 최근 5일치로 개인 보정 온도가 되어 다음 추천부터 반영된다.
+function OutfitFeedbackRow() {
+  const { comfortOffset, todayValue } = useOutfitFeedback();
+  if (todayValue) {
+    return <Text style={outfitStyles.feedbackDone}>답해 주셔서 고마워요. {comfortOffsetText(comfortOffset)}</Text>;
+  }
+  return (
+    <View style={outfitStyles.feedbackRow}>
+      <Text style={outfitStyles.feedbackQuestion}>오늘 옷차림 어땠어요?</Text>
+      <View style={outfitStyles.feedbackButtons}>
+        {FEEDBACK_OPTIONS.map((option) => (
+          <Pressable
+            accessibilityLabel={`옷차림 피드백: ${option.label}`}
+            accessibilityRole="button"
+            key={option.value}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              recordOutfitFeedback(option.value);
+            }}
+            style={outfitStyles.feedbackButton}
+          >
+            <Text style={outfitStyles.feedbackButtonText}>{option.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function OutfitCardContainer({ enabled, event, events, fallbackLocation, figure, sensitivity, showBothFigures = false }: {
   enabled: boolean;
   event?: CalendarEvent;
@@ -195,7 +239,12 @@ export function OutfitCardContainer({ enabled, event, events, fallbackLocation, 
   const { result, retry, status } = useOutfitRecommendation({ enabled, events: resolvedEvents, sensitivity });
   if (!enabled || status === 'idle') return null;
   if (status === 'loading' && !result) return <OutfitSkeleton />;
-  if (result) return <OutfitCard figure={figure} onRetry={retry} result={result} showBothFigures={showBothFigures} showRetry={status === 'error'} />;
+  if (result) {
+    const card = <OutfitCard figure={figure} onRetry={retry} result={result} showBothFigures={showBothFigures} showRetry={status === 'error'} />;
+    // 지나간 하루를 묻는 것이라 오늘 일정의 추천에만 붙인다.
+    if (resolvedEvents[0]?.date !== toIsoDate(new Date())) return card;
+    return <View>{card}<OutfitFeedbackRow /></View>;
+  }
   return (
     <View style={outfitStyles.empty}>
       <OutfitIcon activityType={resolvedEvents[0]?.activityType ?? 'outdoor'} size={25} />

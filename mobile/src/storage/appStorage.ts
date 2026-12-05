@@ -17,6 +17,7 @@ import {
   MAP_RECENT_SEARCHES_STORAGE_KEY,
   NOTIFICATION_SETTINGS_STORAGE_KEY,
   NOTIFICATION_TOKEN_STORAGE_KEY,
+  OUTFIT_FEEDBACK_STORAGE_KEY,
   OUTFIT_SETTINGS_STORAGE_KEY,
   SELECTED_REGION_STORAGE_KEY,
   TUTORIAL_SEEN_STORAGE_KEY,
@@ -132,6 +133,19 @@ export async function loadMemoHistory(): Promise<string[]> {
 
 export function saveMemoHistory(history: string[]) {
   return saveString(MEMO_HISTORY_STORAGE_KEY, JSON.stringify(history));
+}
+
+// 옷차림 피드백(추웠어요/딱 좋았어요/더웠어요). 이 휴대폰에만 저장합니다.
+export async function loadOutfitFeedback(): Promise<unknown> {
+  try {
+    return JSON.parse((await safeGet(OUTFIT_FEEDBACK_STORAGE_KEY)) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+export function saveOutfitFeedback(entries: unknown) {
+  return saveJson(OUTFIT_FEEDBACK_STORAGE_KEY, entries);
 }
 
 // 홈 배너 위 '오늘 일정' 띠를 열어 두었는지. 처음엔 닫힘.

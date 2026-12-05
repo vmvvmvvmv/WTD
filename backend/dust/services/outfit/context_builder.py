@@ -26,6 +26,8 @@ class OutfitRequest:
     city: str
     region: str
     sensitivity: str
+    # 사용자의 옷차림 피드백(추웠어요/더웠어요)으로 앱이 계산한 개인 보정 온도. 체감온도에 더한다.
+    comfort_offset: int = 0
 
 
 def _coordinate(value: Any, minimum: float, maximum: float) -> float | None:
@@ -52,6 +54,23 @@ def _date_time(value: Any, field: str):
     return parsed
 
 
+MAX_COMFORT_OFFSET = 3
+
+
+def _comfort_offset(value: Any) -> int:
+    if value in (None, ""):
+        return 0
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise OutfitContextError("개인 보정 온도는 정수여야 합니다.")
+    try:
+        result = int(value)
+    except ValueError as exc:
+        raise OutfitContextError("개인 보정 온도는 정수여야 합니다.") from exc
+    if abs(result) > MAX_COMFORT_OFFSET:
+        raise OutfitContextError(f"개인 보정 온도는 -{MAX_COMFORT_OFFSET}~{MAX_COMFORT_OFFSET}도여야 합니다.")
+    return result
+
+
 def build_outfit_request(payload: dict[str, Any]) -> OutfitRequest:
     start = _date_time(payload.get("start"), "start")
     end = _date_time(payload["end"], "end") if payload.get("end") else start + timedelta(hours=2)
@@ -74,4 +93,5 @@ def build_outfit_request(payload: dict[str, Any]) -> OutfitRequest:
         city=str(payload.get("city") or "")[:40],
         region=str(payload.get("region") or "")[:80],
         sensitivity=sensitivity,
+        comfort_offset=_comfort_offset(payload.get("comfort_offset")),
     )

@@ -25,6 +25,6 @@ def recommend_outfit(payload: dict) -> dict:
     if snapshot.get("feels_avg") is None:
         raise OutfitDataUnavailable("날씨 데이터가 부족해 옷차림을 추천하기 어려워요.")
     occasion = classify_occasion(request.title)
-    rule_result = build_rule_result(snapshot, activity_type=request.activity_type, sensitivity=request.sensitivity, occasion=occasion)
+    rule_result = build_rule_result(snapshot, activity_type=request.activity_type, sensitivity=request.sensitivity, occasion=occasion, comfort_offset=request.comfort_offset)
     generated_at = timezone.now()
     return _base_response(rule_result, generated_at, generated_at + CACHE_TTL)
