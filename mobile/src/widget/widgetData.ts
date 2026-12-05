@@ -8,14 +8,16 @@ import { loadStoredAppState } from '../storage/appStorage';
 import type { CurrentDustItem } from '../types/dust';
 import { toIsoDate } from '../utils/date';
 import { toNumber } from '../utils/format';
-import { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskLine, widgetSuggestionLine, type WidgetBackground } from './widgetSummary';
+import type { WidgetIconName } from './widgetIcons';
+import { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskIcon, widgetRiskLine, widgetSuggestionLine, widgetWeatherIcon, type WidgetBackground } from './widgetSummary';
 
 export type WidgetData = {
   background: WidgetBackground;
   dustLabel: string;
-  nextEvent?: { riskLine: string; suggestionLine: string; time: string; title: string };
+  nextEvent?: { riskIcon: WidgetIconName; riskLine: string; suggestionLine: string; time: string; title: string };
   regionLabel: string;
   temperature?: number;
+  weatherIcon: WidgetIconName;
   weatherLabel: string;
 };
 
@@ -45,10 +47,13 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weather,
     weatherItems: weatherData?.hourlyItems,
   });
+  const kind = weatherIconKind(weather?.label, weather?.windSpeed);
+  const background = widgetBackground(kind, now.getHours());
   return {
-    background: widgetBackground(weatherIconKind(weather?.label, weather?.windSpeed), now.getHours()),
+    background,
     dustLabel: getAirQualityMeta('pm10', dustValue).label,
     nextEvent: event && risk ? {
+      riskIcon: widgetRiskIcon(risk),
       riskLine: widgetRiskLine(risk),
       suggestionLine: widgetSuggestionLine(risk),
       time: event.time,
@@ -56,6 +61,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     } : undefined,
     regionLabel: shortRegionLabel(region.label || region.region),
     temperature: weather?.temperature,
+    weatherIcon: widgetWeatherIcon(kind, background),
     weatherLabel: weather?.label ?? '',
   };
 }

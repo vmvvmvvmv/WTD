@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskLine, widgetSuggestionLine } = await import('./widgetSummary.ts');
+const { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskIcon, widgetRiskLine, widgetSuggestionLine, widgetWeatherIcon } = await import('./widgetSummary.ts');
 
 const ev = (id, time, endTime, extra = {}) => ({ activityType: 'outdoor', date: '2026-12-06', endTime, id, time, title: id, ...extra });
 
@@ -40,4 +40,13 @@ test('background follows weather and night, region keeps only the last word', ()
   assert.equal(widgetBackground('thunder', 9), 'rain');
   assert.equal(widgetBackground('wind', 9), 'cloudy');
   assert.equal(shortRegionLabel('부산 대신동'), '대신동');
+});
+
+test('icons follow weather, night, and the risk reason', () => {
+  assert.equal(widgetWeatherIcon('clear', 'night'), 'night');
+  assert.equal(widgetWeatherIcon('rain', 'rain'), 'rain');
+  assert.equal(widgetWeatherIcon('wind', 'cloudy'), 'cloudy');
+  assert.equal(widgetRiskIcon({ level: 'bad', rainProbability: 60 }), 'umbrella');
+  assert.equal(widgetRiskIcon({ level: 'good', rainProbability: 10 }), 'ok');
+  assert.equal(widgetRiskIcon({ level: 'adjust', pm10: 120 }), 'alert');
 });

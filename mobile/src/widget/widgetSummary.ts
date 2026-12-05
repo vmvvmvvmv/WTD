@@ -1,18 +1,33 @@
 import type { CalendarRiskResult } from '../components/calendar/calendarRiskEvaluator';
 import type { WeatherIconKind } from '../components/shared/WeatherIcon';
+import type { WidgetIconName } from './widgetIcons';
 import type { CalendarEvent } from '../types/calendar';
 
 // 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
 export type WidgetBackground = 'clear' | 'night' | 'cloudy' | 'rain' | 'snow';
 type Hex = `#${string}`;
 
-export const WIDGET_TEXT: Record<WidgetBackground, { main: Hex; sub: Hex }> = {
-  clear: { main: '#5A2418', sub: '#7A3B2B' },
-  cloudy: { main: '#0C3A6B', sub: '#1E5A96' },
-  night: { main: '#FFFFFF', sub: '#B5D4F4' },
-  rain: { main: '#FFFFFF', sub: '#DCE6F0' },
-  snow: { main: '#1D3D5E', sub: '#35587C' },
+// accent: 아이콘의 해·달·빗방울 같은 강조색. 배경 그림에 쓴 색에서 골랐다.
+export const WIDGET_TEXT: Record<WidgetBackground, { accent: Hex; main: Hex; sub: Hex }> = {
+  clear: { accent: '#F59F00', main: '#5A2418', sub: '#7A3B2B' },
+  cloudy: { accent: '#FFB547', main: '#0C3A6B', sub: '#1E5A96' },
+  night: { accent: '#FFE7A3', main: '#FFFFFF', sub: '#B5D4F4' },
+  rain: { accent: '#9FD3FF', main: '#FFFFFF', sub: '#DCE6F0' },
+  snow: { accent: '#4C8BD6', main: '#1D3D5E', sub: '#35587C' },
 };
+
+// 지금 날씨 아이콘. 밤이면 맑음·구름 조금도 달로 그린다.
+export function widgetWeatherIcon(kind: WeatherIconKind, background: WidgetBackground): WidgetIconName {
+  if (kind === 'rain' || kind === 'snow' || kind === 'thunder') return kind;
+  if (background === 'night') return 'night';
+  return kind === 'clear' || kind === 'partlyCloudy' ? 'clear' : 'cloudy';
+}
+
+// 판단 줄 아이콘: 비가 이유면 우산, 괜찮으면 체크, 그 밖엔 주의.
+export function widgetRiskIcon(risk: CalendarRiskResult): WidgetIconName {
+  if (typeof risk.rainProbability === 'number' && risk.rainProbability >= 30 && risk.level !== 'good') return 'umbrella';
+  return risk.level === 'good' || risk.level === 'watch' ? 'ok' : 'alert';
+}
 
 // 비·눈은 밤에도 그 그림, 나머지는 저녁 7시~아침 6시면 밤 그림.
 export function widgetBackground(kind: WeatherIconKind, hour: number): WidgetBackground {
