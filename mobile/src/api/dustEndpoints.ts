@@ -207,6 +207,7 @@ function outfitSchedulePayload(event: CalendarEvent) {
 export function postOutfitRecommendation(params: {
   event: CalendarEvent;
   sensitivity: OutfitSensitivity;
+  comfortOffset?: number;
   signal?: AbortSignal;
 }) {
   return fetchJson<OutfitRecommendation>('/outfit/recommend/', undefined, {
@@ -216,6 +217,7 @@ export function postOutfitRecommendation(params: {
     body: JSON.stringify({
       ...outfitSchedulePayload(params.event),
       sensitivity: params.sensitivity,
+      comfort_offset: params.comfortOffset ?? 0,
     }),
   });
 }
@@ -223,6 +225,7 @@ export function postOutfitRecommendation(params: {
 export function postDailyOutfitRecommendation(params: {
   events: CalendarEvent[];
   sensitivity: OutfitSensitivity;
+  comfortOffset?: number;
   signal?: AbortSignal;
 }) {
   return fetchJson<OutfitRecommendation>('/outfit/daily/', undefined, {
@@ -232,6 +235,7 @@ export function postDailyOutfitRecommendation(params: {
     body: JSON.stringify({
       schedules: params.events.map(outfitSchedulePayload),
       sensitivity: params.sensitivity,
+      comfort_offset: params.comfortOffset ?? 0,
     }),
   });
 }

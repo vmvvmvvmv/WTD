@@ -18,7 +18,7 @@ def _requests(payload: dict) -> list[OutfitRequest]:
         raise OutfitContextError("schedules에는 하나 이상의 일정이 필요합니다.")
     if len(schedules) > MAX_DAILY_SCHEDULES:
         raise OutfitContextError(f"하루 일정은 최대 {MAX_DAILY_SCHEDULES}개까지 추천할 수 있습니다.")
-    shared = {"sensitivity": payload.get("sensitivity")}
+    shared = {"sensitivity": payload.get("sensitivity"), "comfort_offset": payload.get("comfort_offset")}
     result = []
     for schedule in schedules:
         if not isinstance(schedule, dict):
@@ -135,7 +135,7 @@ def recommend_daily_outfit(payload: dict) -> dict:
         if snapshot.get("feels_avg") is None and request.activity_type != "indoor":
             continue
         occasion = classify_occasion(request.title)
-        result = build_rule_result(snapshot, activity_type=request.activity_type, sensitivity=request.sensitivity, occasion=occasion)
+        result = build_rule_result(snapshot, activity_type=request.activity_type, sensitivity=request.sensitivity, occasion=occasion, comfort_offset=request.comfort_offset)
         entries.append((request, snapshot, result))
     if not entries:
         raise OutfitDataUnavailable("날씨 데이터가 부족해 옷차림을 추천하기 어려워요.")
@@ -144,7 +144,7 @@ def recommend_daily_outfit(payload: dict) -> dict:
     has_outdoor = any(request.activity_type != "indoor" for request, _snapshot, _result in entries)
     occasions = {result["occasion"] for _request, _snapshot, result in entries}
     base_occasion = "sport" if occasions and occasions.issubset({"running", "sport"}) else "casual"
-    rule_result = build_rule_result(merged, activity_type="outdoor" if has_outdoor else "indoor", sensitivity=requests[0].sensitivity, occasion=base_occasion)
+    rule_result = build_rule_result(merged, activity_type="outdoor" if has_outdoor else "indoor", sensitivity=requests[0].sensitivity, occasion=base_occasion, comfort_offset=requests[0].comfort_offset)
     schedule_tips = [tip for request, _snapshot, result in entries if (tip := _schedule_tip(request, result)) is not None]
     schedule_tips.sort(key=lambda tip: (-tip["severity"], tip["time"]))
     generated_at = timezone.now()

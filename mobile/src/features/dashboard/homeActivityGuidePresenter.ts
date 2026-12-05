@@ -1,5 +1,5 @@
 import type { CalendarEvent } from '../../types/calendar';
-import { type CalendarRiskLevel, type CalendarRiskResult, rainFreeSuggestionText } from '../../components/calendar/calendarRiskEvaluator';
+import { type CalendarRiskLevel, type CalendarRiskResult, type RainFreeSuggestion, rainFreeSuggestionText } from '../../components/calendar/calendarRiskEvaluator';
 import { semanticColors, type SemanticTone } from '../../theme/semanticColors';
 import { isThunderWeather } from '../outing/outingIndex';
 import { getWeatherVisualKind } from '../../utils/weather';
@@ -14,6 +14,8 @@ export type HomeActivityGuideItem = {
   id: string;
   isCompleted: boolean;
   locationLabel: string;
+  // 날씨를 피해 옮길 시간이 있으면 '옮기기' 버튼을 보여 줍니다.
+  moveSuggestion?: RainFreeSuggestion;
   riskBorderTone: string;
   riskLabel: string;
   riskSoftTone: string;
@@ -128,6 +130,7 @@ export function buildHomeActivityGuideItems(
       id: event.id,
       isCompleted: isEventCompleted(event, currentDate, currentTime),
       locationLabel: location ? `${location} 기준` : '',
+      moveSuggestion: risk.rainFreeSuggestion,
       riskBorderTone: presentation.tone.border,
       riskLabel: presentation.label,
       riskSoftTone: presentation.tone.soft,

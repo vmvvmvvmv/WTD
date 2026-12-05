@@ -28,8 +28,9 @@ import type { CalendarEvent } from '../../types/calendar';
 import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
 import { eventDateLabel, eventRangeLength, formatDateDisplay, formatSelectedDateTitle } from './calendarUtils';
-import type { CalendarRiskResult } from './calendarRiskEvaluator';
+import { type CalendarRiskResult, type RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
+import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
 import { accentTone } from '../../theme/appTheme';
 
@@ -51,6 +52,8 @@ type Props = {
   // 같은 내용으로 새 일정을 만듭니다(날짜만 바꿔 저장하면 복사).
   onCopyEvent?: (event: CalendarEvent) => void;
   onEditEvent?: (event: CalendarEvent) => void;
+  // 비를 피하는 시간 제안이 있으면 그 시간으로 옮기는 버튼을 보여 줍니다.
+  onMoveEvent?: (event: CalendarEvent, suggestion: RainFreeSuggestion) => void;
   onExpandStateChange?: (expanded: boolean) => void;
   onRemoveEvent: (event: CalendarEvent) => void;
   outfitEnabled: boolean;
@@ -160,6 +163,7 @@ export function CalendarDaySheet({
   onCopyEvent,
   onEditEvent,
   onExpandStateChange,
+  onMoveEvent,
   onRemoveEvent,
   outfitEnabled,
   outfitFallbackLocation,
@@ -316,6 +320,19 @@ export function CalendarDaySheet({
                   </Pressable>
                 </View>
               </View>
+              {!!onMoveEvent && !!risk?.rainFreeSuggestion && (
+                <Pressable
+                  accessibilityLabel={`${event.title} 일정을 ${suggestionRangeText(risk.rainFreeSuggestion)}로 옮기기`}
+                  accessibilityRole="button"
+                  onPress={() => onMoveEvent(event, risk.rainFreeSuggestion!)}
+                  style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
+                >
+                  <Ionicons color={accentTone} name="time-outline" size={15} />
+                  <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>
+                    {`${suggestionRangeText(risk.rainFreeSuggestion)}로 옮기기`}
+                  </Text>
+                </Pressable>
+              )}
               {outfitEnabled && (
                 <Pressable
                   accessibilityLabel={`${event.title} 옷차림 ${openOutfitIds.includes(event.id) ? '접기' : '보기'}`}

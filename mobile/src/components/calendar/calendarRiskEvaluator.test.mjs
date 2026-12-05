@@ -93,7 +93,7 @@ test('suggests the nearest rain-free time that is not in the past', () => {
     temperature: 18,
   }));
   const earlier = evaluateCalendarEventRisk(event, { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems });
-  assert.deepEqual(earlier.rainFreeSuggestion, { endTime: '10:00', offsetHours: -2, time: '08:00' });
+  assert.deepEqual(earlier.rainFreeSuggestion, { endTime: '10:00', offsetHours: -2, reason: 'rain', time: '08:00' });
   assert.match(earlier.desc, /2시간 앞당기면 비를 피할 수 있어요 \(08:00~10:00\)/);
 
   const later = evaluateCalendarEventRisk(event, { now: new Date(2026, 9, 12, 8, 30), todayDateLabel: '2026-10-12', weatherItems });
@@ -137,4 +137,39 @@ test('중기예보 기온은 일정 시각에 맞춘다(이른 아침은 최저,
   assert.equal(at('07:00'), 2);
   assert.equal(at('14:00'), 16);
   assert.equal(at('10:00'), 9);
+});
+
+test('skips a rain-free shift that would land on thunder', () => {
+  // 08~09시는 비는 없지만 천둥·번개라 2시간 앞당기기(08:00~10:00)는 건너뛰고 2시간 미루기를 고릅니다.
+  const weatherItems = [7, 8, 9, 10, 11, 12, 13, 14].map((hour) => ({
+    date: '2026-10-12',
+    hour: `${String(hour).padStart(2, '0')}:00`,
+    label: hour === 10 || hour === 11 ? '비' : hour === 8 || hour === 9 ? '천둥번개' : '맑음',
+    rain_probability: hour === 10 || hour === 11 ? 80 : 10,
+    temperature: 18,
+  }));
+  const result = evaluateCalendarEventRisk(event, { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems });
+  assert.deepEqual(result.rainFreeSuggestion, { endTime: '14:00', offsetHours: 2, reason: 'rain', time: '12:00' });
+});
+
+test('suggests moving away from a heat peak and names the reason', () => {
+  // 10~13시만 33도 이상이라 1시간 옮기기는 모두 더운 시간과 겹치고, 2시간 앞당긴 08:00~10:00을 고릅니다.
+  const weatherItems = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((hour) => ({
+    date: '2026-10-12', hour: `${String(hour).padStart(2, '0')}:00`, label: '맑음', rain_probability: 0,
+    temperature: hour >= 10 && hour <= 13 ? 34 : 28,
+  }));
+  const result = evaluateCalendarEventRisk(event, { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems });
+  assert.deepEqual(result.rainFreeSuggestion, { endTime: '10:00', offsetHours: -2, reason: 'heat', time: '08:00' });
+  assert.match(result.desc, /2시간 앞당기면 더운 시간을 피할 수 있어요/);
+});
+
+test('moves away from bad dust only when the new time has a dust forecast', () => {
+  const weatherItems = [7, 8, 9, 10, 11, 12, 13, 14].map((hour) => ({ date: '2026-10-12', hour: `${String(hour).padStart(2, '0')}:00`, label: '맑음', rain_probability: 0, temperature: 20 }));
+  const dust = (hours, pm10At) => hours.map((hour) => ({ date: '2026-10-12', hour: `${String(hour).padStart(2, '0')}:00`, pm10Value: String(pm10At(hour)) }));
+  const context = { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems };
+  const withForecast = evaluateCalendarEventRisk(event, { ...context, dustItems: dust([8, 9, 10, 11], (hour) => (hour >= 10 ? 120 : 40)) });
+  assert.deepEqual(withForecast.rainFreeSuggestion, { endTime: '10:00', offsetHours: -2, reason: 'dust', time: '08:00' });
+  // 옮길 시간(08~09시)의 미세먼지 예보가 없으면 제안하지 않습니다.
+  const noForecast = evaluateCalendarEventRisk(event, { ...context, dustItems: dust([10, 11], () => 120) });
+  assert.equal(noForecast.rainFreeSuggestion, undefined);
 });

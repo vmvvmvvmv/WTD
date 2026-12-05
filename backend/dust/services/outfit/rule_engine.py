@@ -24,8 +24,9 @@ def _with_josa(word: str, with_final: str, without_final: str) -> str:
     return word + with_final
 
 
-def _band_index(feels_avg: float, sensitivity: str) -> int:
+def _band_index(feels_avg: float, sensitivity: str, comfort_offset: int = 0) -> int:
     adjusted = feels_avg - 2 if sensitivity == "cold" else feels_avg + 2 if sensitivity == "hot" else feels_avg
+    adjusted += comfort_offset
     return next(index for index, band in enumerate(BANDS) if adjusted >= band["minimum"])
 
 
@@ -102,7 +103,7 @@ def _apply_weather_outer(band: dict, weather_condition: str, occasion: str) -> N
     band["outer"] = [outer]
 
 
-def build_rule_result(snapshot: dict, *, activity_type: str, sensitivity: str, occasion: str) -> dict:
+def build_rule_result(snapshot: dict, *, activity_type: str, sensitivity: str, occasion: str, comfort_offset: int = 0) -> dict:
     data_gaps = list(snapshot.get("data_gaps") or [])
     resolved_activity = activity_type
     if resolved_activity == "auto":
@@ -112,7 +113,7 @@ def build_rule_result(snapshot: dict, *, activity_type: str, sensitivity: str, o
     feels_avg = 22.0 if resolved_activity == "indoor" else snapshot.get("feels_avg")
     if feels_avg is None:
         raise ValueError("weather_unavailable")
-    index = _band_index(feels_avg, sensitivity)
+    index = _band_index(feels_avg, sensitivity, comfort_offset)
     band = deepcopy(BANDS[index])
     feels_min = snapshot.get("feels_min")
     if resolved_activity != "indoor" and feels_min is not None and index < len(BANDS) - 1 and feels_min <= band["minimum"] - 3:
@@ -159,5 +160,6 @@ def build_rule_result(snapshot: dict, *, activity_type: str, sensitivity: str, o
         "occasion": occasion,
         "activity_type": resolved_activity,
         "sensitivity": sensitivity,
+        "comfort_offset": comfort_offset,
         "weather_condition": weather_condition,
     }

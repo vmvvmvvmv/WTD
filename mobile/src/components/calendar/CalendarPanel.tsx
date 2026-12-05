@@ -5,6 +5,7 @@ import Reanimated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-rean
 
 import { styles } from '../../styles/appStyles';
 import type { CalendarEvent } from '../../types/calendar';
+import { confirmCalendarEventMove } from './confirmCalendarEventMove';
 import type { HourlyDustItem, PredictionResponse } from '../../types/dust';
 import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
@@ -422,6 +423,7 @@ export function CalendarPanel({
           onCopyEvent={(event) => draft.openEditorWithValues({ ...event, repeatGroupId: undefined, repeatMode: 'none' })}
           onEditEvent={editEvent}
           onExpandStateChange={sheet.setExpanded}
+          onMoveEvent={onUpdateEvent ? (event, suggestion) => confirmCalendarEventMove(event, suggestion, onUpdateEvent) : undefined}
           onRemoveEvent={removeEvent}
           outfitEnabled={outfitEnabled}
           outfitFallbackLocation={defaultLocation ?? undefined}

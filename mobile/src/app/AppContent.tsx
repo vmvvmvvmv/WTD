@@ -546,6 +546,7 @@ export function AppContent() {
             calendarEvents={calendarEvents}
             eventLocationForecasts={calendarLocationForecasts}
             onDeleteCalendarEvent={removeCalendarEvent}
+            onMoveCalendarEvent={updateCalendarEvent}
             onDeleteFollowingCalendarEvents={removeFollowingCalendarEvents}
             onAddToday={() => {
               setCalendarAddToday(true);

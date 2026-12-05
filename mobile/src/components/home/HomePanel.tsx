@@ -36,6 +36,7 @@ export function HomePanel({
   calendarEvents,
   eventLocationForecasts,
   onDeleteCalendarEvent,
+  onMoveCalendarEvent,
   onAddToday,
   onDeleteFollowingCalendarEvents,
   onOpenCalendar,
@@ -66,6 +67,7 @@ export function HomePanel({
   calendarEvents?: CalendarEvent[];
   eventLocationForecasts?: Record<string, CalendarLocationForecast>;
   onDeleteCalendarEvent?: (eventId: string) => void;
+  onMoveCalendarEvent?: (event: CalendarEvent) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
   // 오늘 날짜로 일정 추가(캘린더를 열고 오늘 창과 직접·AI 등록 메뉴를 펼침).
   onAddToday?: () => void;
@@ -217,6 +219,7 @@ export function HomePanel({
           defaultActivityGuides={defaultActivityGuides}
           hidden={activeHomeSection !== 'guide'}
           onDeleteCalendarEvent={onDeleteCalendarEvent}
+          onMoveCalendarEvent={onMoveCalendarEvent}
           onDeleteFollowingCalendarEvents={onDeleteFollowingCalendarEvents}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}

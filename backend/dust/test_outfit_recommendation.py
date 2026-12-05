@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
 
+from dust.services.outfit.context_builder import OutfitContextError, build_outfit_request
 from dust.services.outfit.aggregation import WeatherPoint, aggregate_schedule_window, wind_chill
 from dust.services.outfit.daily_service import merge_daily_snapshots, recommend_daily_outfit
 from dust.services.outfit.occasion import classify_occasion
@@ -41,6 +42,21 @@ class OutfitAggregationTests(SimpleTestCase):
 
 
 class OutfitRuleEngineTests(SimpleTestCase):
+    def test_comfort_offset_shifts_band_from_feedback(self):
+        # 체감 13도는 B5(12도 이상). 추웠다는 피드백이 쌓여 -2도면 11도로 보고 한 단계 따뜻한 B6을 고른다.
+        base = snapshot(feels_min=13, feels_max=13, feels_avg=13)
+        self.assertEqual(build_rule_result(base, activity_type="outdoor", sensitivity="normal", occasion="unknown")["outfit"]["band"], "B5")
+        colder = build_rule_result(base, activity_type="outdoor", sensitivity="normal", occasion="unknown", comfort_offset=-2)
+        self.assertEqual((colder["outfit"]["band"], colder["comfort_offset"]), ("B6", -2))
+
+    def test_comfort_offset_is_validated(self):
+        payload = {"start": "2026-12-05T10:00:00+09:00"}
+        self.assertEqual(build_outfit_request(payload).comfort_offset, 0)
+        self.assertEqual(build_outfit_request({**payload, "comfort_offset": -3}).comfort_offset, -3)
+        for bad in (4, "abc", True, 1.5):
+            with self.assertRaises(OutfitContextError):
+                build_outfit_request({**payload, "comfort_offset": bad})
+
     def test_running_uses_sportswear_instead_of_cardigan(self):
         result = build_rule_result(snapshot(feels_min=20, feels_max=23, feels_avg=21.5), activity_type="outdoor", sensitivity="normal", occasion="running")
         self.assertEqual(result["outfit"]["outer"], ["얇은 바람막이"])

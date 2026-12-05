@@ -186,6 +186,8 @@ const appStyles = StyleSheet.create({
   activityGuideRowLocation: { color: textColors.muted, flexShrink: 1, fontSize: 11, fontWeight: '600', lineHeight: 15 },
   activityGuideForecast: { fontSize: 12, fontWeight: '800', marginTop: 4 },
   activityGuideRowDesc: { color: textColors.secondary, fontSize: 11, fontWeight: '600', lineHeight: 16, marginTop: 5 },
+  activityGuideMoveButton: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 3, marginTop: 4, minHeight: 32 },
+  activityGuideMoveText: { fontSize: 12, fontWeight: '700' },
   activityGuideMetaCompleted: { color: textColors.muted },
   activityGuideDeleteButton: { alignItems: 'center', flexShrink: 0, height: 38, justifyContent: 'center', marginLeft: 1, width: 38 },
   activityGuideAddScheduleButton: { alignItems: 'center', borderTopColor: '#ECF1F7', borderTopWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 8, minHeight: 50, paddingHorizontal: 2 },

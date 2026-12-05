@@ -9,6 +9,7 @@ import type { CalendarEvent } from '../../types/calendar';
 import { ACTIVITY_WEATHER_ICONS, activityForecastColor } from '../../features/dashboard/activityWeatherIcons';
 import type { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
 import type { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
+import { confirmCalendarEventMove, suggestionRangeText } from '../calendar/confirmCalendarEventMove';
 import { confirmCalendarEventRemoval } from '../calendar/confirmCalendarEventRemoval';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon } from '../shared/WeatherIcon';
@@ -20,6 +21,7 @@ export function HomeActivityGuideList({
   hidden,
   onDeleteCalendarEvent,
   onDeleteFollowingCalendarEvents,
+  onMoveCalendarEvent,
   onOpenCalendar,
   todayCalendarEvents,
 }: {
@@ -28,6 +30,7 @@ export function HomeActivityGuideList({
   hidden: boolean;
   onDeleteCalendarEvent?: (eventId: string) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
+  onMoveCalendarEvent?: (event: CalendarEvent) => void;
   onOpenCalendar?: () => void;
   todayCalendarEvents: CalendarEvent[];
 }) {
@@ -103,6 +106,21 @@ export function HomeActivityGuideList({
                     </Text>
                   )}
                   <Text numberOfLines={2} style={[styles.activityGuideRowDesc, completed && styles.activityGuideMetaCompleted]}>{completed ? '완료한 일정이에요.' : item.advice}</Text>
+                  {!completed && !!item.moveSuggestion && !!onMoveCalendarEvent && (
+                    <Pressable
+                      accessibilityLabel={`${item.title} 일정을 ${suggestionRangeText(item.moveSuggestion)}로 옮기기`}
+                      accessibilityRole="button"
+                      hitSlop={6}
+                      onPress={() => {
+                        const calendarEvent = todayCalendarEvents.find((event) => event.id === item.id);
+                        if (calendarEvent && item.moveSuggestion) confirmCalendarEventMove(calendarEvent, item.moveSuggestion, onMoveCalendarEvent);
+                      }}
+                      style={({ pressed }) => [styles.activityGuideMoveButton, pressed && styles.pressedFeedback]}
+                    >
+                      <Ionicons color={accentTone} name="time-outline" size={14} />
+                      <Text style={[styles.activityGuideMoveText, { color: accentTone }]}>{`${suggestionRangeText(item.moveSuggestion)}로 옮기기`}</Text>
+                    </Pressable>
+                  )}
                 </View>
                 <Pressable
                   accessibilityLabel={`${item.title} 일정 삭제`}
