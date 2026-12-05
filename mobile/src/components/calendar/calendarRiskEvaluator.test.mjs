@@ -106,6 +106,17 @@ test('does not suggest a shift when every nearby hour is rainy', () => {
   assert.equal(result.rainFreeSuggestion, undefined);
 });
 
+test('suggests the same time next day when the whole day is rainy', () => {
+  const day = (date, label) => [7, 8, 9, 10, 11, 12, 13, 14, 15].map((hour) => ({ date, hour: `${String(hour).padStart(2, '0')}:00`, label, rain_probability: label === '비' ? 80 : 10 }));
+  const context = { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems: [...day('2026-10-12', '비'), ...day('2026-10-13', '맑음')] };
+  const result = evaluateCalendarEventRisk(event, context);
+  assert.deepEqual(result.rainFreeSuggestion, { date: '2026-10-13', endTime: '12:00', offsetHours: 24, reason: 'rain', time: '10:00' });
+  assert.equal(rainFreeSuggestionText(result.rainFreeSuggestion), '하루 미루면 비를 피할 수 있어요 (10-13 10:00~12:00)');
+
+  // 반복 일정은 다음 날 회차와 겹칠 수 있어 제안하지 않는다.
+  assert.equal(evaluateCalendarEventRisk({ ...event, repeatGroupId: 'g1' }, context).rainFreeSuggestion, undefined);
+});
+
 test('여러 날 일정에서 비가 다른 날에 오면 시간대에 날짜를 붙인다', () => {
   const hours = (date) => Array.from({ length: 24 }, (_, h) => ({ date, hour: `${String(h).padStart(2, '0')}:00`, label: '흐림', rain_mm: 0, rain_probability: 10, temperature: 18 }));
   const weatherItems = [...hours('2026-10-24'), ...hours('2026-10-25'), ...hours('2026-10-26')]

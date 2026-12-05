@@ -176,6 +176,8 @@ export function OutfitCard({ figure, onRetry, result, showBothFigures = false, s
   );
 }
 
+const FEEDBACK_FROM_HOUR = 18;
+
 const FEEDBACK_OPTIONS: { label: string; value: OutfitFeedbackValue }[] = [
   { label: '추웠어요', value: 'cold' },
   { label: '딱 좋았어요', value: 'ok' },
@@ -241,8 +243,9 @@ export function OutfitCardContainer({ enabled, event, events, fallbackLocation, 
   if (status === 'loading' && !result) return <OutfitSkeleton />;
   if (result) {
     const card = <OutfitCard figure={figure} onRetry={retry} result={result} showBothFigures={showBothFigures} showRetry={status === 'error'} />;
-    // 지나간 하루를 묻는 것이라 오늘 일정의 추천에만 붙인다.
-    if (resolvedEvents[0]?.date !== toIsoDate(new Date())) return card;
+    // 지나간 하루를 묻는 것이라 오늘 일정의 추천에, 하루를 보낸 저녁부터 붙인다.
+    const now = new Date();
+    if (resolvedEvents[0]?.date !== toIsoDate(now) || now.getHours() < FEEDBACK_FROM_HOUR) return card;
     return <View>{card}<OutfitFeedbackRow /></View>;
   }
   return (
