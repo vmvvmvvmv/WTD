@@ -138,3 +138,16 @@ test('중기예보 기온은 일정 시각에 맞춘다(이른 아침은 최저,
   assert.equal(at('14:00'), 16);
   assert.equal(at('10:00'), 9);
 });
+
+test('skips a rain-free shift that would land on thunder', () => {
+  // 08~09시는 비는 없지만 천둥·번개라 2시간 앞당기기(08:00~10:00)는 건너뛰고 2시간 미루기를 고릅니다.
+  const weatherItems = [7, 8, 9, 10, 11, 12, 13, 14].map((hour) => ({
+    date: '2026-10-12',
+    hour: `${String(hour).padStart(2, '0')}:00`,
+    label: hour === 10 || hour === 11 ? '비' : hour === 8 || hour === 9 ? '천둥번개' : '맑음',
+    rain_probability: hour === 10 || hour === 11 ? 80 : 10,
+    temperature: 18,
+  }));
+  const result = evaluateCalendarEventRisk(event, { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems });
+  assert.deepEqual(result.rainFreeSuggestion, { endTime: '14:00', offsetHours: 2, time: '12:00' });
+});

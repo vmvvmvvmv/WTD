@@ -324,7 +324,8 @@ function findRainFreeSuggestion(event: CalendarEvent, points: WeatherPoint[], no
     if ((dateTimeMs(start.date, start.time) ?? 0) < now.getTime()) continue;
     const shifted = { ...event, endTime: end?.time, time: start.time };
     const shiftedPoints = points.filter((point) => isPointInEventRange(point.date, point.label, shifted));
-    if (shiftedPoints.length > 0 && !shiftedPoints.some(rainyPoint)) return { endTime: end?.time, offsetHours, time: start.time };
+    // 옮긴 시간에 천둥·번개가 있으면 비가 없어도 제안하지 않습니다.
+    if (shiftedPoints.length > 0 && !shiftedPoints.some((point) => rainyPoint(point) || isThunderLabel(point.weatherLabel))) return { endTime: end?.time, offsetHours, time: start.time };
   }
   return undefined;
 }

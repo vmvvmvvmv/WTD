@@ -5,6 +5,7 @@ import Reanimated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-rean
 
 import { styles } from '../../styles/appStyles';
 import type { CalendarEvent } from '../../types/calendar';
+import type { RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { HourlyDustItem, PredictionResponse } from '../../types/dust';
 import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
@@ -306,6 +307,15 @@ export function CalendarPanel({
   // 한 번만 있는 일정은 묻지 않고 바로 지우고 '되돌리기'를 띄웁니다. 반복 일정은 '이 일정만 / 이후 모두'를 먼저 고릅니다.
   const recentLocations = useMemo(() => recentLocationCandidates(events), [events]);
 
+  // 비를 피하는 시간 제안을 누르면 확인하고 그 회차만 옮깁니다(반복 일정도 회차마다 따로 저장돼 있음).
+  const moveEventToSuggestion = (event: CalendarEvent, suggestion: RainFreeSuggestion) => {
+    const range = `${suggestion.time}${suggestion.endTime ? `~${suggestion.endTime}` : ''}`;
+    Alert.alert('일정 시간 옮기기', `'${event.title}' 일정을 ${range}로 옮길까요?`, [
+      { style: 'cancel', text: '취소' },
+      { onPress: () => onUpdateEvent?.({ ...event, endTime: suggestion.endTime ?? event.endTime, time: suggestion.time }), text: '옮기기' },
+    ]);
+  };
+
   const removeEvent = (event: CalendarEvent) => {
     const removeOne = () => {
       onRemoveEvent(event.id);
@@ -422,6 +432,7 @@ export function CalendarPanel({
           onCopyEvent={(event) => draft.openEditorWithValues({ ...event, repeatGroupId: undefined, repeatMode: 'none' })}
           onEditEvent={editEvent}
           onExpandStateChange={sheet.setExpanded}
+          onMoveEvent={onUpdateEvent ? moveEventToSuggestion : undefined}
           onRemoveEvent={removeEvent}
           outfitEnabled={outfitEnabled}
           outfitFallbackLocation={defaultLocation ?? undefined}
