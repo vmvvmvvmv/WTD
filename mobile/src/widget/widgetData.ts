@@ -1,30 +1,23 @@
 import { getOptionalCurrentDust } from '../api/dustEndpoints';
 import { evaluateCalendarEventRisk } from '../components/calendar/calendarRiskEvaluator';
 import { isDateInEventRange } from '../components/calendar/calendarUtils';
-import { weatherIconKind, type WeatherIconKind } from '../components/shared/WeatherIcon';
-import { getAirQualityGrade, getAirQualityMeta, type AirQualityGrade } from '../features/airQuality/airQualityGrade';
+import { weatherIconKind } from '../components/shared/WeatherIcon';
+import { getAirQualityMeta } from '../features/airQuality/airQualityGrade';
 import { fetchDashboardWeather } from '../features/dashboard/dashboardService';
 import { loadStoredAppState } from '../storage/appStorage';
 import type { CurrentDustItem } from '../types/dust';
 import { toIsoDate } from '../utils/date';
 import { toNumber } from '../utils/format';
-import { pickNextEvent, shortRegionLabel, widgetRiskLine, widgetSuggestionLine } from './widgetSummary';
+import { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskLine, widgetSuggestionLine, type WidgetBackground } from './widgetSummary';
 
 export type WidgetData = {
-  dustGrade: AirQualityGrade;
+  background: WidgetBackground;
   dustLabel: string;
-  measuredLabel: string;
-  nextEvent?: { riskLine: string; suggestionLine: string; title: string };
+  nextEvent?: { riskLine: string; suggestionLine: string; time: string; title: string };
   regionLabel: string;
   temperature?: number;
-  weatherKind: WeatherIconKind;
+  weatherLabel: string;
 };
-
-// "2026-12-06T02:00:00" → "02:00 기준". 측정 시각이 없으면 비워 둔다.
-function measuredLabel(measuredAt?: string) {
-  const time = measuredAt?.match(/(\d{2}:\d{2})/)?.[1];
-  return time ? `${time} 기준` : '';
-}
 
 // 위젯 갱신 때마다 실행됩니다. 일부 요청이 실패해도 나머지는 보여 주려고 항목별로 따로 받습니다.
 export async function loadWidgetData(): Promise<WidgetData | null> {
@@ -53,16 +46,16 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherItems: weatherData?.hourlyItems,
   });
   return {
-    dustGrade: getAirQualityGrade('pm10', dustValue),
+    background: widgetBackground(weatherIconKind(weather?.label, weather?.windSpeed), now.getHours()),
     dustLabel: getAirQualityMeta('pm10', dustValue).label,
-    measuredLabel: measuredLabel(weather?.measured_at),
     nextEvent: event && risk ? {
       riskLine: widgetRiskLine(risk),
       suggestionLine: widgetSuggestionLine(risk),
-      title: `${event.time} ${event.title}`,
+      time: event.time,
+      title: event.title,
     } : undefined,
     regionLabel: shortRegionLabel(region.label || region.region),
     temperature: weather?.temperature,
-    weatherKind: weatherIconKind(weather?.label, weather?.windSpeed),
+    weatherLabel: weather?.label ?? '',
   };
 }

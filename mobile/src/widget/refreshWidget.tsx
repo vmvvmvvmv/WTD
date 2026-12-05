@@ -5,7 +5,7 @@ export async function refreshWidget() {
     const { renderTodayWidget, WIDGET_NAME } = require('./TodayWidget') as typeof import('./TodayWidget');
     const { loadWidgetData } = require('./widgetData') as typeof import('./widgetData');
     await requestWidgetUpdate({
-      renderWidget: async () => renderTodayWidget(await loadWidgetData().catch(() => null)),
+      renderWidget: async (widgetInfo) => renderTodayWidget(await loadWidgetData().catch(() => null), widgetInfo),
       widgetName: WIDGET_NAME,
     });
   } catch {

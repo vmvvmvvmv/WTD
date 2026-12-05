@@ -1,25 +1,25 @@
 import type { CalendarRiskResult } from '../components/calendar/calendarRiskEvaluator';
-import type { AirQualityGrade } from '../features/airQuality/airQualityGrade';
+import type { WeatherIconKind } from '../components/shared/WeatherIcon';
 import type { CalendarEvent } from '../types/calendar';
 
-// 위젯 왼쪽은 미세먼지 등급 색(진하게), 오른쪽은 같은 계열의 옅은 색. 칸 안에 칸·배지 상자는 두지 않는다.
+// 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
+export type WidgetBackground = 'clear' | 'night' | 'cloudy' | 'rain' | 'snow';
 type Hex = `#${string}`;
-export type WidgetPalette = { left: Hex; leftSub: Hex; right: Hex; rightText: Hex; rightSub: Hex; accent: Hex; warn: Hex };
 
-const LIGHT: Record<'blue' | 'amber' | 'red', WidgetPalette> = {
-  blue: { accent: '#185FA5', left: '#185FA5', leftSub: '#B5D4F4', right: '#E6F1FB', rightSub: '#185FA5', rightText: '#042C53', warn: '#A32D2D' },
-  amber: { accent: '#633806', left: '#854F0B', leftSub: '#FAC775', right: '#FAEEDA', rightSub: '#854F0B', rightText: '#412402', warn: '#854F0B' },
-  red: { accent: '#791F1F', left: '#A32D2D', leftSub: '#F7C1C1', right: '#FCEBEB', rightSub: '#A32D2D', rightText: '#501313', warn: '#A32D2D' },
-};
-const DARK: Record<'blue' | 'amber' | 'red', WidgetPalette> = {
-  blue: { accent: '#B5D4F4', left: '#0C447C', leftSub: '#85B7EB', right: '#042C53', rightSub: '#85B7EB', rightText: '#E6F1FB', warn: '#F09595' },
-  amber: { accent: '#FAC775', left: '#633806', leftSub: '#FAC775', right: '#412402', rightSub: '#EF9F27', rightText: '#FAEEDA', warn: '#FAC775' },
-  red: { accent: '#F7C1C1', left: '#791F1F', leftSub: '#F7C1C1', right: '#501313', rightSub: '#F09595', rightText: '#FCEBEB', warn: '#F7C1C1' },
+export const WIDGET_TEXT: Record<WidgetBackground, { main: Hex; sub: Hex }> = {
+  clear: { main: '#5A2418', sub: '#7A3B2B' },
+  cloudy: { main: '#0C3A6B', sub: '#1E5A96' },
+  night: { main: '#FFFFFF', sub: '#B5D4F4' },
+  rain: { main: '#FFFFFF', sub: '#DCE6F0' },
+  snow: { main: '#1D3D5E', sub: '#35587C' },
 };
 
-export function widgetPalette(grade: AirQualityGrade, dark: boolean) {
-  const tone = grade === 'bad' ? 'amber' : grade === 'veryBad' ? 'red' : 'blue';
-  return (dark ? DARK : LIGHT)[tone];
+// 비·눈은 밤에도 그 그림, 나머지는 저녁 7시~아침 6시면 밤 그림.
+export function widgetBackground(kind: WeatherIconKind, hour: number): WidgetBackground {
+  if (kind === 'rain' || kind === 'thunder') return 'rain';
+  if (kind === 'snow') return 'snow';
+  if (hour >= 19 || hour < 6) return 'night';
+  return kind === 'clear' || kind === 'partlyCloudy' ? 'clear' : 'cloudy';
 }
 
 function endTimeOf(event: CalendarEvent) {

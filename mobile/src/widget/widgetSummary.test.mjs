@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { pickNextEvent, shortRegionLabel, widgetPalette, widgetRiskLine, widgetSuggestionLine } = await import('./widgetSummary.ts');
+const { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskLine, widgetSuggestionLine } = await import('./widgetSummary.ts');
 
 const ev = (id, time, endTime, extra = {}) => ({ activityType: 'outdoor', date: '2026-12-06', endTime, id, time, title: id, ...extra });
 
@@ -33,9 +33,11 @@ test('risk and suggestion lines are short', () => {
   assert.equal(widgetSuggestionLine({}), '');
 });
 
-test('palette follows dust grade, region keeps only the last word', () => {
-  assert.equal(widgetPalette('good', false).left, '#185FA5');
-  assert.equal(widgetPalette('bad', false).left, '#854F0B');
-  assert.equal(widgetPalette('veryBad', true).left, '#791F1F');
+test('background follows weather and night, region keeps only the last word', () => {
+  assert.equal(widgetBackground('clear', 13), 'clear');
+  assert.equal(widgetBackground('clear', 22), 'night');
+  assert.equal(widgetBackground('rain', 22), 'rain');
+  assert.equal(widgetBackground('thunder', 9), 'rain');
+  assert.equal(widgetBackground('wind', 9), 'cloudy');
   assert.equal(shortRegionLabel('부산 대신동'), '대신동');
 });
