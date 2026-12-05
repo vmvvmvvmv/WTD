@@ -15,7 +15,7 @@ export type CalendarRiskResult = {
   icon: 'home-outline' | 'bus-outline' | 'walk-outline' | 'alert-circle-outline';
   level: CalendarRiskLevel;
   pm10?: number;
-  // 일정을 1~3시간 옮기면 비를 피할 수 있을 때의 제안
+  // 일정을 1~3시간 옮기면 비·천둥·폭염·나쁜 미세먼지를 피할 수 있을 때의 제안
   rainFreeSuggestion?: RainFreeSuggestion;
   rainMm?: number;
   rainProbability?: number;
@@ -32,6 +32,7 @@ export type CalendarRiskResult = {
 export type RainFreeSuggestion = {
   endTime?: string;
   offsetHours: number;
+  reason?: ShiftReason;
   time: string;
 };
 
@@ -312,26 +313,51 @@ function addOneHour(label: string) {
 }
 
 const RAIN_FREE_OFFSETS = [-1, 1, -2, 2, -3, 3];
+const HEAT_LIMIT = 33;
 
-// 하루 안의 일정이 비와 겹치면 앞뒤로 1~3시간 옮겨 예보가 있고 비가 없는 시간을 찾습니다.
-function findRainFreeSuggestion(event: CalendarEvent, points: WeatherPoint[], now: Date): RainFreeSuggestion | undefined {
+export type ShiftReason = 'thunder' | 'rain' | 'heat' | 'dust';
+// 문구에는 가장 위험한 이유 하나만 씁니다.
+const SHIFT_REASON_ORDER: ShiftReason[] = ['thunder', 'rain', 'heat', 'dust'];
+const SHIFT_REASON_TEXT: Record<ShiftReason, string> = {
+  dust: '미세먼지 나쁜 시간을',
+  heat: '더운 시간을',
+  rain: '비를',
+  thunder: '천둥·번개를',
+};
+
+function slotReasons(slot: CalendarEvent, weatherPoints: WeatherPoint[], dustPoints: DustPoint[], dustLimit: number) {
+  const reasons = new Set<ShiftReason>();
+  weatherPoints.filter((point) => isPointInEventRange(point.date, point.label, slot)).forEach((point) => {
+    if (isThunderLabel(point.weatherLabel)) reasons.add('thunder');
+    if (rainyPoint(point)) reasons.add('rain');
+    if (typeof point.temperature === 'number' && point.temperature >= HEAT_LIMIT) reasons.add('heat');
+  });
+  if (dustPoints.some((point) => isPointInEventRange(point.date, point.label, slot) && point.pm10 > dustLimit)) reasons.add('dust');
+  return reasons;
+}
+
+// 하루 안의 일정이 비·천둥·폭염·나쁜 미세먼지와 겹치면 앞뒤로 1~3시간 옮겨, 그런 게 하나도 없는 시간을 찾습니다.
+function findRainFreeSuggestion(event: CalendarEvent, weatherPoints: WeatherPoint[], dustPoints: DustPoint[], dustLimit: number, now: Date): RainFreeSuggestion | undefined {
   if (event.endDate && event.endDate !== event.date) return undefined;
-  if (!points.some((point) => isPointInEventRange(point.date, point.label, event) && rainyPoint(point))) return undefined;
+  const reasons = slotReasons(event, weatherPoints, dustPoints, dustLimit);
+  const reason = SHIFT_REASON_ORDER.find((item) => reasons.has(item));
+  if (!reason) return undefined;
   for (const offsetHours of RAIN_FREE_OFFSETS) {
     const start = addMinutesToDateTime(event.date, event.time, offsetHours * 60);
     const end = event.endTime ? addMinutesToDateTime(event.date, event.endTime, offsetHours * 60) : undefined;
     if (start.date !== event.date || (end && end.date !== event.date) || start.time < '06:00') continue;
     if ((dateTimeMs(start.date, start.time) ?? 0) < now.getTime()) continue;
     const shifted = { ...event, endTime: end?.time, time: start.time };
-    const shiftedPoints = points.filter((point) => isPointInEventRange(point.date, point.label, shifted));
-    // 옮긴 시간에 천둥·번개가 있으면 비가 없어도 제안하지 않습니다.
-    if (shiftedPoints.length > 0 && !shiftedPoints.some((point) => rainyPoint(point) || isThunderLabel(point.weatherLabel))) return { endTime: end?.time, offsetHours, time: start.time };
+    if (!weatherPoints.some((point) => isPointInEventRange(point.date, point.label, shifted))) continue;
+    // 미세먼지 때문에 옮기는데 옮길 시간의 미세먼지 예보가 없으면 피했다고 말할 수 없습니다.
+    if (reasons.has('dust') && !dustPoints.some((point) => isPointInEventRange(point.date, point.label, shifted))) continue;
+    if (slotReasons(shifted, weatherPoints, dustPoints, dustLimit).size === 0) return { endTime: end?.time, offsetHours, reason, time: start.time };
   }
   return undefined;
 }
 
-export function rainFreeSuggestionText({ endTime, offsetHours, time }: RainFreeSuggestion) {
-  return `${Math.abs(offsetHours)}시간 ${offsetHours < 0 ? '앞당기면' : '미루면'} 비를 피할 수 있어요 (${endTime ? `${time}~${endTime}` : time})`;
+export function rainFreeSuggestionText({ endTime, offsetHours, reason = 'rain', time }: RainFreeSuggestion) {
+  return `${Math.abs(offsetHours)}시간 ${offsetHours < 0 ? '앞당기면' : '미루면'} ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요 (${endTime ? `${time}~${endTime}` : time})`;
 }
 
 function rainSummaryText(probability: number | undefined, timeRange: string) {
@@ -541,9 +567,8 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
     ? '오늘은 물을 꼭 챙기세요. 햇볕이 강한 시간에는 중간중간 쉬어가세요.'
     : undefined;
   const rainNote = rainSummary ? rainSummary.text + '. 우산 챙기셨나요?' : undefined;
-  const rainFreeSuggestion = rainy
-    ? findRainFreeSuggestion(event, weatherPoints, context.now ?? new Date())
-    : undefined;
+  // '괜찮아요'라고 하면서 옮기라고 하지 않게, 조정·나쁨일 때만 찾습니다.
+  const rainFreeSuggestion = (level === 'adjust' || level === 'bad') ? findRainFreeSuggestion(event, weatherPoints, normalizeDustPoints(context.dustItems), dustLimit, context.now ?? new Date()) : undefined;
   const rainFreeNote = rainFreeSuggestion ? rainFreeSuggestionText(rainFreeSuggestion) : undefined;
   const coldOrSnowNote = snowy || lowTemperature
     ? '나갈 때 생각보다 춥거나 눈이 올 수 있어요. 따뜻하게 입으세요.'

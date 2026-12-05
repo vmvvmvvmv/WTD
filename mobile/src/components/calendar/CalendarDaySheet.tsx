@@ -30,6 +30,7 @@ import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/Outf
 import { eventDateLabel, eventRangeLength, formatDateDisplay, formatSelectedDateTitle } from './calendarUtils';
 import { type CalendarRiskResult, type RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
+import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
 import { accentTone } from '../../theme/appTheme';
 
@@ -321,14 +322,14 @@ export function CalendarDaySheet({
               </View>
               {!!onMoveEvent && !!risk?.rainFreeSuggestion && (
                 <Pressable
-                  accessibilityLabel={`${event.title} 일정을 ${risk.rainFreeSuggestion.time}${risk.rainFreeSuggestion.endTime ? `~${risk.rainFreeSuggestion.endTime}` : ''}로 옮기기`}
+                  accessibilityLabel={`${event.title} 일정을 ${suggestionRangeText(risk.rainFreeSuggestion)}로 옮기기`}
                   accessibilityRole="button"
                   onPress={() => onMoveEvent(event, risk.rainFreeSuggestion!)}
                   style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
                 >
                   <Ionicons color={accentTone} name="time-outline" size={15} />
                   <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>
-                    {`${risk.rainFreeSuggestion.time}${risk.rainFreeSuggestion.endTime ? `~${risk.rainFreeSuggestion.endTime}` : ''}로 옮기기`}
+                    {`${suggestionRangeText(risk.rainFreeSuggestion)}로 옮기기`}
                   </Text>
                 </Pressable>
               )}
