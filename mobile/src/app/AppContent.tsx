@@ -219,8 +219,9 @@ export function AppContent() {
 
   // 현재 GPS 좌표와 가장 가까운 측정소를 찾아 앱의 기준 지역으로 설정합니다.
   // GPS 좌표는 기기 안에서 측정소를 고르는 데만 쓰고 서버로 보내지 않습니다. 날씨는 지역이 바뀌면 측정소 좌표로 불러옵니다.
-  const applyNearestGpsRegion = async () => {
-    const region = await locateNearestRegion({ ensureMapStations });
+  // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
+  const applyNearestGpsRegion = async (fresh = false) => {
+    const region = await locateNearestRegion({ ensureMapStations, fresh });
     if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 설정했습니다.`);
   };
 
@@ -378,7 +379,7 @@ export function AppContent() {
   );
 
   if (!selectedRegion) {
-    return <LocationGate isLocating={isLocating} message={locationMessage} onRetry={applyNearestGpsRegion} />;
+    return <LocationGate isLocating={isLocating} message={locationMessage} onRetry={() => applyNearestGpsRegion()} />;
   }
 
   // 토스트와 튜토리얼은 어느 탭 화면에서든 맨 위에 겹쳐 그립니다. 투어는 홈에서만, 캘린더 말풍선은 캘린더를 처음 열 때만.
@@ -532,8 +533,9 @@ export function AppContent() {
                 favoriteRegions={favoriteRegions}
                 gpsRegion={gpsRegion}
                 isLoadingStations={isLoadingStations}
+                isLocating={isLocating}
                 isSearching={homeRegionSearch.isSearching}
-                onApplyRegion={applyRegion}
+                onUseCurrentLocation={() => applyNearestGpsRegion(true)}
                 onChangeText={setHomeRegionSearchText}
                 onSelectResult={selectHomeRegionSuggestion}
                 onToggleFavorite={toggleStationFavorite}
@@ -611,7 +613,7 @@ export function AppContent() {
               setActiveTab('home');
               setTutorialMode('tour');
             }}
-            onUseCurrentLocation={applyNearestGpsRegion}
+            onUseCurrentLocation={() => applyNearestGpsRegion()}
             selectedRegion={selectedRegion}
           />
         )}

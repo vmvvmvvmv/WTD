@@ -14,8 +14,10 @@ type Props = {
   favoriteRegions: RegionState[];
   gpsRegion: RegionState | null;
   isLoadingStations: boolean;
+  isLocating: boolean;
   isSearching: boolean;
-  onApplyRegion: (region: RegionState, message: string) => void;
+  // 지금 위치를 새로 읽어 가장 가까운 지역으로 바꾼다. 이미 현재 위치 기준이어도 누를 수 있다(그새 움직였을 수 있어서).
+  onUseCurrentLocation: () => void;
   onChangeText: (value: string) => void;
   onSelectResult: (result: RegionSearchResult) => void;
   onToggleFavorite: (station: StationDustItem) => void;
@@ -32,8 +34,9 @@ export function HomeRegionSearchPanel({
   favoriteRegions,
   gpsRegion,
   isLoadingStations,
+  isLocating,
   isSearching,
-  onApplyRegion,
+  onUseCurrentLocation,
   onChangeText,
   onSelectResult,
   onToggleFavorite,
@@ -63,17 +66,15 @@ export function HomeRegionSearchPanel({
               returnKeyType="search"
               style={styles.homeRegionSearchInput}
             />
-            {gpsRegion && (
-              <Pressable
-                accessibilityLabel={isGpsSelected ? '이미 현재 위치 기준이에요' : '현재 위치 기준으로 설정'}
-                disabled={isGpsSelected}
-                onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 설정했습니다.`)}
-                style={({ pressed }) => [styles.homeRegionSearchGpsButton, pressed && !isGpsSelected && styles.pressedFeedback]}
-              >
-                {/* 이미 현재 위치를 보고 있으면 회색 대신 채운 파란 아이콘으로 '사용 중'을 보여 준다. */}
-                <DoodleIcon name={isGpsSelected ? 'locate' : 'locate-outline'} size={21} />
-              </Pressable>
-            )}
+            <Pressable
+              accessibilityLabel={isGpsSelected ? '현재 위치 다시 찾기' : '현재 위치 기준으로 설정'}
+              disabled={isLocating}
+              onPress={onUseCurrentLocation}
+              style={({ pressed }) => [styles.homeRegionSearchGpsButton, pressed && styles.pressedFeedback]}
+            >
+              {/* 현재 위치를 보고 있으면 채운 아이콘, 위치를 찾는 동안은 도는 표시. */}
+              {isLocating ? <ActivityIndicator color={accentTone} /> : <DoodleIcon name={isGpsSelected ? 'locate' : 'locate-outline'} size={23} />}
+            </Pressable>
           </View>
         </View>
       </View>
