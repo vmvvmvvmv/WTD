@@ -39,7 +39,9 @@ def rain_window_label(snapshot: dict) -> str:
     if not start or not end:
         return ""
     start_hour, end_hour = int(start[:2]), int(end[:2])
-    return f"{start_hour}시" if (end_hour - start_hour) % 24 == 1 else f"{start_hour}~{end_hour}시"
+    # 자정에 끝나면 '22~0시' 대신 '22~24시'(앱과 같은 표기).
+    end_label = 24 if end_hour == 0 and start_hour > 0 else end_hour
+    return f"{start_hour}시" if (end_hour - start_hour) % 24 == 1 else f"{start_hour}~{end_label}시"
 
 
 def _weather_condition(snapshot: dict) -> str:

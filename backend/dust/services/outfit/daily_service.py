@@ -35,6 +35,7 @@ def merge_daily_snapshots(snapshots: list[dict]) -> dict:
     feels_min = _values(snapshots, "feels_min")
     feels_max = _values(snapshots, "feels_max")
     feels_avg = _values(snapshots, "feels_avg")
+    first_rain = min((snapshot for snapshot in snapshots if snapshot.get("rain_start")), key=lambda snapshot: snapshot["rain_start"], default={})
     result = {
         "feels_min": min(feels_min) if feels_min else None,
         "feels_max": max(feels_max) if feels_max else None,
@@ -51,8 +52,9 @@ def merge_daily_snapshots(snapshots: list[dict]) -> dict:
         "has_mixed_precipitation": any(snapshot.get("has_mixed_precipitation") for snapshot in snapshots),
         "rain_hours": sum(int(snapshot.get("rain_hours") or 0) for snapshot in snapshots),
         "total_hours": sum(int(snapshot.get("total_hours") or 0) for snapshot in snapshots),
-        "rain_start": min((snapshot["rain_start"] for snapshot in snapshots if snapshot.get("rain_start")), default=None),
-        "rain_end": max((snapshot["rain_end"] for snapshot in snapshots if snapshot.get("rain_end")), default=None),
+        # 가장 먼저 비가 오는 일정의 비 시간대를 그대로 쓴다(여러 일정의 처음~끝을 이어 붙이면 비 없는 시간까지 덮는다).
+        "rain_start": first_rain.get("rain_start"),
+        "rain_end": first_rain.get("rain_end"),
         "data_gaps": list(dict.fromkeys(gap for snapshot in snapshots for gap in snapshot.get("data_gaps", []))),
     }
     result["temp_range"] = round(result["feels_max"] - result["feels_min"], 1) if result["feels_min"] is not None and result["feels_max"] is not None else None

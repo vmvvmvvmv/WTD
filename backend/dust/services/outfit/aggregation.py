@@ -53,6 +53,15 @@ def _is_rainy(point: WeatherPoint, has_rain: bool) -> bool:
     return has_rain or (point.rain_probability is not None and point.rain_probability >= 60)
 
 
+def _first_rain_block_end(rainy_times: list[datetime]) -> datetime:
+    """가장 먼저 오는 연속된 비 시간대의 끝(마지막 비 시각 + 1시간).
+    9시와 20시에 따로 오면 '9~21시'로 부풀리지 않게, 앱 일정 가이드와 같은 규칙을 쓴다."""
+    end = rainy_times[0]
+    while end + timedelta(hours=1) in rainy_times:
+        end += timedelta(hours=1)
+    return end + timedelta(hours=1)
+
+
 def _hour_label(value: datetime) -> str:
     return timezone.localtime(value).strftime("%H:00") if timezone.is_aware(value) else value.strftime("%H:00")
 
@@ -133,7 +142,7 @@ def aggregate_schedule_window(
         "rain_hours": rain_hours,
         "total_hours": len(in_window),
         "rain_start": _hour_label(rainy_times[0]) if rainy_times else None,
-        "rain_end": _hour_label(rainy_times[-1] + timedelta(hours=1)) if rainy_times else None,
+        "rain_end": _hour_label(_first_rain_block_end(rainy_times)) if rainy_times else None,
         "weather_condition": weather_condition,
         "pm10_max": round(max(pm10_values), 1) if pm10_values else None,
         "pm25_max": round(max(pm25_values), 1) if pm25_values else None,
