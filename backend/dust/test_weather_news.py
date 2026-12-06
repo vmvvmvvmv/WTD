@@ -20,14 +20,22 @@ class WeatherNewsTests(TestCase):
     def test_merges_queries_dedupes_titles_and_sorts_newest_first(self, api_get):
         api_get.side_effect = [
             Mock(status_code=200, json=Mock(return_value={"items": [_raw("<b>내일</b> 비", "Sat, 06 Dec 2026 09:00:00 +0900")]})),
-            Mock(status_code=200, json=Mock(return_value={"items": [_raw("<b>내일</b> 비", "Sat, 06 Dec 2026 10:00:00 +0900"), _raw("먼지 나쁨", "Sat, 06 Dec 2026 11:00:00 +0900")]})),
+            Mock(status_code=200, json=Mock(return_value={"items": [_raw("<b>내일</b> 비", "Sat, 06 Dec 2026 10:00:00 +0900"), _raw("미세먼지 나쁨", "Sat, 06 Dec 2026 11:00:00 +0900")]})),
             Mock(status_code=500, json=Mock(return_value={})),
         ]
         items = news.search_weather_news(limit=5)
-        self.assertEqual([item["title"] for item in items], ["먼지 나쁨", "내일 비"])
+        self.assertEqual([item["title"] for item in items], ["미세먼지 나쁨", "내일 비"])
         self.assertEqual(items[0]["description"], '미세먼지 "나쁨"')
         self.assertEqual(items[0]["source"], "example.com")
         self.assertEqual(api_get.call_args.kwargs["params"]["sort"], "date")
+
+    def test_keeps_only_titles_with_weather_words(self):
+        kept = ["잦은 비에 우박까지", "내일 눈 소식", "전북환경청, 미세먼지 계절관리제", "비 그치고 기온 뚝", "강원 한파특보"]
+        dropped = ["[AI야 나랑 놀자] 믿을 수 있는 비서", "사천, 녹색쌈지숲 조성 완료", "눈길 끄는 신제품", "\"관측 이래 최악\" 3000억 지원"]
+        for title in kept:
+            self.assertIsNotNone(news._news_item(_raw(title, "Sat, 06 Dec 2026 09:00:00 +0900")), title)
+        for title in dropped:
+            self.assertIsNone(news._news_item(_raw(title, "Sat, 06 Dec 2026 09:00:00 +0900")), title)
 
     @patch.object(news, "public_api_get", side_effect=RuntimeError("down"))
     def test_all_queries_failing_raises_unavailable(self, _api_get):
