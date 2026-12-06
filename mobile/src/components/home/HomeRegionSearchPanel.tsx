@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { ActivityIndicator, Animated, Pressable, Text, TextInput, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -71,7 +71,7 @@ export function HomeRegionSearchPanel({
                 style={({ pressed }) => [styles.homeRegionSearchGpsButton, pressed && !isGpsSelected && styles.pressedFeedback]}
               >
                 {/* 이미 현재 위치를 보고 있으면 회색 대신 채운 파란 아이콘으로 '사용 중'을 보여 준다. */}
-                <Ionicons color={accentTone} name={isGpsSelected ? 'locate' : 'locate-outline'} size={21} />
+                <DoodleIcon name={isGpsSelected ? 'locate' : 'locate-outline'} size={21} />
               </Pressable>
             )}
           </View>
@@ -119,7 +119,7 @@ export function HomeRegionSearchPanel({
                   onPress={() => onToggleFavorite(station)}
                   style={({ pressed }) => [styles.homeRegionSuggestionStarButton, pressed && styles.pressedFeedback]}
                 >
-                  <Ionicons color={alreadyFavorite ? '#E2B93B' : textColors.disabled} name={alreadyFavorite ? 'star' : 'star-outline'} size={22} />
+                  <DoodleIcon color={alreadyFavorite ? undefined : textColors.disabled} name={alreadyFavorite ? 'star' : 'star-outline'} size={22} />
                 </Pressable>
               </View>
             );

@@ -1,6 +1,6 @@
 import { Animated, Easing, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -323,7 +323,7 @@ export function HomeHeroBanner({
                         <Text numberOfLines={1} style={[styles.homeForecastDayTitle, expanded && styles.homeHeroBannerForecastTimeCurrent]}>{day.label}</Text>
                         {day.summary
                           ? <DayWeatherIcon main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
-                          : <Ionicons color="#7890AE" name="time-outline" size={23} />}
+                          : <DoodleIcon name="time-outline" size={23} />}
                         <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? '예보 없음' : `${minimum}° / ${maximum}°`}</Text>
                       </Pressable>
                     );
@@ -348,7 +348,7 @@ export function HomeHeroBanner({
               </>
             ) : (
               <View style={styles.homeHeroBannerForecastEmpty}>
-                <Ionicons color="#7890AE" name={loadFailed ? 'cloud-offline-outline' : 'time-outline'} size={18} />
+                <DoodleIcon name={loadFailed ? 'cloud-offline-outline' : 'time-outline'} size={18} />
                 <Text style={styles.homeHeroBannerForecastEmptyText}>
                   {loadFailed ? '서버에 연결되지 않아 예보를 불러오지 못했어요' : '시간별 예보를 준비 중이에요'}
                 </Text>

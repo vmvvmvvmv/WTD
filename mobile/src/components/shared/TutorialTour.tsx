@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, type LayoutChangeEvent, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from './DoodleIcon';
 
 import { semanticColors } from '../../theme/semanticColors';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
@@ -217,7 +217,7 @@ function WelcomeMotion() {
         <View key={index} style={styles.motionItem}>
           {index > 0 && (
             <Animated.View style={[styles.motionArrow, { opacity: steps[index] }]}>
-              <Ionicons color={textColors.disabled} name="chevron-forward" size={18} />
+              <DoodleIcon color={textColors.disabled} name="chevron-forward" size={18} />
             </Animated.View>
           )}
           <Animated.View style={[styles.sheetIcon, { opacity: steps[index], transform: [{ translateY: steps[index].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: steps[index].interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>

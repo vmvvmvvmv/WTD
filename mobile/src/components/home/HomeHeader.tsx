@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import * as Haptics from 'expo-haptics';
 import { useRef } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -100,7 +100,7 @@ export function HomeHeader({
         >
           <View style={styles.homeTitleInline}>
             <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact, ON_THEME.text]}>{selectedRegion.city} {selectedRegion.region}</Text>
-            <Ionicons color="#FFFFFF" name="chevron-down" size={20} style={styles.homeTitleChevron} />
+            <DoodleIcon color="#FFFFFF" name="chevron-down" size={20} style={styles.homeTitleChevron} />
           </View>
         </Pressable>
         </View>
@@ -109,7 +109,7 @@ export function HomeHeader({
           onPress={onOpenSearch}
           style={({ pressed }) => [styles.regionAddButton, pressed && styles.pressedFeedback]}
         >
-          <Ionicons color="#FFFFFF" name="search" size={21} />
+          <DoodleIcon color="#FFFFFF" name="search" size={23} />
           {!isCompactHeader && <Text style={[styles.regionAddText, ON_THEME.text, isSearchOpen && { textDecorationLine: 'underline' }]}>지역 검색</Text>}
         </Pressable>
         {/* 기온을 아직 모르면 "--° 날씨" 같은 빈 칩 대신 아예 숨깁니다. */}
@@ -135,7 +135,7 @@ export function HomeHeader({
           onPress={onRetry}
           style={({ pressed }) => [styles.homeErrorRow, pressed && styles.pressedFeedback]}
         >
-          <Ionicons color="#FFC9CF" name="cloud-offline-outline" size={14} />
+          <DoodleIcon color="#FFC9CF" name="cloud-offline-outline" size={14} />
           <Text style={[styles.homeErrorText, { color: '#FFC9CF' }]}>{error}</Text>
           <Text style={[styles.homeErrorRetry, ON_THEME.text]}>다시 시도</Text>
         </Pressable>
@@ -187,7 +187,7 @@ export function HomeHeader({
                     onPress={() => onApplyRegion(region, `${region.city} ${region.region} 기준으로 변경했습니다.`)}
                     style={({ pressed }) => [styles.favoritePickerSelectArea, pressed && styles.pressedFeedback]}
                   >
-                    <Ionicons color="#E2B93B" name="star" size={17} style={styles.favoritePickerIcon} />
+                    <DoodleIcon name="star" size={17} style={styles.favoritePickerIcon} />
                     <Text numberOfLines={1} style={styles.favoritePickerName}>
                       <Text style={selected && { color: accentTone }}>{region.region}</Text>
                       <Text style={styles.favoritePickerCity}>{`  ${region.city}`}</Text>
@@ -200,7 +200,7 @@ export function HomeHeader({
                     onPress={() => onRemoveFavorite(region)}
                     style={({ pressed }) => [styles.favoritePickerRemoveButton, pressed && styles.pressedFeedback]}
                   >
-                    <Ionicons color={textColors.disabled} name="close" size={17} />
+                    <DoodleIcon color={textColors.disabled} name="close" size={17} />
                   </Pressable>
                 </View>
               );

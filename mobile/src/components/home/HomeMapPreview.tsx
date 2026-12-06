@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
@@ -78,7 +78,7 @@ export function HomeMapPreview({ active, mapPreviewUrl, onOpenMap, tabBarTop }: 
       </View>
       <View style={styles.homeMapPreviewFooter}>
         <Text style={[styles.homeMapPreviewLink, { color: accentTone }]}>{"전국 지도 날씨 보러가기"}</Text>
-        <Ionicons color={accentTone} name="chevron-forward" size={17} />
+        <DoodleIcon name="chevron-forward" size={17} />
       </View>
     </Pressable>
   );
