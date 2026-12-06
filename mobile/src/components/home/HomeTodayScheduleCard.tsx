@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useState } from 'react';
 import Reanimated, { Easing, FadeIn, FadeOut, ReduceMotion, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -104,7 +104,7 @@ export function HomeTodayScheduleCard({
               <Text style={styles.homeBestOutingDetails}>{`  ${shown.forecastLabel || shown.advice}`}</Text>
             </Reanimated.Text>
             {upcoming.length > 1 && <Text style={styles.homeTodayCounter}>{`${lineIndex + 1}/${upcoming.length}`}</Text>}
-            <Ionicons color={accentTone} name="chevron-forward" size={16} />
+            <DoodleIcon name="chevron-forward" size={16} />
           </Pressable>
         ) : (
           <Pressable
@@ -135,7 +135,7 @@ export function HomeTodayScheduleCard({
             </Reanimated.Text>
           )}
           <Reanimated.View style={handleIconStyle}>
-            <Ionicons color={accentTone} name="chevron-down" size={14} />
+            <DoodleIcon name="chevron-down" size={14} />
           </Reanimated.View>
         </Pressable>
       </View>

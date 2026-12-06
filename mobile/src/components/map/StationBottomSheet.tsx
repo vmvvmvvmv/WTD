@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 
@@ -128,7 +128,7 @@ function StationSheetHeader({
         onPress={() => onToggleFavorite(station)}
         style={({ pressed }) => [styles.stationFavoriteButton, isFavorite && styles.stationFavoriteButtonActive, pressed && styles.pressedFeedback]}
       >
-        <Ionicons color={isFavorite ? '#E2B93B' : textColors.disabled} name={isFavorite ? 'star' : 'star-outline'} size={27} />
+        <DoodleIcon color={isFavorite ? undefined : textColors.disabled} name={isFavorite ? 'star' : 'star-outline'} size={27} />
       </Pressable>
     </View>
   );

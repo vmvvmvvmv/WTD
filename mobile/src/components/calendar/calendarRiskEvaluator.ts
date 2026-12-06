@@ -30,6 +30,8 @@ export type CalendarRiskResult = {
 };
 
 export type RainFreeSuggestion = {
+  // 다음 날로 옮길 때만 있다.
+  date?: string;
   endTime?: string;
   offsetHours: number;
   reason?: ShiftReason;
@@ -353,10 +355,18 @@ function findRainFreeSuggestion(event: CalendarEvent, weatherPoints: WeatherPoin
     if (reasons.has('dust') && !dustPoints.some((point) => isPointInEventRange(point.date, point.label, shifted))) continue;
     if (slotReasons(shifted, weatherPoints, dustPoints, dustLimit).size === 0) return { endTime: end?.time, offsetHours, reason, time: start.time };
   }
-  return undefined;
+  // 그날 안에 피할 시간이 없으면 다음 날 같은 시간을 본다. 반복 일정은 다음 날 회차와 겹칠 수 있어 제안하지 않는다.
+  if (event.repeatGroupId) return undefined;
+  const nextDay = addMinutesToDateTime(event.date, event.time, 24 * 60);
+  const shifted = { ...event, date: nextDay.date, endDate: event.endDate ? nextDay.date : undefined };
+  if (!weatherPoints.some((point) => isPointInEventRange(point.date, point.label, shifted))) return undefined;
+  if (reasons.has('dust') && !dustPoints.some((point) => isPointInEventRange(point.date, point.label, shifted))) return undefined;
+  if (slotReasons(shifted, weatherPoints, dustPoints, dustLimit).size > 0) return undefined;
+  return { date: nextDay.date, endTime: event.endTime, offsetHours: 24, reason, time: event.time };
 }
 
-export function rainFreeSuggestionText({ endTime, offsetHours, reason = 'rain', time }: RainFreeSuggestion) {
+export function rainFreeSuggestionText({ date, endTime, offsetHours, reason = 'rain', time }: RainFreeSuggestion) {
+  if (date) return `하루 미루면 ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요 (${date.slice(5)} ${endTime ? `${time}~${endTime}` : time})`;
   return `${Math.abs(offsetHours)}시간 ${offsetHours < 0 ? '앞당기면' : '미루면'} ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요 (${endTime ? `${time}~${endTime}` : time})`;
 }
 

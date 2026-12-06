@@ -2,6 +2,8 @@ import { StyleSheet } from 'react-native';
 
 import { bauhausColors, bauhausMediumShadow, bauhausSmallShadow, handDrawnCardShape, handDrawnControlShape, textColors } from '../theme/bauhaus';
 
+import { onAccentChange, recolorStyles } from '../theme/appTheme';
+
 import { calendarStyles } from './calendarStyles';
 
 // 앱 전체 화면과 컴포넌트가 공유하는 스타일입니다.
@@ -12,7 +14,7 @@ const appStyles = StyleSheet.create({
   screenTransition: { flex: 1 },
   screenTransitionScroll: { flex: 1 },
   screen: { flexGrow: 1, paddingHorizontal: 18, paddingBottom: 30, paddingTop: 16 },
-  edgeToEdgeScreen: { paddingHorizontal: 0 },
+  edgeToEdgeScreen: { paddingHorizontal: 0, paddingTop: 0 }, // 머리가 맨 위 날씨 색 줄에 바로 붙게 위 여백 없음
   calendarOnlyScreen: { paddingBottom: 0, paddingHorizontal: 0, paddingTop: 0 },
   pressedFeedback: { opacity: 0.72, transform: [{ scale: 0.98 }] },
   title: { color: bauhausColors.foreground, flexShrink: 1, fontSize: 28, fontWeight: '900' },
@@ -39,7 +41,6 @@ const appStyles = StyleSheet.create({
   homeWeatherChip: { alignItems: 'center', flexDirection: 'row', gap: 6, justifyContent: 'center', marginLeft: 'auto', minHeight: 36, paddingLeft: 4 },
   homeWeatherValue: { color: textColors.primary, fontSize: 12, fontWeight: '900', lineHeight: 14 },
   homeWeatherLabel: { color: textColors.muted, fontSize: 9, fontWeight: '600', lineHeight: 11 },
-  homeGpsButtonDisabled: { opacity: 0.45 },
   favoritePicker: { borderTopColor: '#EDF1F6', borderTopWidth: 1, marginTop: 12, paddingTop: 10 },
   favoritePickerHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 2 },
   favoritePickerCount: { color: textColors.muted, fontSize: 11, fontWeight: '600' },
@@ -53,12 +54,17 @@ const appStyles = StyleSheet.create({
   favoritePickerIcon: { textAlign: 'center', width: 22 },
   favoritePickerIconBox: { alignItems: 'center', width: 22 },
   favoritePickerRemoveButton: { alignItems: 'center', height: 40, justifyContent: 'center', marginRight: -10, width: 40 },
-  homeRegionSearchPanel: { backgroundColor: bauhausColors.white, marginTop: 12, padding: 18, borderBottomColor: '#DCE9F8', borderBottomWidth: 1 },
-  homeRegionSearchInputRow: { alignItems: 'center', backgroundColor: '#f6f8fc', borderColor: '#dfe7f1', borderWidth: 1, flexDirection: 'row', marginTop: 10, minHeight: 46, ...handDrawnControlShape },
+  homeRegionSearchPanel: { paddingHorizontal: 18 },
+  // 검색 결과·안내 영역만 흰 바탕(비어 있으면 높이 0).
+  homeRegionSearchBody: { backgroundColor: bauhausColors.white, marginHorizontal: -18, paddingHorizontal: 18 },
+  // 날씨 색 입력 줄: 헤더 바로 밑에 붙어 장면이 끊기지 않게 좌우를 패널 밖까지 칠한다.
+  homeRegionSearchTop: { marginHorizontal: -18, paddingBottom: 14, paddingHorizontal: 18, paddingTop: 2 },
+  homeRegionSearchTopRow: { alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: 8 },
+  homeRegionSearchInputRow: { alignItems: 'center', backgroundColor: '#FFFFFF', flex: 1, flexDirection: 'row', minHeight: 46, ...handDrawnControlShape },
   homeRegionSearchInput: { color: textColors.primary, flex: 1, fontSize: 14, fontWeight: '600', minHeight: 44, paddingHorizontal: 12, paddingVertical: 0 },
-  homeRegionSearchGpsButton: { alignItems: 'center', borderLeftColor: '#d9dee5', borderLeftWidth: 1, height: 38, justifyContent: 'center', marginRight: 4, width: 44 },
-  homeRegionSearchEmpty: { color: textColors.muted, fontSize: 12, fontWeight: '600', lineHeight: 18, marginTop: 10 },
-  homeRegionSuggestionList: { marginTop: 10 },
+  homeRegionSearchGpsButton: { alignItems: 'center', height: 38, justifyContent: 'center', marginRight: 4, width: 44 },
+  homeRegionSearchEmpty: { color: textColors.muted, fontSize: 12, fontWeight: '600', lineHeight: 18, marginBottom: 12, marginTop: 10 },
+  homeRegionSuggestionList: { marginTop: 10, paddingBottom: 10 },
   homeRegionSuggestionItem: { alignItems: 'center', borderTopColor: '#EDF1F6', borderTopWidth: 1, flexDirection: 'row', gap: 10, justifyContent: 'space-between', minHeight: 58, paddingVertical: 8 },
   homeRegionSuggestionTextGroup: { flex: 1, paddingVertical: 2 },
   homeRegionSuggestionTitle: { color: textColors.primary, fontSize: 14, fontWeight: '700' },
@@ -71,7 +77,7 @@ const appStyles = StyleSheet.create({
   homeHeroBannerImage: { justifyContent: 'flex-start', paddingTop: 0, paddingBottom: 0 },
   homeHeroBannerBottom: { backgroundColor: '#FFFFFF', borderBottomColor: '#E7EDF5', borderBottomWidth: 1 },
   homeGaugeFeature: { backgroundColor: '#216DC8', overflow: 'hidden', paddingTop: 12 },
-  homeGaugeFeatureImage: { bottom: 0, left: 0, opacity: 0.88, position: 'absolute', right: 0, top: 0 },
+  homeGaugeFeatureImage: { bottom: 0, height: '100%', left: 0, opacity: 0.88, position: 'absolute', right: 0, top: 0, width: '100%' },
   homeFallingWeatherLayer: { height: 260, left: '-40%', position: 'absolute', top: 0, width: '180%' },
   homeWindCloud: { position: 'absolute' },
   homeSunLayer: { left: '14%', position: 'absolute', top: '18%' },
@@ -139,7 +145,7 @@ const appStyles = StyleSheet.create({
   homeMapPreviewFallbackText: { color: textColors.secondary, fontSize: 13, fontWeight: '600' },
   homeMapPreviewFooter: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 44 },
   homeMapPreviewLink: { fontSize: 12, fontWeight: '700' },
-  metricValue: { color: '#141821', fontSize: 24, fontWeight: '900', marginTop: 8 },
+  metricValue: { color: '#1E2350', fontSize: 24, fontWeight: '900', marginTop: 8 },
   // 홈 배너 위 '오늘 일정'(HomeTodayScheduleCard): 손잡이 탭(homeTodayTab)을 누르면 헤더 아래에 한 줄(homeTodayLine)이 열립니다.
   homeTodayLineWrap: { backgroundColor: '#FFFFFF', overflow: 'hidden' },
   homeTodayLine: { alignItems: 'center', flexDirection: 'row', gap: 8, height: 44, paddingHorizontal: 20 },
@@ -203,9 +209,9 @@ const appStyles = StyleSheet.create({
   settingsHeroMeta: { color: textColors.muted, fontSize: 12, fontWeight: '600' },
   accountMessage: { color: textColors.secondary, fontSize: 13, fontWeight: '600', lineHeight: 19, marginTop: 4 },
   locationGate: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 },
-  locationGateTitle: { color: '#141821', fontSize: 22, fontWeight: '900', marginTop: 18 },
+  locationGateTitle: { color: '#1E2350', fontSize: 22, fontWeight: '900', marginTop: 18 },
   locationGateText: { color: '#687180', fontSize: 14, fontWeight: '800', lineHeight: 21, marginTop: 8, textAlign: 'center' },
-  locationGateButton: { alignItems: 'center', backgroundColor: '#141821', borderRadius: 8, justifyContent: 'center', marginTop: 18, minHeight: 44, paddingHorizontal: 18 },
+  locationGateButton: { alignItems: 'center', backgroundColor: '#1E2350', borderRadius: 8, justifyContent: 'center', marginTop: 18, minHeight: 44, paddingHorizontal: 18 },
   locationGateButtonText: { color: '#ffffff', fontSize: 13, fontWeight: '900' },
   locationButton: { alignItems: 'center', backgroundColor: 'transparent', borderTopColor: '#E7EDF5', borderTopWidth: 1, flexDirection: 'row', gap: 9, justifyContent: 'flex-start', marginTop: 16, minHeight: 54, paddingHorizontal: 2 },
   locationButtonText: { color: bauhausColors.blueText, flex: 1, fontSize: 13, fontWeight: '700' },
@@ -349,11 +355,17 @@ const appStyles = StyleSheet.create({
   stationMetricGrade: { fontSize: 11, fontWeight: '700', marginTop: 4, textAlign: 'center' },
   tabBar: { backgroundColor: 'transparent', flexDirection: 'row', paddingBottom: 8, zIndex: 10 },
   tabBarSurface: { backgroundColor: '#FFFFFF', borderTopWidth: 1, bottom: 0, left: 0, position: 'absolute', right: 0, top: 24 },
-  tabItem: { alignItems: 'center', borderTopColor: 'transparent', borderTopWidth: 2, flex: 1, gap: 4, justifyContent: 'center', marginTop: 24, minHeight: 60 },
+  tabItem: { alignItems: 'center', borderTopColor: 'transparent', borderTopWidth: 2, flex: 1, gap: 2, justifyContent: 'center', marginTop: 24, minHeight: 60 },
   calendarTabItem: { borderTopWidth: 0, gap: 4, justifyContent: 'flex-start', marginTop: 0, minHeight: 84 },
   calendarTabCircle: { alignItems: 'center', backgroundColor: bauhausColors.blue, borderColor: '#FFFFFF', borderRadius: 30, borderWidth: 3, height: 60, justifyContent: 'center', width: 60, ...bauhausSmallShadow },
   calendarTabCircleIdle: { backgroundColor: '#FFFFFF', borderColor: bauhausColors.border, borderWidth: 1 },
   tabText: { color: '#64748B', fontSize: 11, fontWeight: '900' },
 });
 
-export const styles = { ...appStyles, ...calendarStyles };
+const baseStyles = { ...appStyles, ...calendarStyles };
+
+// 날씨 장면이 바뀌면 강조색(파랑 자리)만 새 색으로 바꾼 스타일로 갈아 끼운다. 가져다 쓰는 쪽은 그릴 때마다 최신 값을 읽는다.
+export let styles = baseStyles;
+onAccentChange(() => {
+  styles = recolorStyles(baseStyles);
+});

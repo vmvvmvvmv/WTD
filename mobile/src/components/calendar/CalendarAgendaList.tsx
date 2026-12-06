@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useMemo, useRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Reanimated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
@@ -83,7 +83,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
                   onPress={() => onAddForDate(date)}
                   style={({ pressed }) => [styles.calendarAgendaAddButton, pressed && styles.pressedFeedback]}
                 >
-                  <Ionicons color={accentTone} name="add" size={isToday ? 16 : 20} />
+                  <DoodleIcon name="add" size={isToday ? 16 : 20} />
                   {isToday && <Text style={[styles.calendarAgendaAddText, { color: accentTone }]}>일정 추가</Text>}
                 </Pressable>
               )}
@@ -98,7 +98,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
                   onPress={() => onSelectDate(date)}
                   style={({ pressed }) => [styles.calendarAgendaItem, { backgroundColor: `${tone}14` }, pressed && styles.pressedFeedback]}
                 >
-                  <Ionicons color={tone} name="calendar-clear" size={18} style={styles.calendarAgendaIcon} />
+                  <DoodleIcon name="calendar-clear" size={18} style={styles.calendarAgendaIcon} />
                   <View style={styles.calendarAgendaBody}>
                     <Text numberOfLines={1} style={styles.calendarAgendaTitle}>{event.title}</Text>
                     <Text numberOfLines={1} style={styles.calendarAgendaMeta}>{timeText(event)}{event.location ? ` · ${event.location}` : ''}</Text>

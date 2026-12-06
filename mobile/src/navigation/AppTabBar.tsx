@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../components/shared/DoodleIcon';
 import { useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,10 +56,10 @@ export function AppTabBar({
             {route.key === 'calendar' ? (
               // 선택됐을 때만 파랗게 채워, 지금 어느 탭인지 다른 탭과 같은 방식으로 보이게 합니다.
               <View style={[styles.calendarTabCircle, !isActive && styles.calendarTabCircleIdle]}>
-                <Ionicons color={isActive ? bauhausColors.white : accentTone} name={route.icon} size={25} />
+                <DoodleIcon name={route.icon} noSpark size={34} solid={isActive} />
               </View>
             ) : (
-              <Ionicons color={isActive ? accentTone : '#687180'} name={route.icon} size={19} />
+              <DoodleIcon name={route.icon} noSpark size={30} style={!isActive && { opacity: 0.5 }} />
             )}
             <Text style={[styles.tabText, isActive && { color: accentTone }]}>
               {route.label}

@@ -1,8 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 
 import { styles } from '../../styles/appStyles';
-import { bauhausColors, textColors } from '../../theme/bauhaus';
+import { bauhausColors } from '../../theme/bauhaus';
 import { semanticColors } from '../../theme/semanticColors';
 import { accentTone } from '../../theme/appTheme';
 import type { CalendarEvent } from '../../types/calendar';
@@ -39,7 +39,7 @@ export function HomeActivityGuideList({
       {/* 일정이 없을 때는 기본 가이드라는 것을 먼저 알립니다. */}
       {activityGuideRows.length === 0 && (
         <View accessibilityLabel="기본 가이드. 오늘 등록된 일정이 없어 기본 가이드를 보여 줍니다. 일정을 등록하면 그 일정에 맞는 가이드로 바뀝니다" accessible style={styles.defaultGuideSourceRow}>
-          <Ionicons color={textColors.secondary} name="compass-outline" size={15} />
+          <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>기본 가이드</Text>
           <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>일정 등록 시 맞춤 가이드로 바뀌어요</Text>
         </View>
@@ -83,7 +83,7 @@ export function HomeActivityGuideList({
                     <Text numberOfLines={1} style={[styles.activityGuideRowTitle, completed && styles.activityGuideRowTitleCompleted]}>{item.title}</Text>
                     {completed ? (
                       <View style={styles.activityGuideCompletedBadge}>
-                        <Ionicons color="#63748A" name="checkmark" size={11} />
+                        <DoodleIcon color="#63748A" name="checkmark" size={11} />
                         <Text style={styles.activityGuideCompletedBadgeText}>완료</Text>
                       </View>
                     ) : (
@@ -117,7 +117,7 @@ export function HomeActivityGuideList({
                       }}
                       style={({ pressed }) => [styles.activityGuideMoveButton, pressed && styles.pressedFeedback]}
                     >
-                      <Ionicons color={accentTone} name="time-outline" size={14} />
+                      <DoodleIcon name="time-outline" size={16} />
                       <Text style={[styles.activityGuideMoveText, { color: accentTone }]}>{`${suggestionRangeText(item.moveSuggestion)}로 옮기기`}</Text>
                     </Pressable>
                   )}
@@ -153,7 +153,7 @@ export function HomeActivityGuideList({
           <AppActionIcon name="schedule" size={27} />
         </View>
         <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{"일정 추가하러 가기"}</Text>
-        <Ionicons color={accentTone} name="chevron-forward" size={16} />
+        <DoodleIcon name="chevron-forward" size={16} />
       </Pressable>
     </View>
   );

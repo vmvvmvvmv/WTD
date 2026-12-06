@@ -1,0 +1,70 @@
+import type { CalendarRiskResult } from '../components/calendar/calendarRiskEvaluator';
+import type { WeatherIconKind } from '../components/shared/WeatherIcon';
+import type { WidgetIconName } from './widgetIcons';
+import type { CalendarEvent } from '../types/calendar';
+
+// 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
+export type WidgetBackground = 'clear' | 'night' | 'cloudy' | 'rain' | 'snow';
+type Hex = `#${string}`;
+
+// accent: 아이콘의 해·달·빗방울 같은 강조색. 배경 그림에 쓴 색에서 골랐다.
+export const WIDGET_TEXT: Record<WidgetBackground, { accent: Hex; main: Hex; sub: Hex }> = {
+  clear: { accent: '#F59F00', main: '#5A2418', sub: '#7A3B2B' },
+  cloudy: { accent: '#FFB547', main: '#0C3A6B', sub: '#1E5A96' },
+  night: { accent: '#FFE7A3', main: '#FFFFFF', sub: '#B5D4F4' },
+  rain: { accent: '#9FD3FF', main: '#FFFFFF', sub: '#DCE6F0' },
+  snow: { accent: '#4C8BD6', main: '#1D3D5E', sub: '#35587C' },
+};
+
+// 지금 날씨 아이콘. 밤이면 맑음·구름 조금도 달로 그린다.
+export function widgetWeatherIcon(kind: WeatherIconKind, background: WidgetBackground): WidgetIconName {
+  if (kind === 'rain' || kind === 'snow' || kind === 'thunder') return kind;
+  if (background === 'night') return 'night';
+  return kind === 'clear' || kind === 'partlyCloudy' ? 'clear' : 'cloudy';
+}
+
+// 판단 줄 아이콘: 비가 이유면 우산, 괜찮으면 체크, 그 밖엔 주의.
+export function widgetRiskIcon(risk: CalendarRiskResult): WidgetIconName {
+  if (typeof risk.rainProbability === 'number' && risk.rainProbability >= 30 && risk.level !== 'good') return 'umbrella';
+  return risk.level === 'good' || risk.level === 'watch' ? 'ok' : 'alert';
+}
+
+// 비·눈은 밤에도 그 그림, 나머지는 저녁 7시~아침 6시면 밤 그림.
+export function widgetBackground(kind: WeatherIconKind, hour: number): WidgetBackground {
+  if (kind === 'rain' || kind === 'thunder') return 'rain';
+  if (kind === 'snow') return 'snow';
+  if (hour >= 19 || hour < 6) return 'night';
+  return kind === 'clear' || kind === 'partlyCloudy' ? 'clear' : 'cloudy';
+}
+
+function endTimeOf(event: CalendarEvent) {
+  return event.endTime || event.time;
+}
+
+// 오늘 일정 중 아직 끝나지 않은 첫 일정. 종일·여러 날 일정은 오늘 계속되면 남겨 둔다.
+export function pickNextEvent(todayEvents: CalendarEvent[], today: string, now: Date) {
+  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return [...todayEvents]
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .find((event) => (event.endDate ?? event.date) > today || endTimeOf(event) >= nowTime);
+}
+
+// 오른쪽 둘째 줄: "부적합 · 비 60%" 처럼 판단과 이유 하나.
+export function widgetRiskLine(risk: CalendarRiskResult) {
+  const reason = typeof risk.rainProbability === 'number' && risk.rainProbability >= 30
+    ? `비 ${Math.round(risk.rainProbability)}%`
+    : typeof risk.pm10 === 'number' && risk.pm10 > 80 ? '먼지 나쁨' : '';
+  return reason ? `${risk.badge} · ${reason}` : risk.badge;
+}
+
+// 오른쪽 셋째 줄: 옮기기 제안이 있으면 그 시간, 없으면 빈 칸. 실제로 옮기는 건 앱에서 확인 후에 한다.
+export function widgetSuggestionLine(risk: CalendarRiskResult) {
+  const suggestion = risk.rainFreeSuggestion;
+  if (!suggestion) return '';
+  return suggestion.date ? '하루 미루면 피할 수 있어요' : `${suggestion.time}로 옮기면 피할 수 있어요`;
+}
+
+// "부산 대신동" → "대신동". 좁은 왼쪽 칸에서 잘리지 않게 동 이름만 쓴다.
+export function shortRegionLabel(label: string) {
+  return label.trim().split(/\s+/).pop() ?? label;
+}

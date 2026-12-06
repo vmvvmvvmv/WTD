@@ -56,8 +56,10 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
   // 현재 GPS 좌표와 가장 가까운 측정소의 지역을 찾습니다. 찾으면 GPS 지역으로 저장하고 돌려줍니다.
   // GPS 좌표는 이 함수 안에서만 쓰고 밖으로(서버로) 내보내지 않습니다. 위치정보법상 기기 안에서만 쓰는 위치는 신고 대상이 아닙니다.
   // silent: 앱을 열 때 조용히 갱신한다. 권한을 묻지 않고, 화면 문구·로딩 표시도 바꾸지 않는다.
-  const locateNearestRegion = async ({ ensureMapStations, silent = false }: {
+  // fresh: 사용자가 직접 현재 위치를 눌렀을 때. 10분 안의 마지막 위치를 재쓰지 않고 지금 위치를 새로 읽는다.
+  const locateNearestRegion = async ({ ensureMapStations, fresh = false, silent = false }: {
     ensureMapStations: () => Promise<StationDustItem[]>;
+    fresh?: boolean;
     silent?: boolean;
   }): Promise<RegionState | null> => {
     const setLocationMessage = silent ? () => undefined : setLocationMessageState;
@@ -79,7 +81,7 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       }
 
       const position =
-        (await Location.getLastKnownPositionAsync({ maxAge: 1000 * 60 * 10 })) ??
+        (fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 1000 * 60 * 10 })) ??
         (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
       const gpsCoords = normalizeLatLng(position.coords.latitude, position.coords.longitude);
       if (!gpsCoords) {

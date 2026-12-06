@@ -6,7 +6,7 @@ import { accentTone } from '../../theme/appTheme';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { tutorialTarget } from '../shared/TutorialTour';
 
-export type HomeSectionKey = 'guide' | 'outfit' | 'map';
+export type HomeSectionKey = 'guide' | 'outfit' | 'map' | 'news';
 
 // 탭을 고른 순간 아이콘이 한 번만 살짝 튀어 오릅니다. 계속 움직이는 건 홈 배너 하나로 둡니다.
 function HomeTabSelectedIcon({ animate, name, size }: { animate: boolean; name: AppActionIconName; size: number }) {

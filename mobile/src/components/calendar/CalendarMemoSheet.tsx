@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -10,7 +10,7 @@ import { activityForecastLabel, activityWeatherKind } from '../../features/dashb
 import { useCalendarLocationForecasts } from '../../features/calendar/useCalendarLocationForecasts';
 import { loadDeviceId, loadMemoHistory, saveMemoHistory } from '../../storage/appStorage';
 import { styles as appStyles } from '../../styles/appStyles';
-import { accentTone } from '../../theme/appTheme';
+import { accentTone, onAccentChange, recolorStyles } from '../../theme/appTheme';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { semanticColors } from '../../theme/semanticColors';
 import type { CalendarEvent } from '../../types/calendar';
@@ -72,7 +72,7 @@ function ThinkingLabel() {
   }, [opacity, reduceMotion]);
   return (
     <Animated.View style={[local.buttonRow, { opacity }]}>
-      <Ionicons color="#ffffff" name="sparkles" size={16} />
+      <DoodleIcon color="#ffffff" name="sparkles" size={16} />
       <Text style={local.primaryText}>AI가 일정 찾는 중…</Text>
     </Animated.View>
   );
@@ -99,7 +99,7 @@ function PreviewCard({ event, isSelected, onEdit, onToggle, risk }: {
         onPress={onToggle}
         style={({ pressed }) => [local.check, isSelected && local.checkOn, pressed && appStyles.pressedFeedback]}
       >
-        {isSelected && <Ionicons color="#ffffff" name="checkmark" size={16} />}
+        {isSelected && <DoodleIcon color="#ffffff" name="checkmark" size={16} />}
       </Pressable>
       <Pressable accessibilityHint="눌러서 고치기" onPress={onEdit} style={({ pressed }) => [local.cardBody, pressed && appStyles.pressedFeedback]}>
         <Text numberOfLines={1} style={local.cardTitle}>{event.title}</Text>
@@ -115,7 +115,7 @@ function PreviewCard({ event, isSelected, onEdit, onToggle, risk }: {
           </View>
         )}
       </Pressable>
-      <Ionicons color={textColors.muted} name="chevron-forward" size={18} />
+      <DoodleIcon color={textColors.muted} name="chevron-forward" size={18} />
     </View>
   );
 }
@@ -321,7 +321,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
           <View style={local.header}>
             <Text style={local.title}>{events ? '이렇게 추가할까요?' : 'AI 일정 등록'}</Text>
             <Pressable accessibilityLabel="닫기" hitSlop={10} onPress={close} style={({ pressed }) => pressed && appStyles.pressedFeedback}>
-              <Ionicons color={textColors.secondary} name="close" size={26} />
+              <DoodleIcon color={textColors.secondary} name="close" size={26} />
             </Pressable>
           </View>
           {!!events && <Text style={local.subtitle}>확인하고, 다르면 카드를 눌러 고치세요.</Text>}
@@ -374,7 +374,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                         onPress={() => removeHistory(example)}
                         style={({ pressed }) => [local.chipRemove, pressed && appStyles.pressedFeedback]}
                       >
-                        <Ionicons color={accentTone} name="close" size={14} />
+                        <DoodleIcon name="close" size={14} />
                       </Pressable>
                     )}
                   </View>
@@ -391,9 +391,9 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                 onPress={() => setShowCautions((current) => !current)}
                 style={local.notice}
               >
-                <Ionicons color={CAUTION_TONE} name="lock-closed-outline" size={13} />
+                <DoodleIcon color={CAUTION_TONE} name="lock-closed-outline" size={13} />
                 <Text style={[local.noticeText, local.noticeStrong]}>Google AI(미국)로 정리합니다. 민감한 개인정보는 적지 마세요.</Text>
-                <Ionicons color={CAUTION_TONE} name={showCautions ? 'chevron-up' : 'chevron-down'} size={14} />
+                <DoodleIcon color={CAUTION_TONE} name={showCautions ? 'chevron-up' : 'chevron-down'} size={14} />
               </Pressable>
               {showCautions && CAUTIONS.map((caution) => (
                 <View key={caution} style={local.cautionRow}>
@@ -428,7 +428,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                 onPress={toggleListening}
                 style={({ pressed }) => [local.mic, isListening && local.micOn, pressed && appStyles.pressedFeedback]}
               >
-                <Ionicons color={isListening ? '#ffffff' : accentTone} name={isListening ? 'stop' : 'mic'} size={22} />
+                <DoodleIcon color={isListening ? '#ffffff' : undefined} name={isListening ? 'stop' : 'mic'} size={22} />
               </Pressable>
               <Pressable
                 disabled={!canConvert}
@@ -437,7 +437,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
               >
                 {isLoading ? <ThinkingLabel /> : (
                   <View style={local.buttonRow}>
-                    <Ionicons color="#ffffff" name="sparkles" size={16} />
+                    <DoodleIcon color="#ffffff" name="sparkles" size={16} />
                     <Text style={local.primaryText}>{isListening ? '듣는 중…' : 'AI로 일정 만들기'}</Text>
                   </View>
                 )}
@@ -451,7 +451,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
   );
 }
 
-const local = StyleSheet.create({
+const baseLocal = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   backdrop: { backgroundColor: 'rgba(15, 20, 30, 0.45)', flex: 1 },
   buttonRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
@@ -499,3 +499,9 @@ const local = StyleSheet.create({
   subtitle: { color: textColors.secondary, fontSize: 14, fontWeight: '600', marginTop: 4 },
   title: { color: textColors.heading, fontSize: 18, fontWeight: '900' },
 });
+// 장면 색이 바뀌면 강조색만 바꾼 스타일로 갈아 끼운다.
+let local = baseLocal;
+onAccentChange(() => {
+  local = recolorStyles(baseLocal);
+});
+

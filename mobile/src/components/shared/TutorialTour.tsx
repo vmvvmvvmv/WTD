@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, type LayoutChangeEvent, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from './DoodleIcon';
 
 import { semanticColors } from '../../theme/semanticColors';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
+import { onAccentChange, recolorStyles } from '../../theme/appTheme';
 import { AppActionIcon } from './AppActionIcon';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -217,7 +218,7 @@ function WelcomeMotion() {
         <View key={index} style={styles.motionItem}>
           {index > 0 && (
             <Animated.View style={[styles.motionArrow, { opacity: steps[index] }]}>
-              <Ionicons color={textColors.disabled} name="chevron-forward" size={18} />
+              <DoodleIcon color={textColors.disabled} name="chevron-forward" size={18} />
             </Animated.View>
           )}
           <Animated.View style={[styles.sheetIcon, { opacity: steps[index], transform: [{ translateY: steps[index].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: steps[index].interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
@@ -292,7 +293,7 @@ export function CalendarTip({ onDone }: { onDone: () => void }) {
 
 const accent = semanticColors.outfit.accent;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   actions: { alignItems: 'center', flexDirection: 'row', gap: 18, justifyContent: 'flex-end', marginTop: 18 },
   body: { color: textColors.secondary, fontSize: 14, fontWeight: '600', lineHeight: 21, marginTop: 8 },
   bubble: { backgroundColor: bauhausColors.white, borderColor: bauhausColors.border, borderRadius: 14, borderWidth: 1, elevation: 8, left: 20, padding: 18, position: 'absolute', shadowColor: bauhausColors.foreground, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.12, shadowRadius: 16 },
@@ -323,3 +324,9 @@ const styles = StyleSheet.create({
   sheetTitle: { color: textColors.heading, fontSize: 23, fontWeight: '900', lineHeight: 30 },
   title: { color: textColors.heading, fontSize: 18, fontWeight: '900', lineHeight: 24, marginTop: 10 },
 });
+// 장면 색이 바뀌면 강조색만 바꾼 스타일로 갈아 끼운다.
+let styles = baseStyles;
+onAccentChange(() => {
+  styles = recolorStyles(baseStyles);
+});
+

@@ -1,8 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { View } from 'react-native';
 
 import { AppActionIcon } from '../shared/AppActionIcon';
-import { semanticColors } from '../../theme/semanticColors';
 import { outfitStyles } from './outfitStyles';
 
 export function OutfitIcon({ activityType, size = 30 }: {
@@ -25,5 +24,5 @@ export function MustHaveIcon({ type }: { type: string }) {
         : type === 'waterproof_shoes'
           ? 'footsteps-outline'
           : 'snow-outline';
-  return <View style={outfitStyles.mustIcon}><Ionicons color={semanticColors.outfit.accent} name={icon} size={14} /></View>;
+  return <View style={outfitStyles.mustIcon}><DoodleIcon name={icon} size={16} /></View>;
 }

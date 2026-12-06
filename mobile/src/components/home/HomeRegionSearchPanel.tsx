@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { ActivityIndicator, Animated, Pressable, Text, TextInput, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -9,13 +9,16 @@ import { formatDistanceKm, stationLabel, type RegionSearchResult } from '../../f
 import { isSameRegion } from '../../features/region/regionUtils';
 import { useSubmitTopResult } from '../../features/region/useSubmitTopResult';
 import { accentTone } from '../../theme/appTheme';
+import { useSceneInk } from '../../theme/weatherTheme';
 
 type Props = {
   favoriteRegions: RegionState[];
   gpsRegion: RegionState | null;
   isLoadingStations: boolean;
+  isLocating: boolean;
   isSearching: boolean;
-  onApplyRegion: (region: RegionState, message: string) => void;
+  // 지금 위치를 새로 읽어 가장 가까운 지역으로 바꾼다. 이미 현재 위치 기준이어도 누를 수 있다(그새 움직였을 수 있어서).
+  onUseCurrentLocation: () => void;
   onChangeText: (value: string) => void;
   onSelectResult: (result: RegionSearchResult) => void;
   onToggleFavorite: (station: StationDustItem) => void;
@@ -23,6 +26,8 @@ type Props = {
   searchText: string;
   selectedRegion: RegionState;
   suggestions: RegionSearchResult[];
+  // 맨 위 날씨 색. 입력 줄 바탕을 이 색으로 칠해 헤더와 끊김 없이 잇는다.
+  themeColor: string;
 };
 
 // 홈 '지역 검색' 패널: 아무 장소·주소·지역이나 찾고, 고르면 그 근처 측정소를 기준 지역으로 씁니다. 별표는 그 측정소 지역을 즐겨찾기에 넣습니다.
@@ -30,8 +35,9 @@ export function HomeRegionSearchPanel({
   favoriteRegions,
   gpsRegion,
   isLoadingStations,
+  isLocating,
   isSearching,
-  onApplyRegion,
+  onUseCurrentLocation,
   onChangeText,
   onSelectResult,
   onToggleFavorite,
@@ -39,38 +45,42 @@ export function HomeRegionSearchPanel({
   searchText,
   selectedRegion,
   suggestions,
+  themeColor,
 }: Props) {
+  const ink = useSceneInk();
   const isGpsSelected = !!gpsRegion && isSameRegion(gpsRegion, selectedRegion);
   const submitSearch = useSubmitTopResult(suggestions, isSearching, searchText, onSelectResult);
   return (
+    // 바깥 줄은 날씨 색으로 고정하고 안쪽만 페이드한다. 안쪽이 투명할 때 뒤의 밝은 바탕이 비쳐 흰색이 번쩍였다.
+    <View style={{ backgroundColor: themeColor }}>
     <Animated.View style={[styles.homeRegionSearchPanel, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
-      <Text style={styles.favoritePickerTitle}>지역 검색</Text>
-      <View style={styles.homeRegionSearchInputRow}>
-        <TextInput
-          autoFocus
-          value={searchText}
-          onChangeText={onChangeText}
-          placeholder="장소, 주소, 지역 이름"
-          placeholderTextColor="#8a94a3"
-          onSubmitEditing={submitSearch}
-          returnKeyType="search"
-          style={styles.homeRegionSearchInput}
-        />
-        {gpsRegion && (
-          <Pressable
-            accessibilityLabel="GPS 기준 지역으로 설정"
-            disabled={isGpsSelected}
-            onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 설정했습니다.`)}
-            style={({ pressed }) => [
-              styles.homeRegionSearchGpsButton,
-              isGpsSelected && styles.homeGpsButtonDisabled,
-              pressed && !isGpsSelected && styles.pressedFeedback,
-            ]}
-          >
-            <Ionicons color={isGpsSelected ? textColors.disabled : accentTone} name="locate" size={20} />
-          </Pressable>
-        )}
+      <View style={[styles.homeRegionSearchTop, { backgroundColor: themeColor }]}>
+        <Text style={[styles.favoritePickerTitle, { color: ink.sub }]}>지역 검색</Text>
+        <View style={styles.homeRegionSearchTopRow}>
+          <View style={styles.homeRegionSearchInputRow}>
+            <TextInput
+              autoFocus
+              value={searchText}
+              onChangeText={onChangeText}
+              placeholder="장소, 주소, 지역 이름"
+              placeholderTextColor="#8a94a3"
+              onSubmitEditing={submitSearch}
+              returnKeyType="search"
+              style={styles.homeRegionSearchInput}
+            />
+            <Pressable
+              accessibilityLabel={isGpsSelected ? '현재 위치 다시 찾기' : '현재 위치 기준으로 설정'}
+              disabled={isLocating}
+              onPress={onUseCurrentLocation}
+              style={({ pressed }) => [styles.homeRegionSearchGpsButton, pressed && styles.pressedFeedback]}
+            >
+              {/* 현재 위치를 보고 있으면 채운 아이콘, 위치를 찾는 동안은 도는 표시. */}
+              {isLocating ? <ActivityIndicator color={accentTone} /> : <DoodleIcon name={isGpsSelected ? 'locate' : 'locate-outline'} size={23} />}
+            </Pressable>
+          </View>
+        </View>
       </View>
+      <View style={styles.homeRegionSearchBody}>
       {isLoadingStations && (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={accentTone} />
@@ -112,13 +122,15 @@ export function HomeRegionSearchPanel({
                   onPress={() => onToggleFavorite(station)}
                   style={({ pressed }) => [styles.homeRegionSuggestionStarButton, pressed && styles.pressedFeedback]}
                 >
-                  <Ionicons color={alreadyFavorite ? '#E2B93B' : textColors.disabled} name={alreadyFavorite ? 'star' : 'star-outline'} size={22} />
+                  <DoodleIcon color={alreadyFavorite ? undefined : textColors.disabled} name={alreadyFavorite ? 'star' : 'star-outline'} size={22} />
                 </Pressable>
               </View>
             );
           })}
         </View>
       )}
+      </View>
     </Animated.View>
+    </View>
   );
 }

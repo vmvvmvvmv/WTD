@@ -1,8 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { Pressable, Text, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
-import { bauhausColors } from '../../theme/bauhaus';
 
 // 일·주·월·년 보기 공통 머리: ‹ 제목 [오늘] ›
 export function CalendarPeriodHeader({ onGoToday, onLongPressTitle, onMove, title, unitLabel }: {
@@ -17,7 +16,7 @@ export function CalendarPeriodHeader({ onGoToday, onLongPressTitle, onMove, titl
   return (
     <View style={styles.calendarMonthHeader}>
       <Pressable accessibilityLabel={`이전 ${unitLabel}`} onPress={() => onMove(-1)} style={({ pressed }) => [styles.calendarMonthButton, pressed && styles.pressedFeedback]}>
-        <Ionicons color={bauhausColors.blue} name="chevron-back" size={22} />
+        <DoodleIcon name="chevron-back" size={22} />
       </Pressable>
       <View style={styles.calendarMonthTitleGroup}>
         <Pressable
@@ -36,7 +35,7 @@ export function CalendarPeriodHeader({ onGoToday, onLongPressTitle, onMove, titl
         )}
       </View>
       <Pressable accessibilityLabel={`다음 ${unitLabel}`} onPress={() => onMove(1)} style={({ pressed }) => [styles.calendarMonthButton, pressed && styles.pressedFeedback]}>
-        <Ionicons color={bauhausColors.blue} name="chevron-forward" size={22} />
+        <DoodleIcon name="chevron-forward" size={22} />
       </Pressable>
     </View>
   );

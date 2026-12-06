@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../../shared/DoodleIcon';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
@@ -153,7 +153,7 @@ export function DateTimePicker({
             {startTime}~{endLabel}{duration > 0 ? ` · ${formatDuration(duration)} 일정` : ''}
           </Text>
         </View>
-        <Ionicons color={accentTone} name="calendar-outline" size={22} />
+        <DoodleIcon name="calendar-outline" size={22} />
       </Pressable>
       {showDateWheel && (
         <CalendarDatePickerGrid

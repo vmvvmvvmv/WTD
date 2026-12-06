@@ -4,6 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useEffect, useRef } from 'react';
 
 import { styles } from '../../styles/appStyles';
+import { useSceneInk } from '../../theme/weatherTheme';
 
 type HomeCircularGaugeProps = {
   gaugeSize?: number;
@@ -82,6 +83,7 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
   revealed: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
+  const ink = useSceneInk();
   const size = gaugeSize ?? (large ? 132 : 62);
   const stroke = large ? 10 : 6;
   const radius = (size - stroke) / 2;
@@ -125,7 +127,7 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
             cy={size / 2}
             fill="none"
             r={radius}
-            stroke="rgba(255,255,255,0.34)"
+            stroke={ink.faint}
             strokeDasharray={`${arc} ${circumference}`}
             strokeLinecap="round"
             strokeWidth={stroke}
@@ -136,7 +138,7 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
             cy={size / 2}
             fill="none"
             r={radius}
-            stroke="#ffffff"
+            stroke={ink.main}
             strokeDasharray={`${arc} ${circumference}`}
             strokeDashoffset={shownProgress.interpolate({ inputRange: [0, 1], outputRange: [arc, 0] })}
             strokeLinecap="round"
@@ -147,21 +149,21 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
         {pending && (
           <Animated.View pointerEvents="none" style={{ height: size, left: 0, position: 'absolute', top: 0, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }], width: size }}>
             <Svg height={size} width={size} viewBox={`0 0 ${size} ${size}`}>
-              <Circle cx={size / 2} cy={size / 2} fill="none" r={radius} stroke="#ffffff" strokeDasharray={`${circumference * 0.18} ${circumference}`} strokeLinecap="round" strokeWidth={stroke} />
+              <Circle cx={size / 2} cy={size / 2} fill="none" r={radius} stroke={ink.main} strokeDasharray={`${circumference * 0.18} ${circumference}`} strokeLinecap="round" strokeWidth={stroke} />
             </Svg>
           </Animated.View>
         )}
         <View style={styles.homeCircularGaugeCenter}>
           <View style={{ marginTop: 1 }}>
-            {pending ? <ActivityIndicator accessibilityLabel="불러오는 중" color="#ffffff" size="small" /> : <HomeRollingValue
+            {pending ? <ActivityIndicator accessibilityLabel="불러오는 중" color={ink.main} size="small" /> : <HomeRollingValue
               animate={animate}
               fontSize={valueFontSize}
               lineHeight={valueLineHeight}
-              style={[styles.homeCircularGaugeValue, large && styles.homeCircularGaugeValueLarge]}
+              style={[styles.homeCircularGaugeValue, large && styles.homeCircularGaugeValueLarge, { color: ink.main }]}
               value={String(value)}
             />}
           </View>
-          {!pending && <Text style={[styles.homeCircularGaugeUnit, large && styles.homeCircularGaugeUnitLarge]}>{unit}</Text>}
+          {!pending && <Text style={[styles.homeCircularGaugeUnit, large && styles.homeCircularGaugeUnitLarge, { color: ink.sub }]}>{unit}</Text>}
         </View>
       </View>
     </View>
@@ -184,18 +186,19 @@ export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, pr
   value: string;
   width: number;
 }) {
+  const ink = useSceneInk();
   return (
     <View style={[styles.homeInfoSlide, styles.homeSplitGaugeSlide, { height: slideHeight, width }]}>
       <View style={[styles.homeSplitGaugeVisual, { width: gaugeSize + 4 }]}>
         <HomeCircularGauge animate={animate} gaugeSize={gaugeSize} large pending={pending} progress={progress} revealed={revealed} unit={unit} value={value} />
       </View>
       <View style={styles.homeSplitGaugeInfo}>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.homeInfoSlideTitle}>{title}</Text>
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.homeInfoSlideTitle, { color: ink.main }]}>{title}</Text>
         <View style={styles.homeSplitGaugeStatusRow}>
-          <View style={[styles.homeSplitGaugeStatusDot, { backgroundColor: tone }]} />
-          <Text maxFontSizeMultiplier={1.2} style={styles.homeSplitGaugeStatus}>{status}</Text>
+          <View style={[styles.homeSplitGaugeStatusDot, { backgroundColor: tone, borderColor: ink.main }]} />
+          <Text maxFontSizeMultiplier={1.2} style={[styles.homeSplitGaugeStatus, { color: ink.main }]}>{status}</Text>
         </View>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.homeInfoSlideComparison}>{comparison}</Text>
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.homeInfoSlideComparison, { color: ink.sub }]}>{comparison}</Text>
       </View>
     </View>
   );

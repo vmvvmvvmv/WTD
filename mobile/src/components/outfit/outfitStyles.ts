@@ -2,10 +2,11 @@ import { StyleSheet } from 'react-native';
 
 import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { semanticColors } from '../../theme/semanticColors';
+import { onAccentChange, recolorStyles } from '../../theme/appTheme';
 
 const token = semanticColors.outfit;
 
-export const outfitStyles = StyleSheet.create({
+const baseOutfitStyles = StyleSheet.create({
   card: { backgroundColor: token.card, borderColor: token.border, borderRadius: 14, borderWidth: 1, overflow: 'hidden', padding: 14 },
   dualCard: { backgroundColor: 'transparent', borderRadius: 0, borderWidth: 0, padding: 0 },
   dualVisualRow: { flexDirection: 'row', gap: 8 },
@@ -54,3 +55,9 @@ export const outfitStyles = StyleSheet.create({
   feedbackButtonText: { color: token.accent, fontSize: 12, fontWeight: '700' },
   feedbackDone: { color: textColors.muted, fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 10 },
 });
+// 장면 색이 바뀌면 강조색만 바꾼 스타일로 갈아 끼운다.
+export let outfitStyles = baseOutfitStyles;
+onAccentChange(() => {
+  outfitStyles = recolorStyles(baseOutfitStyles);
+});
+

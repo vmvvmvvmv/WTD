@@ -1,8 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../components/shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
 import { HomeHeader } from '../components/home/HomeHeader';
@@ -33,7 +33,6 @@ import { useNotificationSettings } from '../notifications/useNotificationSetting
 import { loadStoredAppState, saveOutfitSettings } from '../storage/appStorage';
 import { loadCalendarDefaultLead } from '../features/calendar/calendarDefaultLead';
 import { styles } from '../styles/appStyles';
-import { bauhausColors } from '../theme/bauhaus';
 import type { StationDustItem } from '../types/dust';
 import type { TabKey } from '../types/navigation';
 import type { OutfitSettings } from '../types/outfit';
@@ -45,7 +44,9 @@ import { useAppMapUrls } from './useAppMapUrls';
 import { useAppNavigationEvents } from './useAppNavigationEvents';
 import { useAppTutorial } from './useAppTutorial';
 import { useToast } from './useToast';
-import { accentTone } from '../theme/appTheme';
+import { accentTone, applyAccentPalette } from '../theme/appTheme';
+import { SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
+import { weatherIconKind } from '../components/shared/WeatherIcon';
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
 // 데이터와 상태는 기능별 훅이 관리합니다: 지역(useRegions), 측정소(useStations), 홈 데이터(useDashboardData),
@@ -126,6 +127,14 @@ export function AppContent() {
   const currentPm10 = toNumber(currentItem?.pm10Value) ?? toNumber(latestPastItem?.pm10Value);
   const currentPm25 = toNumber(currentItem?.pm25Value) ?? toNumber(latestPastItem?.pm25Value);
   const currentO3 = toNumber(currentItem?.o3Value) ?? toNumber(latestPastItem?.o3Value);
+  // 홈·캘린더·설정 맨 위(상태 표시줄 자리와 머리)는 지금 날씨 색을 따른다. 아래 카드는 흰색 그대로.
+  const topScene = weatherScene(weatherIconKind(weather?.label, weather?.windSpeed), new Date().getHours());
+  const topThemeColor = WEATHER_SCENE_COLORS[topScene];
+  const topInk = sceneInk(topScene);
+  // 강조색(아이콘·탭 바·버튼·링크)을 지금 장면 색으로 맞춘다. 아래 화면들은 이 렌더에서 바뀐 값을 읽는다.
+  applyAccentPalette(SCENE_ACCENT[topScene]);
+  const safeAreaInsets = useSafeAreaInsets();
+  const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
   const {
     settings: notificationSettings,
@@ -214,8 +223,9 @@ export function AppContent() {
 
   // 현재 GPS 좌표와 가장 가까운 측정소를 찾아 앱의 기준 지역으로 설정합니다.
   // GPS 좌표는 기기 안에서 측정소를 고르는 데만 쓰고 서버로 보내지 않습니다. 날씨는 지역이 바뀌면 측정소 좌표로 불러옵니다.
-  const applyNearestGpsRegion = async () => {
-    const region = await locateNearestRegion({ ensureMapStations });
+  // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
+  const applyNearestGpsRegion = async (fresh = false) => {
+    const region = await locateNearestRegion({ ensureMapStations, fresh });
     if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 설정했습니다.`);
   };
 
@@ -231,10 +241,15 @@ export function AppContent() {
   };
 
   // 홈에서 지역 검색 패널을 열고, 필요하면 측정소 목록을 먼저 불러옵니다.
+  // 열려 있을 때 다시 누르면 취소: 닫고 입력한 글자도 지운다.
   const openHomeRegionSearch = () => {
-    const willOpen = !showHomeRegionSearch;
-    if (willOpen) mainScrollRef.current?.scrollTo({ animated: false, y: 0 });
-    setShowHomeRegionSearch(willOpen);
+    if (showHomeRegionSearch) {
+      Keyboard.dismiss();
+      closeHomeRegionPanels();
+      return;
+    }
+    mainScrollRef.current?.scrollTo({ animated: false, y: 0 });
+    setShowHomeRegionSearch(true);
     setShowFavoritePicker(false);
     if (stationItems.length === 0) loadStations();
   };
@@ -368,7 +383,7 @@ export function AppContent() {
   );
 
   if (!selectedRegion) {
-    return <LocationGate isLocating={isLocating} message={locationMessage} onRetry={applyNearestGpsRegion} />;
+    return <LocationGate isLocating={isLocating} message={locationMessage} onRetry={() => applyNearestGpsRegion()} />;
   }
 
   // 토스트와 튜토리얼은 어느 탭 화면에서든 맨 위에 겹쳐 그립니다. 투어는 홈에서만, 캘린더 말풍선은 캘린더를 처음 열 때만.
@@ -436,9 +451,11 @@ export function AppContent() {
 
   if (activeTab === 'calendar') {
     return (
-      <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['top']}>
-        <StatusBar style="dark" />
-        <ScreenTransition transitionKey="calendar">
+      <SceneInkContext.Provider value={topInk}>
+      <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={[]}>
+        <StatusBar style={topInk.light ? 'dark' : 'light'} />
+        {themedStatusArea}
+        <ScreenTransition topColor={topThemeColor} transitionKey="calendar">
         <View style={[styles.screen, styles.calendarOnlyScreen]}>
           <View style={styles.tabPageContent}>
             <CalendarPanel
@@ -457,6 +474,7 @@ export function AppContent() {
               onUpdateEvent={updateCalendarEvent}
               onUpdateEventSeries={updateCalendarEventSeries}
               outfitEnabled={outfitSettings.enabled}
+              themeColor={topThemeColor}
               outfitFigure={outfitSettings.figure}
               sensitiveMode={outfitSettings.sensitiveMode}
               outfitSensitivity={outfitSettings.sensitivity}
@@ -472,20 +490,23 @@ export function AppContent() {
         {tabBar}
         {bottomToast}
       </SafeAreaView>
+      </SceneInkContext.Provider>
     );
   }
 
   // 홈과 설정 탭
   return (
     // appRoot: 튜토리얼이 강조할 자리를 재는 기준(화면 꼭대기). 탭마다 화면 뿌리가 달라 셋 다 붙인다. TutorialTour의 measureTarget 참고.
-    <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style="dark" />
+    <SceneInkContext.Provider value={topInk}>
+    <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['left', 'right']}>
+      <StatusBar style={topInk.light ? 'dark' : 'light'} />
+      {themedStatusArea}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
         style={styles.keyboardAvoidingRoot}
       >
-      <ScreenTransition transitionKey={activeTab}>
+      <ScreenTransition topColor={topThemeColor} transitionKey={activeTab}>
       <ScrollView
         key={activeTab}
         ref={mainScrollRef}
@@ -510,15 +531,18 @@ export function AppContent() {
               panelAnimation={homePanelAnimation}
               selectedRegion={selectedRegion}
               showFavoritePicker={showFavoritePicker}
+              themeColor={topThemeColor}
               weather={weather}
             />
             {showHomeRegionSearch && (
               <HomeRegionSearchPanel
+                themeColor={topThemeColor}
                 favoriteRegions={favoriteRegions}
                 gpsRegion={gpsRegion}
                 isLoadingStations={isLoadingStations}
+                isLocating={isLocating}
                 isSearching={homeRegionSearch.isSearching}
-                onApplyRegion={applyRegion}
+                onUseCurrentLocation={() => applyNearestGpsRegion(true)}
                 onChangeText={setHomeRegionSearchText}
                 onSelectResult={selectHomeRegionSuggestion}
                 onToggleFavorite={toggleStationFavorite}
@@ -530,11 +554,11 @@ export function AppContent() {
             )}
           </View>
         ) : (
-          <View style={styles.tabPageHeader}>
+          <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }]}>
             <View>
-              <Text style={styles.tabPageTitle}>설정</Text>
+              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>설정</Text>
             </View>
-            <Ionicons color={bauhausColors.blue} name="options-outline" size={24} />
+            <DoodleIcon color={topInk.main} name="options-outline" size={24} />
           </View>
         )}
         {activeTab === 'home' && (
@@ -596,7 +620,7 @@ export function AppContent() {
               setActiveTab('home');
               setTutorialMode('tour');
             }}
-            onUseCurrentLocation={applyNearestGpsRegion}
+            onUseCurrentLocation={() => applyNearestGpsRegion()}
             selectedRegion={selectedRegion}
           />
         )}
@@ -606,5 +630,6 @@ export function AppContent() {
       {bottomToast}
       {tabBar}
     </SafeAreaView>
+    </SceneInkContext.Provider>
   );
 }

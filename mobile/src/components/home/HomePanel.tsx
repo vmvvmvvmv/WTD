@@ -18,12 +18,14 @@ import { HomeActivityGuideList } from './HomeActivityGuideList';
 import { HomeHeroBanner } from './HomeHeroBanner';
 import { HomeMapPreview } from './HomeMapPreview';
 import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
+import { HomeNewsList } from './HomeNewsList';
 import { HomeTodayScheduleCard } from './HomeTodayScheduleCard';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
   { icon: 'schedule', key: 'guide', label: '일정 가이드' },
   { icon: 'outfit', key: 'outfit', label: '추천 옷차림' },
   { icon: 'map', key: 'map', label: '날씨 지도' },
+  { icon: 'news', key: 'news', label: '날씨 뉴스' },
 ];
 
 // 홈 탭: 위쪽 배너(HomeHeroBanner)와, 활동 가이드·추천 옷차림·날씨 지도를 탭으로 바꿔 보는 섹션을 묶습니다.
@@ -236,6 +238,7 @@ export function HomePanel({
         )}
 
         <HomeMapPreview active={activeHomeSection === 'map'} mapPreviewUrl={mapPreviewUrl} onOpenMap={onOpenMap} tabBarTop={tabBarTop} />
+        <HomeNewsList active={activeHomeSection === 'news'} />
         </Reanimated.View>
       </Reanimated.View>
     </View>

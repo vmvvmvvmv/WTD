@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -30,11 +30,11 @@ export function CalendarDatePickerGrid({ onChange, value }: {
     <View style={styles.calendarDatePicker}>
       <View style={styles.calendarDatePickerHeader}>
         <Pressable accessibilityLabel="이전 달" hitSlop={8} onPress={() => moveMonth(-1)} style={({ pressed }) => [styles.calendarDatePickerNav, pressed && styles.pressedFeedback]}>
-          <Ionicons color={accentTone} name="chevron-back" size={20} />
+          <DoodleIcon name="chevron-back" size={20} />
         </Pressable>
         <Text style={styles.calendarDatePickerTitle}>{monthLabel(visible.year, visible.month)}</Text>
         <Pressable accessibilityLabel="다음 달" hitSlop={8} onPress={() => moveMonth(1)} style={({ pressed }) => [styles.calendarDatePickerNav, pressed && styles.pressedFeedback]}>
-          <Ionicons color={accentTone} name="chevron-forward" size={20} />
+          <DoodleIcon name="chevron-forward" size={20} />
         </Pressable>
       </View>
       <View style={styles.calendarDatePickerWeekRow}>

@@ -3,6 +3,9 @@ import { StyleSheet } from 'react-native';
 import { bauhausColors, bauhausMediumShadow, textColors } from '../theme/bauhaus';
 
 // 캘린더 화면(보기들·날짜 시트·일정 입력) 스타일. appStyles의 styles에 합쳐져 같은 이름으로 씁니다.
+// 토요일은 날씨 테마와 상관없이 늘 파랑. 강조색 바꿈(recolor)이 찾는 값(#3553D1)과 일부러 한 끗 다르게 둔다.
+const SATURDAY_BLUE = '#3454D1';
+
 export const calendarStyles = StyleSheet.create({
   calendarPanel: { backgroundColor: 'rgba(255,255,255,0.72)', flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' },
   calendarFullStage: { bottom: 0, left: 0, minHeight: 0, position: 'absolute', right: 0, top: 0 },
@@ -65,7 +68,7 @@ export const calendarStyles = StyleSheet.create({
   calendarHolidayText: { color: '#E05263' },
   calendarDayHolidayBox: { alignItems: 'center', left: 0, paddingHorizontal: 1, position: 'absolute', right: 0, top: 28 },
   calendarDayHolidayName: { color: '#E05263', fontSize: 10, fontWeight: '700', lineHeight: 13, textAlign: 'center' },
-  calendarWeekTextSaturday: { color: bauhausColors.blueText },
+  calendarWeekTextSaturday: { color: SATURDAY_BLUE },
   calendarWeekText: { color: textColors.muted, flex: 1, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   calendarGrid: { borderColor: '#dfe5ec', flex: 1, minHeight: 0 },
   calendarGridWeekRow: { flex: 1, flexDirection: 'row' },
@@ -92,7 +95,7 @@ export const calendarStyles = StyleSheet.create({
   calendarEditorHeaderTitle: { color: textColors.primary, fontSize: 21, fontWeight: '900' },
   calendarSheetScroll: { alignSelf: 'stretch', flex: 1 },
   calendarSheetScrollContent: { flexGrow: 1, paddingBottom: 24, paddingHorizontal: 18, paddingTop: 6 },
-  calendarSheet: { alignSelf: 'stretch', backgroundColor: '#ffffff', borderRadius: 0, borderWidth: 0, elevation: 0, paddingHorizontal: 0, paddingTop: 0, shadowColor: '#141821', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0 },
+  calendarSheet: { alignSelf: 'stretch', backgroundColor: '#ffffff', borderRadius: 0, borderWidth: 0, elevation: 0, paddingHorizontal: 0, paddingTop: 0, shadowColor: '#1E2350', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0 },
   calendarSheetTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 68 },
   // 새 일정 입력 창 제목 옆 'AI로 입력'.
   calendarEditorAiButton: { alignItems: 'center', borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingVertical: 6 },
@@ -120,7 +123,7 @@ export const calendarStyles = StyleSheet.create({
   calendarDatePickerWeekRow: { flexDirection: 'row', marginBottom: 2 },
   calendarDatePickerWeekText: { color: textColors.muted, flex: 1, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   calendarDatePickerSunday: { color: '#E05263' },
-  calendarDatePickerSaturday: { color: bauhausColors.blueText },
+  calendarDatePickerSaturday: { color: SATURDAY_BLUE },
   calendarDatePickerGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   // 100/7%를 그대로 쓰면 픽셀 반올림으로 7칸 합이 폭을 넘어 한 줄에 6칸만 들어가(요일이 어긋남) 조금 줄입니다.
   calendarDatePickerCell: { alignItems: 'center', height: 42, justifyContent: 'center', width: '14.28%' },
@@ -158,9 +161,9 @@ export const calendarStyles = StyleSheet.create({
   calendarMapPickerHeader: { alignItems: 'center', backgroundColor: '#ffffff', borderBottomColor: '#eef1f5', borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 76, paddingHorizontal: 18, paddingBottom: 10 },
   calendarMapPickerTitleGroup: { alignItems: 'center', flex: 1, minWidth: 0 },
   calendarMapPickerSearchWrap: { left: 14, position: 'absolute', right: 14, top: 108, zIndex: 5 },
-  calendarMapPickerSearchBar: { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.97)', borderColor: '#d9dee5', borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 46, paddingHorizontal: 14, shadowColor: '#141821', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.08, shadowRadius: 12 },
+  calendarMapPickerSearchBar: { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.97)', borderColor: '#d9dee5', borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 46, paddingHorizontal: 14, shadowColor: '#1E2350', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.08, shadowRadius: 12 },
   calendarMapPickerSearchInput: { color: textColors.primary, flex: 1, fontSize: 15, fontWeight: '600', minHeight: 42, padding: 0 },
-  calendarMapPickerSearchResults: { backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#e5e9ef', borderRadius: 8, borderWidth: 1, marginTop: 8, overflow: 'hidden', shadowColor: '#141821', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.06, shadowRadius: 12 },
+  calendarMapPickerSearchResults: { backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#e5e9ef', borderRadius: 8, borderWidth: 1, marginTop: 8, overflow: 'hidden', shadowColor: '#1E2350', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.06, shadowRadius: 12 },
   calendarMapPickerSearchResultItem: { alignItems: 'center', borderBottomColor: '#eef1f5', borderBottomWidth: 1, flexDirection: 'row', paddingHorizontal: 13 },
   calendarMapPickerSearchResultMain: { flex: 1, paddingVertical: 10 },
   calendarMapPickerSearchAttribution: { color: textColors.secondary, fontSize: 11, paddingHorizontal: 13, paddingVertical: 7 },
@@ -170,7 +173,7 @@ export const calendarStyles = StyleSheet.create({
   calendarMapPickerWebView: { backgroundColor: '#f9faf9', flex: 1 },
   // 핀 아이콘(46) 뾰족한 끝과 그림자가 지도 정가운데에 오도록 위로 올립니다.
   calendarMapPickerCenterPin: { alignItems: 'center', left: '50%', marginLeft: -23, marginTop: -44, position: 'absolute', top: '50%', width: 46 },
-  calendarMapPickerPinShadow: { backgroundColor: '#141821', borderRadius: 999, height: 5, marginTop: -4, width: 12 },
+  calendarMapPickerPinShadow: { backgroundColor: '#1E2350', borderRadius: 999, height: 5, marginTop: -4, width: 12 },
   calendarMapPickerConfirmBar: { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.98)', borderTopColor: '#d9dee5', borderTopWidth: 1, bottom: 0, flexDirection: 'row', gap: 12, left: 0, paddingHorizontal: 16, paddingTop: 12, position: 'absolute', right: 0, zIndex: 6 },
   calendarMapPickerConfirmTextGroup: { flex: 1, minWidth: 0 },
   calendarMapPickerConfirmTitle: { color: textColors.primary, fontSize: 15, fontWeight: '700' },
@@ -189,7 +192,7 @@ export const calendarStyles = StyleSheet.create({
   calendarNotificationCustomInput: { backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, color: textColors.primary, fontSize: 14, fontWeight: '700', height: 40, paddingHorizontal: 12, textAlign: 'right', width: 76 },
   calendarNotificationCustomUnit: { color: textColors.primary, fontSize: 12, fontWeight: '700' },
   calendarNotificationCustomHint: { color: textColors.muted, flex: 1, fontSize: 10, fontWeight: '600' },
-  calendarDefaultGuide: { alignItems: 'center', borderLeftColor: '#BDD2F1', borderLeftWidth: 3, flexDirection: 'row', gap: 10, marginLeft: 28, marginVertical: 8, paddingLeft: 12, paddingVertical: 4 },
+  calendarDefaultGuide: { alignItems: 'center', borderLeftColor: '#C9D3F6', borderLeftWidth: 3, flexDirection: 'row', gap: 10, marginLeft: 28, marginVertical: 8, paddingLeft: 12, paddingVertical: 4 },
   calendarDefaultGuideIcon: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
   calendarDefaultGuideTextGroup: { flex: 1, minWidth: 0 },
   calendarDefaultGuideTitle: { color: textColors.heading, fontSize: 12, fontWeight: '700' },

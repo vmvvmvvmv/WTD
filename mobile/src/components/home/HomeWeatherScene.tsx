@@ -1,4 +1,4 @@
-// 홈 배너 배경과 날씨 효과(비·눈·바람·맑음·구름), 장면이 바뀔 때의 페이드 전환.
+// 홈 배너 배경과 날씨 효과(비·눈·바람·맑음·밤·구름·먼지), 장면이 바뀔 때의 페이드 전환.
 import { Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,24 +7,20 @@ import { styles } from '../../styles/appStyles';
 import { toNumber } from '../../utils/format';
 import { isThunderWeather } from '../../features/outing/outingIndex';
 import { getWeatherVisualKind, type WeatherVisualKind } from '../../utils/weather';
+import { WEATHER_SCENE_COLORS, weatherScene, type WeatherScene } from '../../theme/weatherTheme';
+import { weatherIconKind } from '../shared/WeatherIcon';
 import { fallTiltDegrees, rainDropCount, snowFlakeCount } from './precipitationMotion';
 
 type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
 
-const HOME_METRIC_BACKGROUNDS = {
-  clear: require('../../../assets/home-metric-clear-v3.png'),
-  cloudy: require('../../../assets/home-metric-cloudy-v1.png'),
-  rain: require('../../../assets/home-metric-rain-v1.png'),
-  snow: require('../../../assets/home-metric-snow-v1.png'),
-} as const;
-
-export const HOME_METRIC_BACKGROUND_COLORS: Record<WeatherVisualKind, string> = {
-  clear: '#1066D1',
-  cloudy: '#26579C',
-  rain: '#084BAD',
-  snow: '#4484DA',
+// 위젯과 같은 납작한 일러스트(배경색은 theme/weatherTheme). 비·눈·해·별은 아래 모션이 그린다.
+const HOME_BANNER_BACKGROUNDS: Record<WeatherScene, number> = {
+  clear: require('../../../assets/home-banner-clear.png'),
+  cloudy: require('../../../assets/home-banner-cloudy.png'),
+  night: require('../../../assets/home-banner-night.png'),
+  rain: require('../../../assets/home-banner-rain.png'),
+  snow: require('../../../assets/home-banner-snow.png'),
 };
-
 
 const HOME_WIND_CLOUDS = {
   large: require('../../../assets/home-wind-cloud-large-v1.png'),
@@ -393,6 +389,44 @@ function HomeCloudDriftOverlay() {
   );
 }
 
+// 맑은 밤: 별이 엇갈려 반짝이고 옅은 구름 하나가 아주 느리게 지나갑니다.
+const HOME_NIGHT_STARS = [
+  { delayMs: 0, left: '18%', size: 4, top: '14%' },
+  { delayMs: 600, left: '36%', size: 3, top: '30%' },
+  { delayMs: 1200, left: '54%', size: 5, top: '10%' },
+  { delayMs: 1800, left: '70%', size: 3, top: '38%' },
+  { delayMs: 2400, left: '8%', size: 3, top: '40%' },
+  { delayMs: 3000, left: '44%', size: 4, top: '52%' },
+] as const;
+
+function HomeNightSkyOverlay() {
+  return (
+    <>
+      {HOME_NIGHT_STARS.map((star) => <HomeSkyGlint key={`${star.left}-${star.top}`} {...star} />)}
+      <HomeWindCloud delayMs={0} duration={24000} height={70} opacity={0.12} source={HOME_WIND_CLOUDS.small} top={60} width={150} />
+    </>
+  );
+}
+
+// 미세먼지 나쁨 이상: 누런 먼지 막 두 겹이 천천히 좌우로 일렁입니다. 날씨 효과 위에 덮습니다.
+function HomeDustHazeOverlay() {
+  const sway = useLoopingValue(7000, 'pingpong');
+  const layer = (color: string, from: number, to: number) => (
+    <Animated.View
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: color, left: '-15%', right: '-15%', transform: [{ translateX: sway.interpolate({ inputRange: [0, 1], outputRange: [from, to] }) }] },
+      ]}
+    />
+  );
+  return (
+    <>
+      {layer('rgba(196, 160, 110, 0.18)', -24, 24)}
+      {layer('rgba(230, 205, 160, 0.10)', 30, -30)}
+    </>
+  );
+}
+
 // 날씨가 바뀌거나 화면이 처음 열릴 때 효과가 갑자기 튀어나오지 않도록 서서히 보여줍니다.
 function HomeMotionLayer({ children }: { children: ReactNode }) {
   const opacity = useRef(new Animated.Value(0)).current;
@@ -404,19 +438,20 @@ function HomeMotionLayer({ children }: { children: ReactNode }) {
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>{children}</Animated.View>;
 }
 
-type HomeBannerSceneKind = { background: WeatherVisualKind; motion: HomeWeatherMotionKind };
+type HomeBannerSceneKind = { background: WeatherScene; hazy?: boolean; motion: HomeWeatherMotionKind };
 
 function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: boolean; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
   return (
     <>
-      <Image resizeMode="cover" source={HOME_METRIC_BACKGROUNDS[scene.background]} style={styles.homeGaugeFeatureImage} />
+      <Image resizeMode="cover" source={HOME_BANNER_BACKGROUNDS[scene.background]} style={styles.homeGaugeFeatureImage} />
       {animate && (
         <HomeMotionLayer>
           {(scene.motion === 'rain' || scene.motion === 'snow') && <HomePrecipitationOverlay conditions={precipitation} kind={scene.motion} />}
           {scene.motion === 'thunder' && <><HomePrecipitationOverlay conditions={precipitation} kind="rain" /><HomeLightningFlash /></>}
           {scene.motion === 'wind' && <HomeWindOverlay />}
-          {scene.motion === 'clear' && <HomeClearSkyOverlay />}
+          {scene.motion === 'clear' && (scene.background === 'night' ? <HomeNightSkyOverlay /> : <HomeClearSkyOverlay />)}
           {scene.motion === 'cloudy' && <HomeCloudDriftOverlay />}
+          {scene.hazy && <HomeDustHazeOverlay />}
         </HomeMotionLayer>
       )}
     </>
@@ -426,7 +461,7 @@ function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: bool
 // 배너 배경 이미지와 비·눈·구름 효과를 한 장면으로 보고, 장면이 바뀌면
 // 이전 장면은 서서히 사라지고(페이드 아웃) 새 장면은 서서히 나타납니다(페이드 인).
 export function HomeBannerScene({ animate, precipitation, scene }: { animate: boolean; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
-  const sceneKey = `${scene.background}-${scene.motion}`;
+  const sceneKey = `${scene.background}-${scene.motion}-${scene.hazy ? 'hazy' : 'clean'}`;
   const [shown, setShown] = useState<{ current: HomeBannerSceneKind; key: string; previous?: HomeBannerSceneKind & { key: string } }>(
     { current: scene, key: sceneKey },
   );
@@ -453,7 +488,7 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
         <Animated.View
           key={shown.previous.key}
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: HOME_METRIC_BACKGROUND_COLORS[shown.previous.background], opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: WEATHER_SCENE_COLORS[shown.previous.background], opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
         >
           <HomeBannerSceneLayer animate={animate} precipitation={precipitation} scene={shown.previous} />
         </Animated.View>
@@ -461,10 +496,30 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
       <Animated.View
         key={shown.key}
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: HOME_METRIC_BACKGROUND_COLORS[shown.current.background] }, shown.previous && { opacity: progress }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: WEATHER_SCENE_COLORS[shown.current.background] }, shown.previous && { opacity: progress }]}
       >
         <HomeBannerSceneLayer animate={animate} precipitation={precipitation} scene={shown.current} />
       </Animated.View>
     </>
+  );
+}
+
+// 홈 헤더(지역 이름 줄) 뒤에 까는 같은 날씨 효과. 배너보다 흐리게 깔아 글자가 잘 읽히게 하고,
+// 맑은 낮에는 해가 배너에 이미 있으니 헤더에는 아무것도 그리지 않는다. 지금 날씨 기준이다.
+export function HomeHeaderMotion({ label, rainMm, windSpeed }: { label?: string; rainMm?: number; windSpeed?: number }) {
+  const motion = getHomeWeatherMotionKind(label, windSpeed);
+  const night = weatherScene(weatherIconKind(label, windSpeed), new Date().getHours()) === 'night';
+  if (motion === 'clear' && !night) return null;
+  const precipitation = { mm: rainMm, windSpeed };
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.55 }]}>
+      <HomeMotionLayer>
+        {(motion === 'rain' || motion === 'snow') && <HomePrecipitationOverlay conditions={precipitation} kind={motion} />}
+        {motion === 'thunder' && <HomePrecipitationOverlay conditions={precipitation} kind="rain" />}
+        {motion === 'wind' && <HomeWindOverlay />}
+        {motion === 'clear' && <HomeNightSkyOverlay />}
+        {motion === 'cloudy' && <HomeCloudDriftOverlay />}
+      </HomeMotionLayer>
+    </View>
   );
 }
