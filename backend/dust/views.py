@@ -327,14 +327,14 @@ WEATHER_NEWS_CACHE_SECONDS = 15 * 60
 @api_view(['GET'])
 def weather_news(request):
     # 모든 사용자가 같은 목록을 보므로 15분 동안 한 번만 네이버에 묻는다(하루 300회 안팎).
-    cached = cache.get('weather_news_v2')
+    cached = cache.get('weather_news_v3')
     if cached is not None:
         return Response(cached)
     try:
         result = {"items": search_weather_news()}
     except NewsUnavailable:
         return error_response(503, "뉴스를 지금 불러올 수 없습니다.")
-    cache.set('weather_news_v2', result, WEATHER_NEWS_CACHE_SECONDS)
+    cache.set('weather_news_v3', result, WEATHER_NEWS_CACHE_SECONDS)
     return Response(result)
 
 

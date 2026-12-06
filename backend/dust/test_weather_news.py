@@ -30,6 +30,17 @@ class WeatherNewsTests(TestCase):
         self.assertEqual(items[0]["source"], "example.com")
         self.assertEqual(api_get.call_args.kwargs["params"]["sort"], "date")
 
+    def test_major_outlet_photo_and_urgent_rank_first(self):
+        now = news.datetime(2026, 12, 6, 12, tzinfo=news.timezone.utc)
+        local = news._news_item(_raw("내일 비", "Sat, 06 Dec 2026 20:50:00 +0900", original="https://www.localnews.kr/1"))
+        major = news._news_item(_raw("내일 비 소식", "Sat, 06 Dec 2026 18:00:00 +0900", original="https://news.kbs.co.kr/1"))
+        urgent = news._news_item(_raw("강원 한파특보", "Sat, 06 Dec 2026 18:00:00 +0900", original="https://news.kbs.co.kr/2"))
+        self.assertEqual(major["source"], "KBS")
+        ranked = sorted([local, major, urgent], key=lambda item: news._news_score(item, now), reverse=True)
+        self.assertEqual([item["title"] for item in ranked], ["강원 한파특보", "내일 비 소식", "내일 비"])
+        local["imageUrl"] = "https://img.localnews.kr/1.jpg"
+        self.assertGreater(news._news_score(local, now), news._news_score({**local, "imageUrl": ""}, now))
+
     def test_keeps_only_titles_with_weather_words(self):
         kept = ["잦은 비에 우박까지", "내일 눈 소식", "전북환경청, 미세먼지 계절관리제", "비 그치고 기온 뚝", "강원 한파특보"]
         dropped = ["[AI야 나랑 놀자] 믿을 수 있는 비서", "사천, 녹색쌈지숲 조성 완료", "눈길 끄는 신제품", "\"관측 이래 최악\" 3000억 지원"]
