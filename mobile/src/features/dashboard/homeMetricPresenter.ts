@@ -27,20 +27,22 @@ type BuildHomeMetricSlidesInput = {
   yesterdayWeather?: WeatherState | null;
 };
 
-function rangeStatus(value: number | undefined, good: (value: number) => boolean, normal: (value: number) => boolean, caution: (value: number) => boolean) {
-  if (typeof value !== 'number') return { status: '확인 중', tone: semanticColors.weather.unavailable.tone };
-  if (good(value)) return { status: '좋음', tone: semanticColors.weather.normal.tone };
-  if (normal(value)) return { status: '보통', tone: semanticColors.weather.normal.tone };
-  if (caution(value)) return { status: '주의', tone: semanticColors.weather.caution.tone };
-  return { status: '심각', tone: semanticColors.weather.danger.tone };
+// 날씨 값은 '좋음·나쁨'으로 매기면 뜻이 애매해서(기온 16 좋음?) 체감 낱말로 보여 준다. 등급(좋음·보통)은 대기질에만 쓴다.
+type MetricStatus = { status: string; tone: string };
+const TONE = { caution: semanticColors.weather.caution.tone, danger: semanticColors.weather.danger.tone, normal: semanticColors.weather.normal.tone };
+const UNKNOWN: MetricStatus = { status: '확인 중', tone: semanticColors.weather.unavailable.tone };
+
+// [이 값 미만이면, 낱말, 색] 순서로 본다. 마지막 칸은 그 위 전부.
+function bandStatus(value: number | undefined, bands: [number, string, keyof typeof TONE][]): MetricStatus {
+  if (typeof value !== 'number') return UNKNOWN;
+  const [, status, tone] = bands.find(([limit]) => value < limit) ?? bands[bands.length - 1];
+  return { status, tone: TONE[tone] };
 }
 
-// 습도는 높거나 낮아도 위험한 값이 아니라서 '심각' 대신 습함·건조로 보여 줍니다.
-function humidityStatus(value: number | undefined) {
-  if (typeof value === 'number' && value > 70) return { status: '습함', tone: semanticColors.weather.caution.tone };
-  if (typeof value === 'number' && value < 30) return { status: '건조', tone: semanticColors.weather.caution.tone };
-  return rangeStatus(value, (v) => v >= 40 && v <= 60, () => true, () => true);
-}
+export const temperatureStatus = (value?: number) => bandStatus(value, [[0, '매우 추움', 'danger'], [5, '추움', 'caution'], [12, '쌀쌀함', 'normal'], [20, '선선함', 'normal'], [27, '따뜻함', 'normal'], [32, '더움', 'caution'], [Infinity, '매우 더움', 'danger']]);
+export const humidityStatus = (value?: number) => bandStatus(value, [[30, '건조', 'caution'], [40, '보통', 'normal'], [61, '쾌적', 'normal'], [71, '보통', 'normal'], [Infinity, '습함', 'caution']]);
+export const windStatus = (value?: number) => bandStatus(value, [[4, '잔잔함', 'normal'], [8, '바람 조금', 'normal'], [13, '바람 강함', 'caution'], [Infinity, '매우 강함', 'danger']]);
+export const rainStatus = (value?: number) => bandStatus(value, [[0.1, '비 없음', 'normal'], [1, '약한 비', 'normal'], [5, '비', 'caution'], [Infinity, '많은 비', 'danger']]);
 
 function gaugeProgress(value: number | undefined, max: number) {
   return typeof value === 'number' ? Math.max(0.04, Math.min(1, Math.abs(value) / max)) : 0.04;
@@ -67,10 +69,10 @@ export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gau
   const yesterdayPm10 = toNumber(yesterdayDust?.pm10Value);
   const yesterdayPm25 = toNumber(yesterdayDust?.pm25Value);
   const yesterdayO3 = toNumber(yesterdayDust?.o3Value);
-  const temperature = rangeStatus(weather?.temperature, (v) => v >= 10 && v <= 25, (v) => v >= 5 && v <= 30, (v) => v >= 0 && v <= 35);
+  const temperature = temperatureStatus(weather?.temperature);
   const humidity = humidityStatus(weather?.humidity);
-  const wind = rangeStatus(weather?.windSpeed, (v) => v < 4, (v) => v < 8, (v) => v < 13);
-  const rain = rangeStatus(weather?.rainMm, (v) => v === 0, (v) => v < 1, (v) => v < 5);
+  const wind = windStatus(weather?.windSpeed);
+  const rain = rainStatus(weather?.rainMm);
   const pm10 = getAirQualityMeta('pm10', currentPm10);
   const pm25 = getAirQualityMeta('pm25', currentPm25);
   const o3 = getAirQualityMeta('o3', currentO3);

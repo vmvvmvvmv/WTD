@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -123,6 +124,15 @@ export function CalendarEventEditor({
   title,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const [modalVisible, setModalVisible] = useState(false);
+  useEffect(() => {
+    if (!isOpen) {
+      setModalVisible(false);
+      return;
+    }
+    const timer = setTimeout(() => setModalVisible(true), 30);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
   const [isMapPickerSearchOpen, setIsMapPickerSearchOpen] = useState(false);
@@ -319,7 +329,11 @@ export function CalendarEventEditor({
   };
 
   return (
-    <Modal animationType="slide" visible={isOpen} onRequestClose={handleRequestClose}>
+    <>
+    {/* 편집 화면은 흰 바탕이라 상태 표시줄 글자를 짙게. 안드로이드 모달은 뜨는 순간의 앱 상태 표시줄 색을 베껴 가서,
+        짙게 바꾼 뒤(아래 modalVisible) 모달을 띄운다. 밤 장면에서 흰 글자가 흰 바탕에 묻혔다. */}
+    {isOpen && <StatusBar style="dark" />}
+    <Modal animationType="slide" visible={modalVisible} onRequestClose={handleRequestClose}>
       <View style={styles.calendarSheetBackdrop}>
         <View style={[styles.calendarEditorHeader, { minHeight: 64 + insets.top, paddingTop: Math.max(12, insets.top) }]}>
           <Pressable accessibilityLabel="일정 입력 닫기" onPress={onClose} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
@@ -602,6 +616,7 @@ export function CalendarEventEditor({
         </Modal>
       </View>
     </Modal>
+    </>
   );
 }
 

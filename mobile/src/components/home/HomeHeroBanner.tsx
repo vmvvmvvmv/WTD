@@ -200,7 +200,7 @@ export function HomeHeroBanner({
           setActiveInfoSlide(0);
         }, 650);
       }
-    }, 5000);
+    }, 8000);
     return () => {
       clearInterval(timer);
       if (carouselResetTimer.current) clearTimeout(carouselResetTimer.current);

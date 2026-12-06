@@ -37,7 +37,7 @@ function useRotation(count: number, active: boolean, withGap: boolean, resetKey:
 }
 
 // 홈 배너 위 '오늘 일정' 접기 띠.
-// - 접힘(기본): 띠 없이 배너 위 가운데에 작은 손잡이 탭만 매달립니다. 탭 안에 남은 일정이 하나씩 5초 보이고 5초 쉽니다(없으면 '오늘 일정 없음').
+// - 접힘(기본): 띠 없이 배너 위 가운데에 작은 손잡이 탭만 매달립니다. 탭 안에 남은 일정이 5초마다 하나씩 넘어갑니다(없으면 '오늘 일정 없음'이 그대로).
 // - 탭을 누르면 위로 한 줄이 미끄러지듯 열립니다: 남은 일정을 가까운 순서대로 5초마다 넘기며 그때 날씨와 함께(누르면 캘린더),
 //   없으면 '오늘 일정이 없습니다 · 일정 추가'(누르면 오늘 날짜로 일정 추가).
 // 열림·닫힘은 기억해서 다음에 앱을 열어도 그대로입니다.
@@ -84,7 +84,8 @@ export function HomeTodayScheduleCard({
   const peekTexts = upcoming.length
     ? upcoming.map((item) => [item.timeLabel.split('~')[0], item.title, item.forecastLabel].filter(Boolean).join(' · '))
     : ['오늘 일정 없음'];
-  const peekIndex = useRotation(peekTexts.length, !open, true, peekTexts.join('|'));
+  // 쉬는 틈 없이 늘 보인다. 글자가 사라졌다 나타나며 손잡이(˅)만 남는 순간이 '깜빡이는 버튼'처럼 보였다.
+  const peekIndex = useRotation(peekTexts.length, !open, false, peekTexts.join('|'));
   const peekText = peekIndex === null ? null : peekTexts[peekIndex % peekTexts.length];
 
   return (

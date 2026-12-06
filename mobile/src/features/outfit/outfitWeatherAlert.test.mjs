@@ -21,6 +21,7 @@ const result = (condition, snapshot = {}) => ({ weather_condition: condition, we
 test('비 시간대를 "15~17시"처럼 보여준다', () => {
   assert.equal(formatRainWindow('15:00', '17:00'), '15~17시');
   assert.equal(formatRainWindow('09:00', '10:00'), '9시');
+  assert.equal(formatRainWindow('22:00', '00:00'), '22~24시');
   assert.equal(formatRainWindow('23:00', '00:00'), '23시');
   assert.equal(formatRainWindow(null, '17:00'), '');
 });

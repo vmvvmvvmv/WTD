@@ -12,7 +12,8 @@ export function formatRainWindow(start?: string | null, end?: string | null) {
   const startHour = Number(start.slice(0, 2));
   const endHour = Number(end.slice(0, 2));
   if (!Number.isFinite(startHour) || !Number.isFinite(endHour)) return '';
-  return (endHour - startHour + 24) % 24 === 1 ? `${startHour}시` : `${startHour}~${endHour}시`;
+  // 자정에 끝나면 '22~0시' 대신 '22~24시'로(일정 가이드와 같은 표기).
+  return (endHour - startHour + 24) % 24 === 1 ? `${startHour}시` : `${startHour}~${endHour === 0 && startHour > 0 ? 24 : endHour}시`;
 }
 
 // 옷차림 카드 위에 띄울 날씨 주의 문구. 주의할 날씨가 없으면 null.
