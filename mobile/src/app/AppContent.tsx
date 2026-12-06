@@ -191,6 +191,14 @@ export function AppContent() {
     homeSearchCoords && { ...homeSearchCoords, areaName: homeSearchRegion ? `${homeSearchRegion.city} ${homeSearchRegion.region}` : undefined },
   );
 
+  // 설정 > 알림 지역 검색: 홈 지역 검색과 같은 방식, 고르면 그 지역으로 알림 지역을 고정한다.
+  const [notificationRegionSearchText, setNotificationRegionSearchText] = useState('');
+  const notificationRegionSearch = useRegionPlaceSearch(
+    notificationRegionSearchText,
+    mapStations,
+    homeSearchCoords && { ...homeSearchCoords, areaName: homeSearchRegion ? `${homeSearchRegion.city} ${homeSearchRegion.region}` : undefined },
+  );
+
   const { calendarDefaultLocation, calendarMapPickerUrl, fullMapUrl, homeMapPreviewUrl } = useAppMapUrls({
     activeTab, findStationForRegion, gpsRegion, mapMarkerMode, selectedRegion,
   });
@@ -619,6 +627,15 @@ export function AppContent() {
             onRemoveFavorite={removeFavoriteRegion}
             onToggleNotificationSetting={updateNotificationSetting}
             onSetNotificationRegion={setNotificationFixedRegion}
+            notificationRegionSearch={{
+              ...notificationRegionSearch,
+              onChangeText: (text) => {
+                setNotificationRegionSearchText(text);
+                if (stationItems.length === 0) loadStations();
+              },
+              regionOf: regionFromStation,
+              text: notificationRegionSearchText,
+            }}
             onUpdateOutfitSetting={updateOutfitSetting}
             onOpenTutorial={() => {
               setActiveTab('home');

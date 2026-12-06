@@ -103,6 +103,7 @@ const appStyles = StyleSheet.create({
   homeCircularGaugeUnitLarge: { fontSize: 10, lineHeight: 12 },
   // 설정의 알림 지역 고르기: 상자 없이 얇은 줄로 나눈 글자 줄.
   notificationRegionChoices: { paddingLeft: 12 },
+  notificationRegionSearch: { flex: 0, marginVertical: 10, paddingLeft: 10 },
   notificationRegionChoice: { alignItems: 'center', borderBottomColor: '#E7EDF5', borderBottomWidth: 1, flexDirection: 'row', gap: 10, paddingVertical: 11 },
   notificationRegionChoiceText: { flex: 1 },
   notificationRegionChoiceLabel: { color: textColors.primary, fontSize: 14, fontWeight: '700' },

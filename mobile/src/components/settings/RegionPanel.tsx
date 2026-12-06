@@ -1,7 +1,7 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
 
 import { API_URL } from '../../config/runtime';
 
@@ -9,6 +9,8 @@ import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
 import type { OutfitSettings } from '../../types/outfit';
 import type { RegionState } from '../../types/region';
+import type { RegionSearchResult } from '../../features/region/regionPlaceSearch';
+import type { StationDustItem } from '../../types/dust';
 import type { NotificationSettings } from '../../types/settings';
 import { isSameRegion } from '../../features/region/regionUtils';
 import { CALENDAR_DEFAULT_LEAD_OPTIONS, calendarDefaultLead, setCalendarDefaultLead } from '../../features/calendar/calendarDefaultLead';
@@ -27,6 +29,7 @@ export function RegionPanel({
   isSavingNotificationSettings,
   locationMessage,
   notificationsUnavailable,
+  notificationRegionSearch,
   notificationSettings,
   outfitSettings,
   onOpenTutorial,
@@ -43,6 +46,13 @@ export function RegionPanel({
   isSavingNotificationSettings: boolean;
   locationMessage: string;
   notificationsUnavailable: boolean;
+  notificationRegionSearch: {
+    isSearching: boolean;
+    onChangeText: (text: string) => void;
+    regionOf: (station: StationDustItem) => RegionState | null;
+    results: RegionSearchResult[];
+    text: string;
+  };
   notificationSettings: NotificationSettings;
   outfitSettings: OutfitSettings;
   onOpenTutorial: () => void;
@@ -65,6 +75,7 @@ export function RegionPanel({
   const chooseNotificationRegion = (region: RegionState | null) => {
     onSetNotificationRegion(region);
     setIsPickingNotificationRegion(false);
+    notificationRegionSearch.onChangeText('');
   };
   const [favoritePageIndex, setFavoritePageIndex] = useState(0);
   const favoritePageCount = Math.max(1, Math.ceil(favoriteRegions.length / favoritePageSize));
@@ -189,7 +200,44 @@ export function RegionPanel({
         </Pressable>
         {isPickingNotificationRegion && (
           <View style={styles.notificationRegionChoices}>
-            {[null, ...notificationRegionChoices].map((region) => {
+            <View style={[styles.homeRegionSearchInputRow, styles.notificationRegionSearch]}>
+              <DoodleIcon name="search" size={18} />
+              <TextInput
+                accessibilityLabel="알림 지역 검색"
+                onChangeText={notificationRegionSearch.onChangeText}
+                placeholder="다른 지역 검색 (장소, 주소, 동네)"
+                placeholderTextColor="#8a94a3"
+                returnKeyType="search"
+                style={styles.homeRegionSearchInput}
+                value={notificationRegionSearch.text}
+              />
+            </View>
+            {/* 검색어가 있으면 검색 결과를, 없으면 바로 고를 수 있는 지역을 보여 준다. */}
+            {notificationRegionSearch.text.trim() ? (
+              notificationRegionSearch.isSearching ? (
+                <ActivityIndicator color={accentTone} style={styles.notificationRegionChoice} />
+              ) : notificationRegionSearch.results.length === 0 ? (
+                <Text style={[styles.notificationRegionChoiceHint, styles.notificationRegionChoice]}>찾는 지역이 없어요. 동네 이름이나 주소로 찾아 보세요.</Text>
+              ) : (
+                notificationRegionSearch.results.map((result) => {
+                  const region = notificationRegionSearch.regionOf(result.station);
+                  if (!region) return null;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={result.key}
+                      onPress={() => chooseNotificationRegion(region)}
+                      style={({ pressed }) => [styles.notificationRegionChoice, pressed && styles.pressedFeedback]}
+                    >
+                      <View style={styles.notificationRegionChoiceText}>
+                        <Text style={styles.notificationRegionChoiceLabel}>{region.city} {region.region}</Text>
+                        <Text numberOfLines={1} style={styles.notificationRegionChoiceHint}>{result.title} 근처 · 이 지역으로 고정해요</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })
+              )
+            ) : [null, ...notificationRegionChoices].map((region) => {
               const isChosen = region ? !!fixedNotificationRegion && isSameRegion(region, fixedNotificationRegion) : !fixedNotificationRegion;
               return (
                 <Pressable
