@@ -56,10 +56,10 @@ export function AppTabBar({
             {route.key === 'calendar' ? (
               // 선택됐을 때만 파랗게 채워, 지금 어느 탭인지 다른 탭과 같은 방식으로 보이게 합니다.
               <View style={[styles.calendarTabCircle, !isActive && styles.calendarTabCircleIdle]}>
-                <DoodleIcon color={isActive ? bauhausColors.white : undefined} name={route.icon} size={27} />
+                <DoodleIcon color={isActive ? bauhausColors.white : undefined} name={route.icon} noSpark size={34} />
               </View>
             ) : (
-              <DoodleIcon name={route.icon} size={23} style={!isActive && { opacity: 0.5 }} />
+              <DoodleIcon name={route.icon} noSpark size={30} style={!isActive && { opacity: 0.5 }} />
             )}
             <Text style={[styles.tabText, isActive && { color: accentTone }]}>
               {route.label}

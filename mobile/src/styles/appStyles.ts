@@ -353,7 +353,7 @@ const appStyles = StyleSheet.create({
   stationMetricGrade: { fontSize: 11, fontWeight: '700', marginTop: 4, textAlign: 'center' },
   tabBar: { backgroundColor: 'transparent', flexDirection: 'row', paddingBottom: 8, zIndex: 10 },
   tabBarSurface: { backgroundColor: '#FFFFFF', borderTopWidth: 1, bottom: 0, left: 0, position: 'absolute', right: 0, top: 24 },
-  tabItem: { alignItems: 'center', borderTopColor: 'transparent', borderTopWidth: 2, flex: 1, gap: 4, justifyContent: 'center', marginTop: 24, minHeight: 60 },
+  tabItem: { alignItems: 'center', borderTopColor: 'transparent', borderTopWidth: 2, flex: 1, gap: 2, justifyContent: 'center', marginTop: 24, minHeight: 60 },
   calendarTabItem: { borderTopWidth: 0, gap: 4, justifyContent: 'flex-start', marginTop: 0, minHeight: 84 },
   calendarTabCircle: { alignItems: 'center', backgroundColor: bauhausColors.blue, borderColor: '#FFFFFF', borderRadius: 30, borderWidth: 3, height: 60, justifyContent: 'center', width: 60, ...bauhausSmallShadow },
   calendarTabCircleIdle: { backgroundColor: '#FFFFFF', borderColor: bauhausColors.border, borderWidth: 1 },
