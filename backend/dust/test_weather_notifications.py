@@ -67,7 +67,8 @@ class WeatherMorningMessageTests(SimpleTestCase):
         # 10:00에 시작해도 11시 비까지 본다. 12:00에 끝나므로 12시는 넣지 않는다.
         self.assertEqual(body.splitlines()[-1], '10:00~12:00 일정 비 예보 · 16~17°')
         _, clear = build_weather_morning_message('강남구', [point(9)], [{'time': '09:00'}])
-        self.assertEqual(clear.splitlines()[-1], '09:00 일정 맑음 · 18°')
+        # 한 시간짜리 일정(이른 일정 알림)은 윗줄 기온과 같아서 기온을 두 번 쓰지 않는다.
+        self.assertEqual(clear, '18°\n09:00 일정 맑음')
 
     def test_past_event_without_forecast_is_skipped(self):
         _, body = build_weather_morning_message('강남구', [point(9)], [{'time': '06:00', 'endTime': '07:00'}])

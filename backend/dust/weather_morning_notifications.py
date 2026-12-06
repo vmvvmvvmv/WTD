@@ -231,6 +231,8 @@ def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasure
         if event_temperatures:
             event_low, event_high = min(event_temperatures), max(event_temperatures)
             temperature_text = f" · {event_low}°" if event_low == event_high else f" · {event_low}~{event_high}°"
+            if (event_low, event_high) == (low, high):
+                temperature_text = ""  # 윗줄 기온과 같으면(일정 한 시간짜리 알림) 두 번 쓰지 않는다.
         lines.append(f"{time_text} 일정 {'·'.join(kinds) + ' 예보' if kinds else _main_weather(event_points)[0] or '날씨 정보 없음'}{temperature_text}")
     elif found and wet:
         names = "·".join(dict.fromkeys(name for _time, kinds in wet for name in kinds))
