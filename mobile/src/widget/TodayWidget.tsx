@@ -72,7 +72,7 @@ function Widget({ data, height, width }: { data: WidgetData | null; height: numb
                     <TextWidget style={{ color: text.main, fontSize: 24, fontWeight: '700' }} text={event.time} />
                   </IconRow>
                 )}
-                <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700', textAlign: 'right' }} text={event?.title ?? '오늘 남은 일정이 없어요'} truncate="END" />
+                <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700', textAlign: 'right' }} text={event?.title ?? COPY.noEventsToday} truncate="END" />
                 <IconRow color={text} icon={event?.riskIcon ?? 'time'} size={16}>
                   <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700', textAlign: 'right' }} text={event?.riskLine ?? COPY.addEvent} />
                 </IconRow>
