@@ -165,25 +165,28 @@ export function RegionPanel({
           <View style={styles.settingsSectionTitleGroup}>
             <Text style={styles.settingsSectionTitle}>{'알림 설정'}</Text>
             {notificationsUnavailable && <Text style={styles.settingsUnavailableText}>{'개발 빌드에서 알림을 사용할 수 있어요.'}</Text>}
-            {/* 알림은 현재 위치 지역 기준이라, 홈에서 다른 지역을 보고 있어도 헷갈리지 않게 보여 준다. */}
-            {/* 누르면 알림 지역을 고른다: 현재 위치 따라가기 또는 한 곳 고정. */}
-            <Pressable
-              accessibilityLabel={`알림 지역 ${notificationRegion.city} ${notificationRegion.region}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: isPickingNotificationRegion }}
-              hitSlop={8}
-              onPress={() => setIsPickingNotificationRegion((open) => !open)}
-              style={({ pressed }) => pressed && styles.pressedFeedback}
-            >
-              <Text style={styles.settingsUnavailableText}>
-                알림 지역: {notificationRegion.city} {notificationRegion.region}
-                {fixedNotificationRegion ? ' · 고정' : gpsRegion ? ' · 현재 위치' : ''}
-                <Text style={{ color: accentTone, fontWeight: '700' }}>{isPickingNotificationRegion ? '  닫기' : '  바꾸기 ›'}</Text>
-              </Text>
-            </Pressable>
           </View>
           {isSavingNotificationSettings && <ActivityIndicator color={accentTone} />}
         </View>
+        {/* 다른 설정 줄과 같은 모양으로 두어 누를 수 있는 곳임을 보이게 한다. 누르면 아래에 고르는 줄이 펼쳐진다. */}
+        <Pressable
+          accessibilityLabel={`알림 지역 ${notificationRegion.city} ${notificationRegion.region}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isPickingNotificationRegion }}
+          onPress={() => setIsPickingNotificationRegion((open) => !open)}
+          style={({ pressed }) => [styles.notificationRow, { gap: 4 }, pressed && styles.pressedFeedback]}
+        >
+          <View style={styles.notificationLabelGroup}>
+            <Text style={styles.notificationLabel}>알림 지역</Text>
+            <Text style={styles.notificationDescription}>
+              {fixedNotificationRegion ? '이 지역으로 고정했어요' : '앱을 켠 곳(현재 위치)을 따라가요'}
+            </Text>
+          </View>
+          <Text numberOfLines={1} style={[styles.notificationLabel, { color: accentTone, flexShrink: 1 }]}>{notificationRegion.city} {notificationRegion.region}</Text>
+          <View style={{ transform: [{ rotate: isPickingNotificationRegion ? '90deg' : '0deg' }] }}>
+            <DoodleIcon name="chevron-forward" size={17} />
+          </View>
+        </Pressable>
         {isPickingNotificationRegion && (
           <View style={styles.notificationRegionChoices}>
             {[null, ...notificationRegionChoices].map((region) => {
