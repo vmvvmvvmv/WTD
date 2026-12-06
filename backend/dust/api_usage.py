@@ -29,6 +29,7 @@ API_NAMES = (
     ("WthrWrn", "기상특보"),
     ("AsosDaly", "기상청 과거 관측"),
     ("SpcdeInfo", "공휴일"),
+    ("search/news", "네이버 뉴스 검색"),
     ("openapi.naver.com", "네이버 장소 검색"),
     ("geocode", "네이버 주소 검색"),
     ("generativelanguage", "Gemini"),

@@ -22,6 +22,7 @@ from dust.services.common import _dfs_grid_from_lat_lng, _parse_measure_date, _t
 from dust.services.weather import collected_weather_grid
 from dust.services.dust_history import _fetch_past_dust_items_by_station, _latest_past_item_date, _load_recent_realtime_hourly_dust, _load_stored_past_dust, _load_stored_realtime_daily_dust, _load_stored_realtime_hourly_dust, _merge_past_items, _store_past_dust_items
 from dust.services.holidays import holidays_for_year
+from dust.services.news import NewsUnavailable, search_weather_news
 from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places
 from dust.services.stations import dust_cache_version, _find_air_quality_station, _find_current_realtime_value, _load_latest_daily_station_values, _load_realtime_station_values, _load_station_locations, _resolve_station_name, _station_lookup_name
 from dust.services.weather import _latest_weather_by_grid_for_locations, _nearest_asos_station, _serialize_asos_daily_item, _serialize_midterm_forecast, _weather_measurement_to_response
@@ -317,6 +318,23 @@ def naver_place_search(request):
     # 장소 검색이 일시 실패한 결과는 캐시하지 않는다(10분 동안 반쪽 결과를 돌려주지 않게).
     if not place_failed:
         cache.set(cache_key, result, PLACE_SEARCH_CACHE_SECONDS)
+    return Response(result)
+
+
+WEATHER_NEWS_CACHE_SECONDS = 15 * 60
+
+
+@api_view(['GET'])
+def weather_news(request):
+    # 모든 사용자가 같은 목록을 보므로 15분 동안 한 번만 네이버에 묻는다(하루 300회 안팎).
+    cached = cache.get('weather_news_v1')
+    if cached is not None:
+        return Response(cached)
+    try:
+        result = {"items": search_weather_news()}
+    except NewsUnavailable:
+        return error_response(503, "뉴스를 지금 불러올 수 없습니다.")
+    cache.set('weather_news_v1', result, WEATHER_NEWS_CACHE_SECONDS)
     return Response(result)
 
 

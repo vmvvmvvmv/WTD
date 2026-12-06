@@ -6,7 +6,7 @@ import { flatIconSvg } from './flatIcons';
 // 앱 동작·활동 아이콘. 그림은 flatIcons.ts(홈 배너·위젯과 같은 납작한 스타일)에 있다.
 export type AppActionIconName =
   | 'activityIndoor' | 'activityOutdoor' | 'activityTransit'
-  | 'edit' | 'delete' | 'favorite' | 'location' | 'map' | 'notification' | 'outfit' | 'schedule' | 'search';
+  | 'edit' | 'delete' | 'favorite' | 'location' | 'map' | 'news' | 'notification' | 'outfit' | 'schedule' | 'search';
 
 export function AppActionIcon({
   name,

@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.urls import path
 from .memo_views import memo_events
-from .views import current_dust, current_weather, holidays, hourly_dust, hourly_weather, korea_station_dust, midterm_weather, mobile_map, mobile_map_client_log, naver_place_search, predict_dust, past_dust, past_weather, register_notification_device
+from .views import current_dust, current_weather, holidays, hourly_dust, hourly_weather, korea_station_dust, midterm_weather, mobile_map, mobile_map_client_log, naver_place_search, predict_dust, past_dust, past_weather, register_notification_device, weather_news
 
 urlpatterns = [
     path('predict/', predict_dust, name='predict_dust'),
@@ -15,6 +15,7 @@ urlpatterns = [
     path('mobile-map/', mobile_map, name='mobile_map'),
     path('mobile-map/log/', mobile_map_client_log, name='mobile_map_client_log'),
     path('places/naver-search/', naver_place_search, name='naver_place_search'),
+    path('news/weather/', weather_news, name='weather_news'),
     path('notifications/register/', register_notification_device, name='register_notification_device'),
     path('calendar/memo-events/', memo_events, name='memo_events'),
     path('calendar/holidays/', holidays, name='holidays'),
