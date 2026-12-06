@@ -2,6 +2,7 @@
 import html
 import logging
 import re
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlparse
@@ -60,6 +61,34 @@ def _article_image(url, timeout=3):
     return image
 
 
+# 조회수는 네이버 검색 API가 주지 않아서, 전국 단위 방송·통신·일간지를 믿을 만한 기사로 보고 앞에 둔다.
+MAJOR_OUTLETS = {
+    "yna.co.kr": "연합뉴스", "yonhapnewstv.co.kr": "연합뉴스TV", "kbs.co.kr": "KBS", "imbc.com": "MBC", "sbs.co.kr": "SBS",
+    "ytn.co.kr": "YTN", "jtbc.co.kr": "JTBC", "mbn.co.kr": "MBN", "tvchosun.com": "TV조선", "ichannela.com": "채널A",
+    "newsis.com": "뉴시스", "news1.kr": "뉴스1", "chosun.com": "조선일보", "joongang.co.kr": "중앙일보", "donga.com": "동아일보",
+    "hani.co.kr": "한겨레", "khan.co.kr": "경향신문", "hankookilbo.com": "한국일보", "seoul.co.kr": "서울신문", "kmib.co.kr": "국민일보",
+    "segye.com": "세계일보", "munhwa.com": "문화일보", "nocutnews.co.kr": "노컷뉴스", "mk.co.kr": "매일경제", "hankyung.com": "한국경제",
+}
+# 생활에 바로 닿는 특보·재해 기사는 조금 더 앞에 둔다.
+_URGENT_WORDS = re.compile(r"특보|경보|주의보|태풍|폭설|대설|한파|폭염|호우|강풍")
+
+
+def _outlet_name(host):
+    return next((name for domain, name in MAJOR_OUTLETS.items() if host == domain or host.endswith("." + domain)), "")
+
+
+def _news_score(item, now):
+    score = 3 if item["outlet"] else 0
+    score += 1 if "news.naver.com" in item["link"] else 0  # 네이버와 제휴한 언론사 기사
+    score += 2 if item.get("imageUrl") else 0
+    score += 1 if _URGENT_WORDS.search(item["title"]) else 0
+    try:
+        hours = (now - datetime.fromisoformat(item["publishedAt"])).total_seconds() / 3600
+    except (TypeError, ValueError):
+        hours = 99
+    return score + (2 if hours <= 3 else 1 if hours <= 12 else 0)
+
+
 class NewsUnavailable(RuntimeError):
     pass
 
@@ -83,17 +112,20 @@ def _news_item(item):
     if not title or not link.startswith("http") or not _WEATHER_WORDS.search(title):
         return None
     original = str(item.get("originallink") or link)
+    host = urlparse(original).netloc.removeprefix("www.")
+    outlet = _outlet_name(host)
     return {
         "title": title,
         "description": _clean(item.get("description")),
         "link": link,
-        "source": urlparse(original).netloc.removeprefix("www."),
+        "outlet": outlet,
+        "source": outlet or host,
         "publishedAt": _iso(item.get("pubDate")),
     }
 
 
-def search_weather_news(limit=10, timeout=6):
-    """날씨·미세먼지 뉴스를 최신순으로 limit개 돌려준다. 키가 없으면 NewsUnavailable, 검색어가 모두 실패해도 NewsUnavailable."""
+def search_weather_news(limit=4, timeout=6):
+    """날씨·미세먼지 뉴스 중 믿을 만하고 사진 있고 최근인 기사 limit개를 돌려준다. 키가 없으면 NewsUnavailable, 검색어가 모두 실패해도 NewsUnavailable."""
     if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
         logger.warning("Naver search credentials are not configured for news.")
         raise NewsUnavailable()
@@ -119,10 +151,12 @@ def search_weather_news(limit=10, timeout=6):
                 items.append(item)
     if failures == len(WEATHER_NEWS_QUERIES):
         raise NewsUnavailable()
-    items.sort(key=lambda item: item["publishedAt"], reverse=True)
-    items = items[:limit]
-    # 사진은 고른 기사만 동시에 읽는다(15분에 한 번, 기사당 3초 상한).
+    now = datetime.now(timezone.utc)
+    # 점수 높은 순으로 후보 10개만 사진을 읽고(15분에 한 번, 기사당 3초 상한), 사진 점수를 더해 limit개를 고른다.
+    items.sort(key=lambda item: (_news_score(item, now), item["publishedAt"]), reverse=True)
+    candidates = items[:max(limit, 10)]
     with ThreadPoolExecutor(max_workers=5) as pool:
-        for item, image in zip(items, pool.map(lambda item: _article_image(item["link"]), items)):
+        for item, image in zip(candidates, pool.map(lambda item: _article_image(item["link"]), candidates)):
             item["imageUrl"] = image
-    return items
+    candidates.sort(key=lambda item: (_news_score(item, now), item["publishedAt"]), reverse=True)
+    return candidates[:limit]
