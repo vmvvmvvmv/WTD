@@ -18,7 +18,7 @@ const TOUR_STEPS = [
   { body: '누르면 오늘 가장 가까운 일정과 그때 날씨가 한 줄로 열려요. 일정이 없으면 여기서 바로 추가할 수 있어요.', target: 'homeToday', title: '오늘 일정' },
   { body: '지금 날씨와 미세먼지를 보여 줘요. 옆으로 밀면 다른 정보도 볼 수 있어요.', target: 'homeBanner', title: '날씨 배너' },
   { body: '날짜를 누르면 시간별 예보가 열려요. 시간을 고르면 위 배너가 바뀌어요.', target: 'homeHourly', title: '4일 예보' },
-  { body: '일정 가이드, 추천 옷차림, 날씨 지도를 여기서 골라 볼 수 있어요.', target: 'homeSections', title: '홈에서 골라 보기' },
+  { body: '일정 가이드, 날씨 뉴스, 추천 옷차림, 날씨 지도를 여기서 골라 볼 수 있어요.', target: 'homeSections', title: '홈에서 골라 보기' },
   { body: '이어서 캘린더를 열어 볼게요. 일정을 적으면 그때 날씨도 같이 볼 수 있어요.', target: 'tabCalendar', title: '캘린더에서 일정 추가' },
 ];
 
