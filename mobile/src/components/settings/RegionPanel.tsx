@@ -280,7 +280,7 @@ export function RegionPanel({
         {notificationSettings.enabled && notificationSettings.calendarReminders && <CalendarDefaultLeadOptions />}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="매일 아침 7시에 오늘 날씨를 알려 줘요"
+          description="아침 7시 오늘 날씨, 일정 날씨가 바뀌면, 일요일 저녁 이번 주 일정 날씨를 알려 줘요"
           label={'아침 날씨 알림'}
           value={notificationSettings.weatherMorningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherMorningAlerts', value)}

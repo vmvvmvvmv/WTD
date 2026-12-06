@@ -75,6 +75,18 @@ echo [%date% %time%] %CURRENT_STEP% start >> "%LOG_FILE%"
 "%PYTHON_EXE%" manage.py send_weather_soon_notifications >> "%LOG_FILE%" 2>&1
 if errorlevel 1 call :mark_failed
 
+REM Push when an upcoming event newly gets rain or snow in its forecast.
+set "CURRENT_STEP=send_event_weather_change_notifications"
+echo [%date% %time%] %CURRENT_STEP% start >> "%LOG_FILE%"
+"%PYTHON_EXE%" manage.py send_event_weather_change_notifications >> "%LOG_FILE%" 2>&1
+if errorlevel 1 call :mark_failed
+
+REM Sunday 20:xx: how many of next week's events have rain or snow.
+set "CURRENT_STEP=send_weekly_event_weather_summary"
+echo [%date% %time%] %CURRENT_STEP% start >> "%LOG_FILE%"
+"%PYTHON_EXE%" manage.py send_weekly_event_weather_summary >> "%LOG_FILE%" 2>&1
+if errorlevel 1 call :mark_failed
+
 REM Push when a KMA weather warning is in effect for a device's region (checked every 30 minutes; once per 24h per warning).
 set "CURRENT_STEP=send_weather_warning_notifications"
 echo [%date% %time%] %CURRENT_STEP% start >> "%LOG_FILE%"
