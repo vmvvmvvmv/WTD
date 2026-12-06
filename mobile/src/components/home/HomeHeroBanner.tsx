@@ -18,7 +18,8 @@ import { tutorialTarget } from '../shared/TutorialTour';
 import { WeatherIcon, weatherIconKind, type WeatherIconKind } from '../shared/WeatherIcon';
 import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
-import { getHomeWeatherMotionKind, HOME_METRIC_BACKGROUND_COLORS, HomeBannerScene } from './HomeWeatherScene';
+import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
+import { isDustHazy, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
@@ -213,9 +214,12 @@ export function HomeHeroBanner({
   const hasHourlyForecast = bannerForecastItems.length > 0;
   // 배너 배경과 날씨 효과도 고른 시간의 날씨를 따라갑니다.
   const bannerWeatherLabel = peekForecast ? peekForecast.label : weather?.label;
-  const weatherVisualKind = getWeatherVisualKind(bannerWeatherLabel);
-  const weatherMotionKind = getHomeWeatherMotionKind(bannerWeatherLabel, peekForecast ? peekForecast.windSpeed : weather?.windSpeed);
-  const weatherBackgroundKind = weatherMotionKind === 'wind' ? 'cloudy' : weatherVisualKind;
+  const bannerWindSpeed = toNumber(peekForecast ? peekForecast.windSpeed : weather?.windSpeed);
+  const weatherMotionKind = getHomeWeatherMotionKind(bannerWeatherLabel, bannerWindSpeed);
+  const bannerHour = peekForecast ? Number(peekForecast.hour.slice(0, 2)) : nowHour;
+  const weatherBackgroundKind = weatherScene(weatherIconKind(bannerWeatherLabel, bannerWindSpeed), bannerHour);
+  // 먼지 효과는 지금 측정값 기준이라 다른 시간을 골라 보면 끈다.
+  const bannerHazy = !peekForecast && isDustHazy(currentPm10, currentPm25);
   // 시간별 예보 줄: 칸을 누르면 그 시간을 고릅니다. 줄은 원래대로 맨 왼쪽부터 시작합니다.
   const shownForecastIndex = selectedForecastIndex >= 0 ? selectedForecastIndex : nowForecastIndex;
   const selectForecastIndex = (index: number) => {
@@ -236,8 +240,8 @@ export function HomeHeroBanner({
     >
       <View style={styles.homeHeroBannerImage}>
         <View style={styles.homeHeroBannerBottom}>
-          <View ref={tutorialTarget('homeBanner')} style={[styles.homeGaugeFeature, { backgroundColor: HOME_METRIC_BACKGROUND_COLORS[weatherBackgroundKind] }]}>
-            <HomeBannerScene animate={!reduceMotion} precipitation={{ mm: peekForecast ? peekForecast.rainMm : weather?.rainMm, windSpeed: toNumber(peekForecast ? peekForecast.windSpeed : weather?.windSpeed) }} scene={{ background: weatherBackgroundKind, motion: weatherMotionKind }} />
+          <View ref={tutorialTarget('homeBanner')} style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
+            <HomeBannerScene animate={!reduceMotion} precipitation={{ mm: peekForecast ? peekForecast.rainMm : weather?.rainMm, windSpeed: bannerWindSpeed }} scene={{ background: weatherBackgroundKind, hazy: bannerHazy, motion: weatherMotionKind }} />
           <View style={[styles.homeInfoCarouselViewport, { height: infoSlideHeight }]}>
             <ScrollView
               ref={infoCarouselRef}

@@ -45,6 +45,7 @@ export function CalendarPanel({
   onUpdateEvent,
   onUpdateEventSeries,
   outfitEnabled,
+  themeColor,
   outfitFigure,
   outfitSensitivity,
   prediction,
@@ -70,6 +71,8 @@ export function CalendarPanel({
   onUpdateEvent?: (event: CalendarEvent) => void;
   onUpdateEventSeries?: (event: CalendarEvent) => void;
   outfitEnabled: boolean;
+  // 맨 위 탭 줄 색(지금 날씨 색).
+  themeColor?: string;
   outfitFigure: OutfitFigure;
   outfitSensitivity: OutfitSensitivity;
   prediction?: PredictionResponse | null;
@@ -344,7 +347,7 @@ export function CalendarPanel({
   return (
     <View onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)} style={styles.calendarPanel}>
       <Reanimated.View style={[styles.calendarFullStage, sheet.stageStyle]}>
-        <CalendarViewTabs onChange={changeViewMode} tabs={VIEW_MODES} value={viewMode} />
+        <CalendarViewTabs onChange={changeViewMode} tabs={VIEW_MODES} themeColor={themeColor} value={viewMode} />
         <Animated.View style={[styles.calendarViewStage, viewAnimatedStyle]}>
         {viewMode === 'list' && (
           <CalendarAgendaList

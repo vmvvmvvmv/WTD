@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
 import { HomeHeader } from '../components/home/HomeHeader';
@@ -33,7 +33,6 @@ import { useNotificationSettings } from '../notifications/useNotificationSetting
 import { loadStoredAppState, saveOutfitSettings } from '../storage/appStorage';
 import { loadCalendarDefaultLead } from '../features/calendar/calendarDefaultLead';
 import { styles } from '../styles/appStyles';
-import { bauhausColors } from '../theme/bauhaus';
 import type { StationDustItem } from '../types/dust';
 import type { TabKey } from '../types/navigation';
 import type { OutfitSettings } from '../types/outfit';
@@ -46,6 +45,8 @@ import { useAppNavigationEvents } from './useAppNavigationEvents';
 import { useAppTutorial } from './useAppTutorial';
 import { useToast } from './useToast';
 import { accentTone } from '../theme/appTheme';
+import { WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
+import { weatherIconKind } from '../components/shared/WeatherIcon';
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
 // 데이터와 상태는 기능별 훅이 관리합니다: 지역(useRegions), 측정소(useStations), 홈 데이터(useDashboardData),
@@ -126,6 +127,10 @@ export function AppContent() {
   const currentPm10 = toNumber(currentItem?.pm10Value) ?? toNumber(latestPastItem?.pm10Value);
   const currentPm25 = toNumber(currentItem?.pm25Value) ?? toNumber(latestPastItem?.pm25Value);
   const currentO3 = toNumber(currentItem?.o3Value) ?? toNumber(latestPastItem?.o3Value);
+  // 홈·캘린더·설정 맨 위(상태 표시줄 자리와 머리)는 지금 날씨 색을 따른다. 아래 카드는 흰색 그대로.
+  const topThemeColor = WEATHER_SCENE_COLORS[weatherScene(weatherIconKind(weather?.label, weather?.windSpeed), new Date().getHours())];
+  const safeAreaInsets = useSafeAreaInsets();
+  const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
   const {
     settings: notificationSettings,
@@ -436,8 +441,9 @@ export function AppContent() {
 
   if (activeTab === 'calendar') {
     return (
-      <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['top']}>
-        <StatusBar style="dark" />
+      <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={[]}>
+        <StatusBar style="light" />
+        {themedStatusArea}
         <ScreenTransition transitionKey="calendar">
         <View style={[styles.screen, styles.calendarOnlyScreen]}>
           <View style={styles.tabPageContent}>
@@ -457,6 +463,7 @@ export function AppContent() {
               onUpdateEvent={updateCalendarEvent}
               onUpdateEventSeries={updateCalendarEventSeries}
               outfitEnabled={outfitSettings.enabled}
+              themeColor={topThemeColor}
               outfitFigure={outfitSettings.figure}
               sensitiveMode={outfitSettings.sensitiveMode}
               outfitSensitivity={outfitSettings.sensitivity}
@@ -478,8 +485,9 @@ export function AppContent() {
   // 홈과 설정 탭
   return (
     // appRoot: 튜토리얼이 강조할 자리를 재는 기준(화면 꼭대기). 탭마다 화면 뿌리가 달라 셋 다 붙인다. TutorialTour의 measureTarget 참고.
-    <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style="dark" />
+    <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['left', 'right']}>
+      <StatusBar style="light" />
+      {themedStatusArea}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
@@ -510,6 +518,7 @@ export function AppContent() {
               panelAnimation={homePanelAnimation}
               selectedRegion={selectedRegion}
               showFavoritePicker={showFavoritePicker}
+              themeColor={topThemeColor}
               weather={weather}
             />
             {showHomeRegionSearch && (
@@ -530,11 +539,11 @@ export function AppContent() {
             )}
           </View>
         ) : (
-          <View style={styles.tabPageHeader}>
+          <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }]}>
             <View>
-              <Text style={styles.tabPageTitle}>설정</Text>
+              <Text style={[styles.tabPageTitle, { color: '#FFFFFF' }]}>설정</Text>
             </View>
-            <Ionicons color={bauhausColors.blue} name="options-outline" size={24} />
+            <Ionicons color="#FFFFFF" name="options-outline" size={24} />
           </View>
         )}
         {activeTab === 'home' && (

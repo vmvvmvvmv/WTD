@@ -10,8 +10,10 @@ type Tab<Key extends string> = { key: Key; label: string };
 
 // 목록·일·주·월·년 탭. 밑줄이 고른 탭으로 미끄러져 갑니다.
 // 누른 채로 좌우로 밀면 손가락 아래 탭으로 바로바로 바뀝니다(바뀔 때마다 가벼운 진동).
-export function CalendarViewTabs<Key extends string>({ onChange, tabs, value }: {
+export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColor, value }: {
   onChange: (key: Key) => void;
+  // 있으면 탭 줄 바탕이 이 색(지금 날씨 색)이고 글자·밑줄은 흰색.
+  themeColor?: string;
   tabs: Tab<Key>[];
   value: Key;
 }) {
@@ -91,7 +93,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, value }: 
       accessibilityRole="tablist"
       onLayout={() => rowRef.current?.measureInWindow((x) => { rowPageX.current = x; })}
       ref={rowRef}
-      style={styles.calendarViewTabs}
+      style={[styles.calendarViewTabs, themeColor && { backgroundColor: themeColor }]}
       {...dragHandlers}
     >
       {tabs.map((tab) => {
@@ -114,12 +116,12 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, value }: 
             onPress={() => onChange(tab.key)}
             style={styles.calendarViewTab}
           >
-            <Text style={[styles.calendarViewTabText, isActive && { color: accentTone }, isActive && isDragging && styles.calendarViewTabTextDragging]}>{tab.label}</Text>
+            <Text style={[styles.calendarViewTabText, themeColor && { color: 'rgba(255,255,255,0.7)' }, isActive && { color: themeColor ? '#FFFFFF' : accentTone }, isActive && isDragging && styles.calendarViewTabTextDragging]}>{tab.label}</Text>
           </Pressable>
         );
       })}
       {isMeasured && (
-        <Reanimated.View pointerEvents="none" style={[styles.calendarViewTabIndicator, { backgroundColor: accentTone }, indicatorStyle, isDragging && styles.calendarViewTabIndicatorDragging]} />
+        <Reanimated.View pointerEvents="none" style={[styles.calendarViewTabIndicator, { backgroundColor: themeColor ? '#FFFFFF' : accentTone }, indicatorStyle, isDragging && styles.calendarViewTabIndicatorDragging]} />
       )}
     </View>
   );

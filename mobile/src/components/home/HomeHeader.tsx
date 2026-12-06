@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
-import { bauhausColors, textColors } from '../../theme/bauhaus';
+import { textColors } from '../../theme/bauhaus';
 import type { CurrentDustItem } from '../../types/dust';
 import type { RegionState } from '../../types/region';
 import type { WeatherState } from '../../types/weather';
@@ -14,6 +14,13 @@ import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import { tutorialTarget } from '../shared/TutorialTour';
 import { accentTone } from '../../theme/appTheme';
+
+// 날씨 색 머리 위의 글자색. 즐겨찾기 고르기는 흰 카드로 띄워 원래 글자색을 그대로 쓴다.
+const ON_THEME = {
+  card: { backgroundColor: '#FFFFFF', borderRadius: 16, borderTopWidth: 0, paddingHorizontal: 12 },
+  sub: { color: 'rgba(255,255,255,0.78)' },
+  text: { color: '#FFFFFF' },
+} as const;
 
 type PanelAnimation = { opacity: Animated.Value; translateY: Animated.Value };
 
@@ -31,6 +38,8 @@ type Props = {
   panelAnimation: PanelAnimation;
   selectedRegion: RegionState;
   showFavoritePicker: boolean;
+  // 지금 날씨 색(theme/weatherTheme). 머리 바탕이 이 색이고 글자는 흰색.
+  themeColor: string;
   weather: WeatherState | null;
 };
 
@@ -49,6 +58,7 @@ export function HomeHeader({
   panelAnimation,
   selectedRegion,
   showFavoritePicker,
+  themeColor,
   weather,
 }: Props) {
   const { width } = useWindowDimensions();
@@ -74,7 +84,7 @@ export function HomeHeader({
     },
   })).current;
   return (
-    <View style={styles.homeHeader}>
+    <View style={[styles.homeHeader, { backgroundColor: themeColor, borderBottomColor: themeColor }]}>
       <View ref={tutorialTarget('homeRegion')} style={[styles.homeTitleRow, isCompactHeader && styles.homeTitleRowCompact]}>
         {/* 바깥 View가 옆으로 미는 손짓을 먼저 가로챕니다(버튼 위에 직접 걸면 버튼이 터치를 가져감). */}
         <View {...regionSwipe.panHandlers} style={styles.homeTitleSwipeArea}>
@@ -85,8 +95,8 @@ export function HomeHeader({
           style={({ pressed }) => [styles.homeTitleButton, pressed && styles.pressedFeedback]}
         >
           <View style={styles.homeTitleInline}>
-            <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact]}>{selectedRegion.city} {selectedRegion.region}</Text>
-            <Ionicons color="#141821" name="chevron-down" size={20} style={styles.homeTitleChevron} />
+            <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact, ON_THEME.text]}>{selectedRegion.city} {selectedRegion.region}</Text>
+            <Ionicons color="#FFFFFF" name="chevron-down" size={20} style={styles.homeTitleChevron} />
           </View>
         </Pressable>
         </View>
@@ -95,8 +105,8 @@ export function HomeHeader({
           onPress={onOpenSearch}
           style={({ pressed }) => [styles.regionAddButton, pressed && styles.pressedFeedback]}
         >
-          <AppActionIcon name="search" size={22} />
-          {!isCompactHeader && <Text style={[styles.regionAddText, isSearchOpen && { color: accentTone }]}>지역 검색</Text>}
+          <Ionicons color="#FFFFFF" name="search" size={21} />
+          {!isCompactHeader && <Text style={[styles.regionAddText, ON_THEME.text, isSearchOpen && { textDecorationLine: 'underline' }]}>지역 검색</Text>}
         </Pressable>
         {/* 기온을 아직 모르면 "--° 날씨" 같은 빈 칩 대신 아예 숨깁니다. */}
         {typeof weather?.temperature === 'number' && (
@@ -107,8 +117,8 @@ export function HomeHeader({
           >
             <WeatherIcon kind={weatherIconKind(weather.label, weather.windSpeed)} size={24} />
             <View>
-              <Text style={styles.homeWeatherValue}>{Math.round(weather.temperature)}°</Text>
-              {!!weather.label && !isCompactHeader && <Text style={styles.homeWeatherLabel}>{weather.label}</Text>}
+              <Text style={[styles.homeWeatherValue, ON_THEME.text]}>{Math.round(weather.temperature)}°</Text>
+              {!!weather.label && !isCompactHeader && <Text style={[styles.homeWeatherLabel, ON_THEME.sub]}>{weather.label}</Text>}
             </View>
           </View>
         )}
@@ -121,18 +131,18 @@ export function HomeHeader({
           onPress={onRetry}
           style={({ pressed }) => [styles.homeErrorRow, pressed && styles.pressedFeedback]}
         >
-          <Ionicons color={bauhausColors.red} name="cloud-offline-outline" size={14} />
-          <Text style={styles.homeErrorText}>{error}</Text>
-          <Text style={[styles.homeErrorRetry, { color: accentTone }]}>다시 시도</Text>
+          <Ionicons color="#FFC9CF" name="cloud-offline-outline" size={14} />
+          <Text style={[styles.homeErrorText, { color: '#FFC9CF' }]}>{error}</Text>
+          <Text style={[styles.homeErrorRetry, ON_THEME.text]}>다시 시도</Text>
         </Pressable>
       ) : (
-        <Text style={[styles.homeBasisText, currentItem?.source === 'stored_daily_latest' && styles.homeBasisTextFallback]}>
+        <Text style={[styles.homeBasisText, ON_THEME.sub, currentItem?.source === 'stored_daily_latest' && { color: '#FFE08A' }]}>
           {formatCurrentBasis(currentItem)}
         </Text>
       )}
       {/* 즐겨찾기 지역 바꾸기: 머리 안에 있어서 화면을 내려도 머리와 함께 위에 붙어 있습니다. */}
       {showFavoritePicker && (
-        <Animated.View style={[styles.favoritePicker, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
+        <Animated.View style={[styles.favoritePicker, ON_THEME.card, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
           <View style={styles.favoritePickerHeader}>
             <Text style={styles.favoritePickerTitle}>지역 바꾸기</Text>
             <Text style={styles.favoritePickerCount}>즐겨찾기 {favoriteRegions.length}곳</Text>
