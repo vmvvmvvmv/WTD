@@ -52,14 +52,24 @@ test('매일 반복 일정이 있어도 일정 하나를 더 넣으면 아무것
   assert.ok(next.some((event) => event.id === 'new'));
 });
 
-test('상한을 넘으면 가장 오래된 일정부터 지운다', async () => {
+test('상한을 넘으면 이미 지난 일정 중 가장 오래된 것부터 지운다', async () => {
   const { MAX_STORED_EVENTS, withAddedEvents } = await import('./calendarRepeat.ts');
   const old = { ...base, date: '2000-01-01', endDate: '2000-01-01', id: 'old' };
   const many = Array.from({ length: MAX_STORED_EVENTS }, (_, index) => ({ ...base, id: `e${index}` }));
-  const next = withAddedEvents([old, ...many.slice(1)], [{ ...base, date: '2030-01-01', endDate: '2030-01-01', id: 'new' }]);
+  const next = withAddedEvents([old, ...many.slice(1)], [{ ...base, date: '2030-01-01', endDate: '2030-01-01', id: 'new' }], '2026-12-07');
   assert.equal(next.length, MAX_STORED_EVENTS);
   assert.ok(!next.some((event) => event.id === 'old'));
   assert.equal(next.at(-1).id, 'new');
+});
+
+test('지난 일정이 없으면 상한을 넘어도 앞으로의 일정은 지우지 않는다', async () => {
+  const { MAX_STORED_EVENTS, withAddedEvents } = await import('./calendarRepeat.ts');
+  const future = Array.from({ length: MAX_STORED_EVENTS }, (_, index) => ({ ...base, date: '2027-01-01', endDate: '2027-01-01', id: `f${index}` }));
+  const next = withAddedEvents(future, [{ ...base, date: '2027-02-01', endDate: '2027-02-01', id: 'new' }], '2026-12-07');
+  assert.equal(next.length, MAX_STORED_EVENTS + 1);
+  // 오늘 끝나는 일정도 지난 일정이 아니다.
+  const withToday = withAddedEvents([{ ...base, date: '2026-12-07', endDate: '2026-12-07', id: 'today' }, ...future.slice(1)], [{ ...base, date: '2027-02-01', endDate: '2027-02-01', id: 'new' }], '2026-12-07');
+  assert.ok(withToday.some((event) => event.id === 'today'));
 });
 
 test('매년·매월 반복도 종료일을 지키고, 기본 종료일이면 30년·120개월 동안 반복한다', async () => {

@@ -68,6 +68,7 @@ export function parseStoredNotificationSettings(value: string | null): Notificat
       weatherWarningAlerts: parsed.weatherWarningAlerts !== false,
       // TODO: 즐겨찾기 지역까지 알림에 넣는 기능. 필요 없으면 지울 후보.
       includeFavorites: parsed.includeFavorites !== false,
+      fixedRegion: parseStoredRegion(parsed.fixedRegion ? JSON.stringify(parsed.fixedRegion) : null),
     };
   } catch {
     return DEFAULT_NOTIFICATION_SETTINGS;

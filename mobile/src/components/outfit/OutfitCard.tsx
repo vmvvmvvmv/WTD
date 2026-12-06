@@ -60,6 +60,14 @@ function TempRangeBar({ maximum, minimum }: { maximum?: number | null; minimum?:
   }, [progress, reduceMotion]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
   if (minimum == null || maximum == null) return null;
+  // 최저·최고가 같으면 막대가 뜻이 없어서 체감온도 하나만 보여 준다.
+  if (Math.round(minimum) === Math.round(maximum)) {
+    return (
+      <View accessibilityLabel={`체감온도 ${Math.round(minimum)}도`} style={outfitStyles.temperatureRow}>
+        <Text style={outfitStyles.temperatureText}>{`체감 ${Math.round(minimum)}°`}</Text>
+      </View>
+    );
+  }
   const width = Math.max(14, Math.min(100, ((maximum - minimum + 5) / 25) * 100));
   return (
     <View accessibilityLabel={`체감온도 최저 ${Math.round(minimum)}도, 최고 ${Math.round(maximum)}도`} style={outfitStyles.temperatureRow}>
@@ -169,7 +177,7 @@ export function OutfitCard({ figure, onRetry, result, showBothFigures = false, s
       <TempRangeBar maximum={result.weather_snapshot.feels_max} minimum={result.weather_snapshot.feels_min} />
       {!!result.must_have.length && <View style={outfitStyles.chipRow}>{result.must_have.map((item, index) => <MustHaveChip index={index} item={item} key={`${item.type}-${item.level}`} />)}</View>}
       <View style={outfitStyles.outfitRow}>{clothes.map((item, index) => <Animated.Text entering={SlideInRight.delay(index * 80).duration(OUTFIT_MOTION.transition).reduceMotion(ReduceMotion.System)} key={`${item}-${index}`} style={outfitStyles.outfitItem}>{item}</Animated.Text>)}</View>
-      <Text style={outfitStyles.note}>{result.outfit_note}</Text>
+      {/* outfit_note('…를 추천해요')는 바로 위 옷 목록과 같은 말이라 여기선 쓰지 않는다(두 사람 그림 카드엔 목록이 없어 씀). */}
       {!!result.layering_tip && <Text style={outfitStyles.layerTip}>{result.layering_tip}</Text>}
       {showRetry && onRetry && <Pressable accessibilityLabel="옷차림 추천 다시 시도" onPress={onRetry} style={outfitStyles.retry}><Text style={outfitStyles.retryText}>다시 시도</Text></Pressable>}
     </Animated.View>

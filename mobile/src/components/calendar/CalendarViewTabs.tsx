@@ -11,6 +11,8 @@ type Tab<Key extends string> = { key: Key; label: string };
 
 // 목록·일·주·월·년 탭. 밑줄이 고른 탭으로 미끄러져 갑니다.
 // 누른 채로 좌우로 밀면 손가락 아래 탭으로 바로바로 바뀝니다(바뀔 때마다 가벼운 진동).
+const TAB_SIDE_PADDING = 14; // calendarStyles.calendarViewTab의 paddingHorizontal과 같게
+
 export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColor, value }: {
   onChange: (key: Key) => void;
   // 있으면 탭 줄 바탕이 이 색(지금 날씨 색)이고 글자·밑줄은 흰색.
@@ -75,13 +77,16 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
   const moveIndicator = (animated: boolean) => {
     const layout = layouts.current[value];
     if (!layout) return;
+    // 밑줄은 누르는 칸(좌우 여백 포함)이 아니라 글자 폭만큼.
+    const x = layout.x + TAB_SIDE_PADDING;
+    const width = Math.max(0, layout.width - TAB_SIDE_PADDING * 2);
     if (!animated || reduceMotion) {
-      indicatorX.value = layout.x;
-      indicatorWidth.value = layout.width;
+      indicatorX.value = x;
+      indicatorWidth.value = width;
       return;
     }
-    indicatorX.value = withSpring(layout.x, { damping: 18, stiffness: 220 });
-    indicatorWidth.value = withSpring(layout.width, { damping: 18, stiffness: 220 });
+    indicatorX.value = withSpring(x, { damping: 18, stiffness: 220 });
+    indicatorWidth.value = withSpring(width, { damping: 18, stiffness: 220 });
   };
 
   useEffect(() => {

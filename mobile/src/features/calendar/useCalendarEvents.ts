@@ -7,7 +7,7 @@ import { refreshWidget } from '../../widget/refreshWidget';
 
 export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: string) => void) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  // 일정이 상한(1,000개)을 넘어 가장 오래된 일정을 지웠으면, 저장한 뒤 몇 개를 지웠는지 알린다(말없이 지우지 않게).
+  // 일정이 상한(1,000개)을 넘어 지난 일정을 지웠으면, 저장한 뒤 몇 개를 지웠는지 알린다(말없이 지우지 않게).
   const droppedCountRef = useRef(0);
   const addWithLimit = (added: CalendarEvent[]) => {
     setEvents((current) => {
@@ -18,7 +18,7 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
   };
   useEffect(() => {
     if (droppedCountRef.current <= 0) return;
-    notify(`일정이 ${MAX_STORED_EVENTS.toLocaleString()}개를 넘어 가장 오래된 일정 ${droppedCountRef.current}개를 지웠어요.`);
+    notify(`일정이 ${MAX_STORED_EVENTS.toLocaleString()}개를 넘어 지난 일정 중 가장 오래된 ${droppedCountRef.current}개를 삭제했어요.`);
     droppedCountRef.current = 0;
   }, [events, notify]);
 

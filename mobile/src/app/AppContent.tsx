@@ -102,6 +102,7 @@ export function AppContent() {
     currentItem,
     error,
     hourlyItems,
+    todayDustItems,
     isRefreshingCurrent,
     loadCurrentDust,
     loadDashboard,
@@ -140,6 +141,7 @@ export function AppContent() {
     settings: notificationSettings,
     hydrate: hydrateNotificationSettings,
     isSaving: isSavingNotificationSettings,
+    setFixedRegion: setNotificationFixedRegion,
     updateSetting: updateNotificationSetting,
   } = useNotificationSettings(hasLoadedRegionStore, gpsRegion ?? selectedRegion, calendarEvents, todayDateLabel, setNotificationMessage);
 
@@ -189,6 +191,14 @@ export function AppContent() {
     homeSearchCoords && { ...homeSearchCoords, areaName: homeSearchRegion ? `${homeSearchRegion.city} ${homeSearchRegion.region}` : undefined },
   );
 
+  // 설정 > 알림 지역 검색: 홈 지역 검색과 같은 방식, 고르면 그 지역으로 알림 지역을 고정한다.
+  const [notificationRegionSearchText, setNotificationRegionSearchText] = useState('');
+  const notificationRegionSearch = useRegionPlaceSearch(
+    notificationRegionSearchText,
+    mapStations,
+    homeSearchCoords && { ...homeSearchCoords, areaName: homeSearchRegion ? `${homeSearchRegion.city} ${homeSearchRegion.region}` : undefined },
+  );
+
   const { calendarDefaultLocation, calendarMapPickerUrl, fullMapUrl, homeMapPreviewUrl } = useAppMapUrls({
     activeTab, findStationForRegion, gpsRegion, mapMarkerMode, selectedRegion,
   });
@@ -226,7 +236,7 @@ export function AppContent() {
   // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
   const applyNearestGpsRegion = async (fresh = false) => {
     const region = await locateNearestRegion({ ensureMapStations, fresh });
-    if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 설정했습니다.`);
+    if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 바꿨어요.`);
   };
 
   // 홈 상단 지역명을 눌렀을 때 즐겨찾기 선택 패널을 여닫습니다.
@@ -265,8 +275,8 @@ export function AppContent() {
     const region = regionFromStation(result.station);
     if (!region) return;
     applyRegion(region, result.distanceKm === null
-      ? `${region.city} ${region.region} 기준으로 변경했습니다.`
-      : `${result.title} 근처 ${region.city} ${region.region} 측정소 기준으로 변경했습니다.`);
+      ? `${region.city} ${region.region} 기준으로 바꿨어요.`
+      : `${result.title} 근처 ${region.city} ${region.region} 측정소 기준으로 바꿨어요.`);
   };
 
   // 지도·홈 검색 결과의 별표로 즐겨찾기를 추가하거나 해제합니다.
@@ -589,6 +599,7 @@ export function AppContent() {
             sensitiveMode={outfitSettings.sensitiveMode}
             mapPreviewUrl={homeMapPreviewUrl}
             hourlyItems={hourlyItems}
+            todayDustItems={todayDustItems}
             weatherHourlyItems={weatherHourlyItems}
             weatherMidTermItems={weatherMidTermItems}
             weatherTodayPastItems={weatherTodayPastItems}
@@ -615,6 +626,16 @@ export function AppContent() {
             outfitSettings={outfitSettings}
             onRemoveFavorite={removeFavoriteRegion}
             onToggleNotificationSetting={updateNotificationSetting}
+            onSetNotificationRegion={setNotificationFixedRegion}
+            notificationRegionSearch={{
+              ...notificationRegionSearch,
+              onChangeText: (text) => {
+                setNotificationRegionSearchText(text);
+                if (stationItems.length === 0) loadStations();
+              },
+              regionOf: regionFromStation,
+              text: notificationRegionSearchText,
+            }}
             onUpdateOutfitSetting={updateOutfitSetting}
             onOpenTutorial={() => {
               setActiveTab('home');

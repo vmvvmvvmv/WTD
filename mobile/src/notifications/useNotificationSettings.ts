@@ -12,7 +12,8 @@ import type { NotificationSettings } from '../types/settings';
 
 export function useNotificationSettings(
   hasLoadedStore: boolean,
-  selectedRegion: RegionState | null,
+  // 현재 위치(없으면 보고 있는 지역). 알림 지역을 고정했으면 그 지역을 대신 쓴다.
+  currentRegion: RegionState | null,
   events: CalendarEvent[],
   todayDateLabel: string,
   notify: (message: string) => void,
@@ -29,6 +30,13 @@ export function useNotificationSettings(
     return registerQueueRef.current;
   };
 
+  const selectedRegion = settings.fixedRegion ?? currentRegion;
+
+  const setFixedRegion = (region: RegionState | null) => {
+    setSettings((current) => ({ ...current, fixedRegion: region }));
+    notify(region ? `알림 지역을 ${region.city} ${region.region}(으)로 고정했어요.` : '알림 지역이 현재 위치를 따라가요.');
+  };
+
   const hydrate = (storedSettings: NotificationSettings, storedToken: string | null) => {
     setSettings(storedSettings);
     setServerPushToken(storedToken);
@@ -36,7 +44,7 @@ export function useNotificationSettings(
 
   const updateSetting = (key: keyof NotificationSettings, value: boolean | number) => {
     if (key === 'enabled' && value && IS_EXPO_GO) {
-      notify('Expo Go에서는 알림을 사용할 수 없어요. 개발 빌드에서 확인해 주세요.');
+      notify('Expo Go에서는 알림을 사용할 수 없어요.\n개발 빌드에서 확인해 주세요.');
       return;
     }
     const nextSettings = { ...settings, [key]: value } as NotificationSettings;
@@ -118,5 +126,5 @@ export function useNotificationSettings(
     if (hasLoadedStore) void saveNotificationSettings(settings);
   }, [hasLoadedStore, settings]);
 
-  return { settings, hydrate, isSaving, updateSetting };
+  return { settings, hydrate, isSaving, setFixedRegion, updateSetting };
 }

@@ -9,6 +9,7 @@ import { isSameRegion } from '../region/regionUtils';
 import { DASHBOARD_CACHE_FRESH_MS, loadDashboardCache, saveDashboardCache } from './dashboardCache';
 import { hasCompleteDashboardCache } from './dashboardCachePolicy';
 import { fetchDashboardDust, fetchDashboardWeather } from './dashboardService';
+import { COPY } from '../../constants/copy';
 
 const AUTO_REFRESH_MS = 10 * 60 * 1000;
 
@@ -33,6 +34,7 @@ export function useDashboardData({
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [pastItems, setPastItems] = useState<PastDustItem[]>([]);
   const [hourlyItems, setHourlyItems] = useState<HourlyDustItem[]>([]);
+  const [todayDustItems, setTodayDustItems] = useState<HourlyDustItem[]>([]);
   const [weatherHourlyItems, setWeatherHourlyItems] = useState<WeatherHourlyItem[]>([]);
   const [weatherTodayPastItems, setWeatherTodayPastItems] = useState<WeatherHourlyItem[]>([]);
   const [weatherForecastResolved, setWeatherForecastResolved] = useState(false);
@@ -59,6 +61,7 @@ export function useDashboardData({
     setPrediction(null);
     setPastItems([]);
     setHourlyItems([]);
+    setTodayDustItems([]);
     setWeather(null);
     setYesterdayWeather(null);
     setWeatherHourlyItems([]);
@@ -79,7 +82,7 @@ export function useDashboardData({
       if (isStale()) return;
       setCurrentItem((currentData.item as CurrentDustItem | undefined) ?? null);
     } catch (caught) {
-      if (!isStale()) setError(caught instanceof Error ? caught.message : '현재 데이터를 불러오지 못했습니다.');
+      if (!isStale()) setError(caught instanceof Error ? caught.message : `날씨 정보를 불러오지 못했어요. ${COPY.retryLater}`);
     } finally {
       setIsRefreshingCurrent(false);
     }
@@ -143,6 +146,7 @@ export function useDashboardData({
       setPrediction(dust.prediction);
       setPastItems(dust.pastItems);
       setHourlyItems(dust.hourlyItems);
+      setTodayDustItems(dust.todayDustItems);
       setCurrentItem(dust.currentItem);
       onSettledRef.current();
 
@@ -179,7 +183,7 @@ export function useDashboardData({
       void weatherLoadPromise;
       if (!cachedDashboard && !isStale()) {
         // 응답이 왔지만 실패한 경우와 서버에 닿지 못한 경우를 구분해 안내합니다.
-        setError(caught instanceof ApiHttpError ? '데이터를 불러오지 못했어요.' : '서버에 연결할 수 없어요.');
+        setError(caught instanceof ApiHttpError ? `데이터를 불러오지 못했어요.\n${COPY.retryLater}` : `서버에 연결할 수 없어요.\n인터넷 연결을 확인해 주세요.`);
       }
     } finally {
       // 이전 지역 요청이 새 지역의 로딩 표시를 먼저 끄지 않도록 합니다.
@@ -217,6 +221,7 @@ export function useDashboardData({
     loadDashboard,
     pastItems,
     prediction,
+    todayDustItems,
     weather,
     weatherHourlyItems,
     weatherForecastResolved,

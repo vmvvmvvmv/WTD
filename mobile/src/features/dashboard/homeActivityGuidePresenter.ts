@@ -3,6 +3,7 @@ import { type CalendarRiskLevel, type CalendarRiskResult, type RainFreeSuggestio
 import { semanticColors, type SemanticTone } from '../../theme/semanticColors';
 import { isThunderWeather } from '../outing/outingIndex';
 import { getWeatherVisualKind } from '../../utils/weather';
+import { COPY } from '../../constants/copy';
 
 export type ActivityWeatherKind = 'clear' | 'cloudy' | 'rain' | 'snow' | 'thunder' | 'wind' | 'unknown';
 
@@ -26,11 +27,11 @@ export type HomeActivityGuideItem = {
 };
 
 const RISK_PRESENTATION: Record<CalendarRiskLevel, { label: string; tone: SemanticTone }> = {
-  good: { label: '적합', tone: semanticColors.outing.fit },
-  watch: { label: '확인', tone: semanticColors.outing.info },
-  adjust: { label: '주의', tone: semanticColors.outing.caution },
-  bad: { label: '부적합', tone: semanticColors.outing.unfit },
-  unknown: { label: '확인 중', tone: semanticColors.outing.unavailable },
+  good: { label: COPY.riskLabel.good, tone: semanticColors.outing.fit },
+  watch: { label: COPY.riskLabel.watch, tone: semanticColors.outing.info },
+  adjust: { label: COPY.riskLabel.adjust, tone: semanticColors.outing.caution },
+  bad: { label: COPY.riskLabel.bad, tone: semanticColors.outing.unfit },
+  unknown: { label: COPY.riskLabel.unknown, tone: semanticColors.outing.unavailable },
 };
 
 function includesWeather(label: string | undefined, words: string[]) {
@@ -39,22 +40,22 @@ function includesWeather(label: string | undefined, words: string[]) {
 }
 
 function buildAdvice(event: CalendarEvent, risk: CalendarRiskResult, sensitiveMode: boolean) {
-  if (risk.level === 'unknown') return '아직 예보가 없어요. 가까운 날 다시 확인해 주세요.';
-  if (!hasWeatherForecast(risk)) return '예보가 들어오면 여기에 바로 반영돼요.';
+  if (risk.level === 'unknown') return COPY.noForecast;
+  if (!hasWeatherForecast(risk)) return COPY.noForecast;
 
   const hasSnow = includesWeather(risk.weatherLabel, ['눈', 'snow']);
-  if (hasSnow) return '눈길이 미끄러울 수 있어요. 따뜻하게 입고 조심히 이동하세요.';
-  if (risk.temperature !== undefined && risk.temperature <= 0) return '영하로 추워요. 따뜻하게 입고 나가세요.';
+  if (hasSnow) return COPY.snow;
+  if (risk.temperature !== undefined && risk.temperature <= 0) return COPY.cold;
 
   if (risk.rainFreeSuggestion) return rainFreeSuggestionText(risk.rainFreeSuggestion);
-  if (hasRainRisk(risk)) return '우산 챙기셨나요? 이동 시간도 조금 여유 있게 잡으세요.';
+  if (hasRainRisk(risk)) return COPY.rain;
 
-  if ((risk.windSpeed ?? 0) >= 8) return '바람이 강해요. 바람막이가 있으면 좋겠어요.';
-  if ((risk.pm10 ?? 0) > (event.sensitive || sensitiveMode ? 30 : 80)) return '오늘은 마스크를 챙기고 오래 밖에 있지 마세요.';
+  if ((risk.windSpeed ?? 0) >= 8) return COPY.wind;
+  if ((risk.pm10 ?? 0) > (event.sensitive || sensitiveMode ? 30 : 80)) return COPY.dust;
   if (risk.level === 'bad') return '가능하면 외출 시간을 조금 조정해 보세요.';
   if (risk.level === 'adjust') return '나가기 전에 날씨와 공기를 한 번 더 확인해 주세요.';
-  if (event.activityType === 'indoor') return '실내 일정이라 날씨 걱정은 덜어도 되겠어요.';
-  return '예정대로 나가도 괜찮겠어요.';
+  if (event.activityType === 'indoor') return COPY.indoorFine;
+  return COPY.fine;
 }
 
 function hasRainRisk(risk: CalendarRiskResult) {
@@ -82,8 +83,8 @@ export function activityForecastLabel(risk: CalendarRiskResult): string {
   const kind = activityWeatherKind(risk);
   const range = risk.rainTimeRange && risk.rainTimeRange !== '일정 시간대' ? risk.rainTimeRange : '';
   const probability = typeof risk.rainProbability === 'number' ? ` · 강수 ${Math.round(risk.rainProbability)}%` : '';
-  if (kind === 'unknown') return risk.level === 'unknown' ? '' : '이 시간대 날씨 예보를 아직 받지 못했어요';
-  if (kind === 'thunder') return `${range ? `${range} ` : ''}천둥번개 예보`;
+  if (kind === 'unknown') return risk.level === 'unknown' ? '' : COPY.noForecastShort;
+  if (kind === 'thunder') return `${range ? `${range} ` : ''}천둥·번개 예보`;
   if (kind === 'snow') return `${range ? `${range} ` : '일정 중 '}눈 예보${probability}`;
   if (kind === 'rain') return `${range ? `${range} ` : '일정 중 '}비 예보${probability}`;
   if (kind === 'wind') {

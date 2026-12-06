@@ -23,9 +23,9 @@ import { HomeTodayScheduleCard } from './HomeTodayScheduleCard';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
   { icon: 'schedule', key: 'guide', label: '일정 가이드' },
+  { icon: 'news', key: 'news', label: '날씨 뉴스' },
   { icon: 'outfit', key: 'outfit', label: '추천 옷차림' },
   { icon: 'map', key: 'map', label: '날씨 지도' },
-  { icon: 'news', key: 'news', label: '날씨 뉴스' },
 ];
 
 // 홈 탭: 위쪽 배너(HomeHeroBanner)와, 활동 가이드·추천 옷차림·날씨 지도를 탭으로 바꿔 보는 섹션을 묶습니다.
@@ -50,6 +50,7 @@ export function HomePanel({
   sensitiveMode = false,
   mapPreviewUrl,
   hourlyItems,
+  todayDustItems,
   pastItems,
   loadFailed = false,
   loading = false,
@@ -82,6 +83,8 @@ export function HomePanel({
   sensitiveMode?: boolean;
   mapPreviewUrl: string;
   hourlyItems: HourlyDustItem[];
+  // 오늘 지난 측정 + 남은 예측 미세먼지(배너의 오늘 최저·최고용).
+  todayDustItems?: HourlyDustItem[];
   pastItems: PastDustItem[];
   // 서버에 연결하지 못해 보여줄 데이터가 없는 상태입니다. 단순히 아직 불러오는 중인 것과 구분합니다.
   loadFailed?: boolean;
@@ -186,6 +189,7 @@ export function HomePanel({
     <View>
       <HomeTodayScheduleCard activityGuideRows={activityGuideRows} onAddToday={onAddToday} onOpenCalendar={onOpenCalendar} />
       <HomeHeroBanner
+        dustHourlyItems={todayDustItems}
         bestOutingWindow={bestOutingWindow}
         currentO3={currentO3}
         currentPm10={currentPm10}

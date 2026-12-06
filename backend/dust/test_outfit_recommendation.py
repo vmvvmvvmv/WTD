@@ -220,6 +220,25 @@ class ShowerVsRainTests(SimpleTestCase):
         self.assertEqual(snap["weather_condition"], "showers")
         self.assertEqual(snap["rain_hours"], 1)
 
+    def test_rain_window_is_the_first_continuous_block_like_the_app_guide(self):
+        # 13시와 20시에 따로 오면 '13~21시'가 아니라 먼저 오는 '13시'만(앱 일정 가이드와 같은 규칙).
+        snap = self._window(10, {1, 8})
+        self.assertEqual((snap["rain_start"], snap["rain_end"]), ("13:00", "14:00"))
+
+    def test_rain_window_ending_at_midnight_reads_24(self):
+        from dust.services.outfit.rule_engine import rain_window_label
+
+        self.assertEqual(rain_window_label({"rain_start": "22:00", "rain_end": "00:00"}), "22~24시")
+        self.assertEqual(rain_window_label({"rain_start": "23:00", "rain_end": "00:00"}), "23시")
+
+    def test_daily_merge_uses_the_earliest_schedule_rain_block(self):
+        merged = merge_daily_snapshots([
+            {"rain_start": "18:00", "rain_end": "19:00"},
+            {"rain_start": "13:00", "rain_end": "15:00"},
+            {},
+        ])
+        self.assertEqual((merged["rain_start"], merged["rain_end"]), ("13:00", "15:00"))
+
     def test_daily_merge_keeps_normal_outer_when_one_short_schedule_hits_a_shower(self):
         rainy = self._window(2, {1})  # 짧은 일정은 rain
         dry = [self._window(3, set()) for _ in range(3)]

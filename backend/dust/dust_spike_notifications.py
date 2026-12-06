@@ -53,11 +53,11 @@ def build_dust_spike_message(region: str, sido: str, measurement, forecast: tupl
         if names:
             worst = max((_pm_grade(v, b, vb) for v, b, vb in ((measurement.pm10_value, BAD_PM10, VERY_BAD_PM10), (measurement.pm25_value, BAD_PM25, VERY_BAD_PM25)) if v is not None and _pm_grade(v, b, vb)), key=lambda grade: grade == "매우 나쁨")
             label = "·".join(names)
-            return f"{region} {label} {worst}", f"지금 {label}가 '{worst}'이에요. 마스크를 챙기세요."
+            return f"😷 {region} {label} {worst}", f"지금 {label}가 '{worst}'이에요. 마스크를 챙기면 좋아요."
     grade, _announced = forecast
     if grade in ("나쁨", "매우나쁨"):
         grade_text = "매우 나쁨" if grade == "매우나쁨" else "나쁨"
-        return f"{sido} 미세먼지 예보 {grade_text}", f"오늘 {sido} 미세먼지 예보가 '{grade_text}'이에요. 마스크를 챙기세요."
+        return f"😷 {sido} 미세먼지 예보 {grade_text}", f"오늘 {sido} 미세먼지 예보가 '{grade_text}'이에요. 마스크를 챙기면 좋아요."
     return None
 
 

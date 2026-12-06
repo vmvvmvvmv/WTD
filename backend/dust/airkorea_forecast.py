@@ -112,7 +112,7 @@ def build_forecast_prediction(service_key, city, days=2):
             "method": "airkorea_forecast_grade",
             "available": bool(predictions),
             "announced_at": announced_at,
-            "note": "에어코리아 예보 등급을 등급별 대표 PM10 값으로 변환했습니다.",
+            "note": "에어코리아 예보 등급을 등급별 대표 PM10 값으로 변환했어요.",
         },
     }
 

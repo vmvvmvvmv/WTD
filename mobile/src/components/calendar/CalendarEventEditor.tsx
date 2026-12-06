@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -20,10 +21,11 @@ import { DateTimePicker } from './editor/DateTimePicker';
 import { NotificationLeadSelector } from './editor/NotificationLeadSelector';
 import { RepeatSelector } from './editor/RepeatSelector';
 import { accentTone } from '../../theme/appTheme';
+import { COPY } from '../../constants/copy';
 
 const defaultActivityGuides: Record<CalendarActivityInput, { desc: string; icon: AppActionIconName; title: string }> = {
   indoor: {
-    desc: '실내 일정이라도 가는 길의 공기는 확인해 보세요.',
+    desc: COPY.indoorAir,
     icon: 'activityIndoor',
     title: '실내 활동 가이드',
   },
@@ -123,6 +125,15 @@ export function CalendarEventEditor({
   title,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const [modalVisible, setModalVisible] = useState(false);
+  useEffect(() => {
+    if (!isOpen) {
+      setModalVisible(false);
+      return;
+    }
+    const timer = setTimeout(() => setModalVisible(true), 30);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
   const [isMapPickerSearchOpen, setIsMapPickerSearchOpen] = useState(false);
@@ -161,7 +172,8 @@ export function CalendarEventEditor({
     }
   }, [onChangeRepeatEndDate, repeatEndDate, startDate]);
 
-  const mapPickerSource = mapPickerUrl ? `${mapPickerUrl}${mapPickerUrl.includes('?') ? '&' : '?'}picker=1` : '';
+  // accent: 지도 안 검색 번호 표시를 지금 장면 강조색으로.
+  const mapPickerSource = mapPickerUrl ? `${mapPickerUrl}${mapPickerUrl.includes('?') ? '&' : '?'}picker=1&accent=${encodeURIComponent(accentTone)}` : '';
 
   useEffect(() => {
     if (!isMapPickerOpen || !isMapPickerSearchOpen) return;
@@ -174,7 +186,7 @@ export function CalendarEventEditor({
     // 홈·지도 지역 검색과 같은 방식: 친 검색어 그대로 찾고, 결과가 모두 지도 가운데서 멀면 그 지역 이름을 붙여 다시 찾은 뒤 가까운 순으로.
     let cancelled = false;
     setMapPickerSearchResults([]);
-    setMapPickerSearchMessage('검색 중입니다.');
+    setMapPickerSearchMessage('찾고 있어요.');
     let autoTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
       let results: CalendarLocationCandidate[] = [];
@@ -185,7 +197,7 @@ export function CalendarEventEditor({
           .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
         if (cancelled) return;
         setMapPickerSearchResults(results);
-        setMapPickerSearchMessage(results.length === 0 ? '찾는 장소가 없습니다. 다른 이름이나 주소로 찾아보세요.' : '');
+        setMapPickerSearchMessage(results.length === 0 ? COPY.searchEmpty : '');
         // 맨 위 결과가 친 이름과 같거나 그 이름으로 시작하면('서울역' → '서울역 (고속철도)') 목록에서 고르지 않아도
         // 바로 그 장소로 지도를 옮기고 아래에 정보를 띄웁니다('이 위치로 설정'은 그대로 눌러서 확정).
         // 치는 도중 키보드가 닫히지 않게 손을 멈추고 잠깐 뒤에 옮깁니다.
@@ -196,7 +208,7 @@ export function CalendarEventEditor({
       } catch {
         if (!cancelled) {
           setMapPickerSearchResults(results);
-          setMapPickerSearchMessage(results.length === 0 ? '검색 연결을 확인해주세요.' : '');
+          setMapPickerSearchMessage(results.length === 0 ? '검색 연결을 확인해 주세요.' : '');
         }
       }
     }, 300);
@@ -319,7 +331,11 @@ export function CalendarEventEditor({
   };
 
   return (
-    <Modal animationType="slide" visible={isOpen} onRequestClose={handleRequestClose}>
+    <>
+    {/* 편집 화면은 흰 바탕이라 상태 표시줄 글자를 짙게. 안드로이드 모달은 뜨는 순간의 앱 상태 표시줄 색을 베껴 가서,
+        짙게 바꾼 뒤(아래 modalVisible) 모달을 띄운다. 밤 장면에서 흰 글자가 흰 바탕에 묻혔다. */}
+    {isOpen && <StatusBar style="dark" />}
+    <Modal animationType="slide" visible={modalVisible} onRequestClose={handleRequestClose}>
       <View style={styles.calendarSheetBackdrop}>
         <View style={[styles.calendarEditorHeader, { minHeight: 64 + insets.top, paddingTop: Math.max(12, insets.top) }]}>
           <Pressable accessibilityLabel="일정 입력 닫기" onPress={onClose} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
@@ -338,7 +354,7 @@ export function CalendarEventEditor({
               <TextInput
                 multiline
                 onChangeText={onChangeTitle}
-                placeholder="일정을 입력하세요."
+                placeholder="일정을 입력해 주세요."
                 placeholderTextColor="#8a94a3"
                 style={styles.calendarSheetTitleInput}
                 value={title}
@@ -517,14 +533,14 @@ export function CalendarEventEditor({
                       focusMapPickerPlace(mapPickerSearchResults[0]);
                       return;
                     }
-                    if (mapPickerSearchMessage === '검색 중입니다.') {
+                    if (mapPickerSearchMessage === '찾고 있어요.') {
                       mapPickerSubmitPendingRef.current = true;
                       return;
                     }
                     setIsMapPickerSearchOpen(false);
                     Keyboard.dismiss();
                   }}
-                  placeholder="장소, 주소, 지역 검색"
+                  placeholder={COPY.searchPlaceholder}
                   placeholderTextColor="#8a94a3"
                   returnKeyType="search"
                   style={styles.calendarMapPickerSearchInput}
@@ -602,6 +618,7 @@ export function CalendarEventEditor({
         </Modal>
       </View>
     </Modal>
+    </>
   );
 }
 

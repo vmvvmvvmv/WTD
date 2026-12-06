@@ -94,7 +94,7 @@
       }
       .picker-search-number {
         align-items: center;
-        background: #3d7fea;
+        background: var(--picker-accent, #3d7fea);
         border-radius: 11px;
         color: #ffffff;
         display: flex;
@@ -304,7 +304,8 @@
         font-size: 12px;
         margin-top: 4px;
       }
-    </style>
+          .legend-metric { font-weight: 700; margin-right: 4px; }
+</style>
   </head>
   <body>
     <div id="map"></div>
@@ -314,6 +315,9 @@
       const naverMapClientId = {{ client_id_js|safe }};
       let mapMode = '{{ initial_mode }}';
       const pickerMode = {{ picker_mode_js|safe }};
+      // 앱이 지금 장면의 강조색을 넘기면 검색 번호 표시를 그 색으로 칠한다(#RRGGBB만 받음).
+      const pickerAccent = new URLSearchParams(window.location.search).get('accent') || '';
+      if (/^#[0-9a-fA-F]{6}$/.test(pickerAccent)) document.documentElement.style.setProperty('--picker-accent', pickerAccent);
       const viewMode = {{ view_mode_js|safe }};
       const basicMode = {{ basic_mode_js|safe }};
       const initialLat = {{ initial_lat_js|safe }};
@@ -488,7 +492,8 @@
         const value = Number(sourceValue);
         if (!Number.isFinite(value)) return '';
         if (value > 999) return '999';
-        return String(Math.round(value));
+        // 날씨 지도 숫자가 기온인지 알아보게 °를 붙인다.
+        return String(Math.round(value)) + (mapMode === 'weather' ? '°' : '');
       }
 
       function displayValue(value, fallback = '?') {
@@ -561,8 +566,8 @@
         }
         mapLegend.classList.remove('hidden');
         const metricLegend = mapMode === 'weather'
-          ? '<span class="legend-item legend-scale"><span>추움</span><span class="legend-gradient weather"></span><span>더움</span></span>'
-          : '<span class="legend-item legend-scale"><span>좋음</span><span class="legend-gradient dust"></span><span>매우 나쁨</span></span>';
+          ? '<span class="legend-item legend-scale"><span class="legend-metric">숫자: 기온</span><span>추움</span><span class="legend-gradient weather"></span><span>더움</span></span>'
+          : '<span class="legend-item legend-scale"><span class="legend-metric">숫자: 미세먼지 ㎍/㎥</span><span>좋음</span><span class="legend-gradient dust"></span><span>매우 나쁨</span></span>';
         const eventLegend = '<span class="legend-item legend-events">' +
           '<span class="legend-weather-group"><img class="legend-weather-icon" alt="" src="/static/dust/icons/map-weather-rain.png">비</span>' +
           '<span class="legend-weather-group"><img class="legend-weather-icon" alt="" src="/static/dust/icons/map-weather-snow.png">눈</span>' +

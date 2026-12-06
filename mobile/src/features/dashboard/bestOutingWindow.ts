@@ -1,4 +1,5 @@
 import type { HourlyDustItem } from '../../types/dust';
+import { getAirQualityMeta } from '../airQuality/airQualityGrade';
 import type { WeatherHourlyItem } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { calculateOutingIndex, isRainyWeather, isThunderWeather } from '../outing/outingIndex';
@@ -83,12 +84,9 @@ export function findBestOutingWindow({ dustItems, fallbackPm10, nowHour, sensiti
   return window;
 }
 
+// 등급 이름은 대기질 등급 표 하나를 쓴다(따로 두면 '매우나쁨'·'매우 나쁨'처럼 갈라짐).
 export function dustGradeLabel(pm10?: number) {
-  if (pm10 === undefined) return undefined;
-  if (pm10 <= 30) return '좋음';
-  if (pm10 <= 80) return '보통';
-  if (pm10 <= 150) return '나쁨';
-  return '매우나쁨';
+  return pm10 === undefined ? undefined : getAirQualityMeta('pm10', pm10).label;
 }
 
 export function bestOutingWindowText(window: BestOutingWindow) {

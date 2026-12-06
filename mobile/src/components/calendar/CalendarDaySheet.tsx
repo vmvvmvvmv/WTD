@@ -34,12 +34,11 @@ import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
 import { accentTone } from '../../theme/appTheme';
+import { COPY } from '../../constants/copy';
 
 const TEXT = {
-  adjust: '주의',
   day: '일',
   emptyTitle: '이 날은 일정이 없어요',
-  good: '좋음',
   indoor: '실내',
   move: '이동',
   outdoor: '실외',
@@ -76,16 +75,24 @@ function activityLabel(event: CalendarEvent) {
 }
 
 function impactLabel(event: CalendarEvent) {
-  if (event.sensitive && event.activityType === 'outdoor') return TEXT.adjust;
-  return TEXT.good;
+  if (event.sensitive && event.activityType === 'outdoor') return COPY.riskLabel.adjust;
+  return COPY.riskLabel.good;
+}
+
+function isLocationResolved(event: CalendarEvent) {
+  return typeof event.locationLat === 'number' && typeof event.locationLng === 'number';
+}
+
+// 검색으로 고른 가게·건물은 그 이름을, 지도·측정소로 고른 곳은 동네 이름을. 빈 문자열이면 다음 값으로 넘어갑니다.
+function eventLocationName(event: CalendarEvent) {
+  if (!event.location) return '';
+  if (!isLocationResolved(event)) return event.location;
+  return (event.locationSource === 'naver_local' ? event.location : '') || event.locationRegion || event.locationCity || event.location;
 }
 
 function eventLocationMeta(event: CalendarEvent) {
   if (!event.location) return '';
-  const resolved = typeof event.locationLat === 'number' && typeof event.locationLng === 'number';
-  // 검색으로 고른 가게·건물은 그 이름을, 지도·측정소로 고른 곳은 동네 이름을. 빈 문자열이면 다음 값으로 넘어갑니다.
-  const selectedLocationName = (event.locationSource === 'naver_local' ? event.location : '') || event.locationRegion || event.locationCity || event.location;
-  return resolved ? `선택 장소 : ${selectedLocationName} 기준` : `입력 장소 : ${event.location} · 현재 지역 기준`;
+  return isLocationResolved(event) ? `선택 장소: ${eventLocationName(event)} 기준` : `입력 장소: ${event.location} · 현재 지역 기준`;
 }
 
 function MetricChip({
@@ -185,6 +192,11 @@ export function CalendarDaySheet({
   const toggleOutfit = (eventId: string) => {
     setOpenOutfitIds((current) => (current.includes(eventId) ? current.filter((id) => id !== eventId) : [...current, eventId]));
   };
+  // 일정 카드는 한 줄 조언만 보이고, 누르면 장소·모든 조언이 펼쳐집니다(카드가 길어 버튼이 밀리지 않게).
+  const [openDetailIds, setOpenDetailIds] = useState<string[]>([]);
+  const toggleDetail = (eventId: string) => {
+    setOpenDetailIds((current) => (current.includes(eventId) ? current.filter((id) => id !== eventId) : [...current, eventId]));
+  };
 
   return (
     <Reanimated.View style={[styles.calendarDaySheet, style]}>
@@ -206,7 +218,7 @@ export function CalendarDaySheet({
                 style={({ pressed }) => [styles.calendarEmptyAddButton, pressed && styles.pressedFeedback]}
               >
                 <DoodleIcon name="add" size={17} />
-                <Text style={[styles.calendarEmptyAddText, { color: accentTone }]}>일정 추가</Text>
+                <Text style={[styles.calendarEmptyAddText, { color: accentTone }]}>{COPY.addEvent}</Text>
               </Pressable>
             )}
           </View>
@@ -223,13 +235,13 @@ export function CalendarDaySheet({
             <MetricChip icon="thermometer" label="기온" tone={bauhausColors.amber} value={`${Math.round(temperature)}°`} />
           )}
           {/* 날씨 아이콘은 일정 줄과 같은 채운 아이콘 세트를 씁니다.
-              날씨가 없을 때: 지난 날짜는 숨기고, 오늘은 불러오는 중일 수 있어 '확인 중', 앞으로 올 날은 '예보 전'. */}
+              날씨가 없을 때: 지난 날짜는 숨기고, 오늘은 불러오는 중일 수 있어 '확인 중', 앞으로 올 날은 COPY.noForecastLabel. */}
           {(!!weatherLabel || selectedDate >= todayDateLabel) && (
             <MetricChip
               weatherKind={weatherIconKind(weatherLabel)}
               label="날씨"
               tone={weatherIconKind(weatherLabel) === 'clear' ? '#F3B43F' : bauhausColors.blue}
-              value={weatherLabel || (selectedDate === todayDateLabel ? '확인 중' : '예보 전')}
+              value={weatherLabel || (selectedDate === todayDateLabel ? '확인 중' : COPY.noForecastLabel)}
             />
           )}
         </View>
@@ -263,6 +275,10 @@ export function CalendarDaySheet({
           const weatherKind = risk ? activityWeatherKind(risk) : 'unknown';
           const weatherIconStyle = ACTIVITY_WEATHER_ICONS[weatherKind];
           const forecastLabel = risk ? activityForecastLabel(risk) : '';
+          const summary = risk ? (risk.summary ?? risk.desc.split('\n')[0]) : '';
+          // 접었을 때 빠지는 내용(장소 전체 문구, 나머지 조언)이 있을 때만 펼칠 수 있게.
+          const hasDetail = (!!risk?.desc && risk.desc.replace(/\n/g, ' ') !== summary) || !!eventLocationMeta(event);
+          const detailOpen = hasDetail && openDetailIds.includes(event.id);
           return (
             // 날짜를 바꾸면 일정이 차례로 올라오며 나타나고, 지운 일정은 흐려지며 사라지면서 아래 일정이 그 자리로 올라옵니다.
             <Reanimated.View
@@ -277,16 +293,32 @@ export function CalendarDaySheet({
                   <View accessibilityLabel={forecastLabel || undefined} style={[styles.calendarEventIcon, { backgroundColor: weatherIconStyle.background }]}>
                     <WeatherIcon kind={weatherIconStyle.kind} size={30} />
                   </View>
-                  <View style={styles.calendarEventBody}>
+                  <Pressable
+                    accessibilityHint={hasDetail ? (detailOpen ? '자세한 날씨 조언을 접어요' : '자세한 날씨 조언을 펼쳐요') : undefined}
+                    accessibilityRole={hasDetail ? 'button' : undefined}
+                    accessibilityState={hasDetail ? { expanded: detailOpen } : undefined}
+                    disabled={!hasDetail}
+                    onPress={() => toggleDetail(event.id)}
+                    style={styles.calendarEventBody}
+                  >
                     <Text style={styles.calendarEventTitle}>{event.title}</Text>
-                    <Text style={styles.calendarEventMeta}>
+                    <Text numberOfLines={detailOpen ? undefined : 1} style={styles.calendarEventMeta}>
                       {eventDateLabel(event)} {event.time}{event.endTime ? `~${event.endTime}` : ''} · {activityLabel(event)}
+                      {!detailOpen && !!eventLocationName(event) && ` · ${eventLocationName(event)}`}
                     </Text>
-                    {!!eventLocationMeta(event) && <Text style={styles.calendarEventMeta}>{eventLocationMeta(event)}</Text>}
+                    {detailOpen && !!eventLocationMeta(event) && <Text style={styles.calendarEventMeta}>{eventLocationMeta(event)}</Text>}
                     {!!forecastLabel && <Text numberOfLines={1} style={[styles.calendarEventForecast, { color: activityForecastColor(weatherKind) }]}>{forecastLabel}</Text>}
-                    {!!risk?.desc && <Text style={styles.calendarEventMemo}>{risk.desc}</Text>}
+                    {detailOpen
+                      ? !!risk?.desc && <Text style={styles.calendarEventMemo}>{risk.desc}</Text>
+                      : !!summary && <Text numberOfLines={1} style={styles.calendarEventMemo}>{summary}</Text>}
+                    {hasDetail && (
+                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 2 }}>
+                        <Text style={[styles.calendarEventMemo, { color: accentTone }]}>{detailOpen ? '접기' : '자세히'}</Text>
+                        <DoodleIcon name={detailOpen ? 'chevron-up' : 'chevron-down'} size={13} />
+                      </View>
+                    )}
                     {!!event.memo && <Text style={styles.calendarEventMemo}>{event.memo}</Text>}
-                  </View>
+                  </Pressable>
                 </View>
                 <View style={[styles.calendarEventActions, isCompact && styles.calendarEventActionsCompact]}>
                   <View style={styles.calendarBadgeStack}>

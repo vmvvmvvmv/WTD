@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
-import type { PastDustItem } from '../../types/dust';
+import type { HourlyDustItem, PastDustItem } from '../../types/dust';
 import type { WeatherHourlyItem, WeatherState } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { addDays, toIsoDate } from '../../utils/date';
@@ -21,6 +21,7 @@ import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
+import { COPY } from '../../constants/copy';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
 function comparedToNow(value: number | undefined, nowValue: number | undefined, unit: string, decimals: number) {
@@ -38,6 +39,7 @@ export function HomeHeroBanner({
   currentPm10,
   currentPm25,
   dataResolved = true,
+  dustHourlyItems = [],
   loadFailed,
   loading,
   pastItems,
@@ -53,6 +55,7 @@ export function HomeHeroBanner({
   currentPm25?: number;
   // 첫 불러오기가 끝났는지. 끝나기 전 빈 값은 '불러오는 중'(게이지가 돌아감), 끝난 뒤 빈 값은 '자료 없음'.
   dataResolved?: boolean;
+  dustHourlyItems?: HourlyDustItem[];
   loadFailed: boolean;
   loading: boolean;
   pastItems: PastDustItem[];
@@ -139,21 +142,25 @@ export function HomeHeroBanner({
     gaugeSize: infoGaugeSize,
     pastItems,
     todayDateLabel,
+    todayDustItems: dustHourlyItems,
+    todayTemperatures: forecastDays[0]?.temperatures,
     weather: peekForecast && weather
       ? { ...weather, label: peekForecast.label, rainMm: peekForecast.rainMm, temperature: peekForecast.temperature }
       : weather,
     yesterdayWeather,
   }).map((slide) => {
     if (slide.value === '-' || slide.value === '--') {
-      if (loadFailed) return { ...slide, comparison: '연결되면 다시 보여드려요', status: '연결 안 됨' };
-      if (!dataResolved) return { ...slide, comparison: '최신 값을 받아오고 있어요', pending: true, status: '불러오는 중' };
+      if (loadFailed) return { ...slide, comparison: '연결되면 다시 보여 드려요', status: '연결 안 됨' };
+      if (!dataResolved) return { ...slide, comparison: '최신 값을 받아오고 있어요', pending: true, status: COPY.loading };
       return { ...slide, comparison: '이 지역은 아직 값이 없어요', status: '자료 없음' };
     }
     if (!peekForecast) return slide;
     if (slide.label === '기온') return { ...slide, comparison: comparedToNow(peekForecast.temperature, weather?.temperature, '°', 0) };
     if (slide.label === '강수량') return { ...slide, comparison: comparedToNow(peekForecast.rainMm, weather?.rainMm, 'mm', 1) };
     return { ...slide, title: `${slide.title} · 지금` };
-  }), [currentO3, currentPm10, currentPm25, dataResolved, infoGaugeSize, loadFailed, pastItems, peekForecast, todayDateLabel, weather, yesterdayWeather]);
+  // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, todayDateLabel, weather, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
@@ -200,7 +207,7 @@ export function HomeHeroBanner({
           setActiveInfoSlide(0);
         }, 650);
       }
-    }, 5000);
+    }, 8000);
     return () => {
       clearInterval(timer);
       if (carouselResetTimer.current) clearTimeout(carouselResetTimer.current);
@@ -313,7 +320,7 @@ export function HomeHeroBanner({
                     const maximum = day.temperatures.length ? Math.round(Math.max(...day.temperatures)) : null;
                     return (
                       <Pressable
-                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? '예보 없음'}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
+                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? COPY.noForecastLabel}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
                         accessibilityRole="button"
                         accessibilityState={{ expanded }}
                         key={day.date}
@@ -328,7 +335,7 @@ export function HomeHeroBanner({
                         {day.summary
                           ? <DayWeatherIcon main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
                           : <DoodleIcon name="time-outline" size={23} />}
-                        <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? '예보 없음' : `${minimum}° / ${maximum}°`}</Text>
+                        <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? COPY.noForecastLabel : `${minimum}° / ${maximum}°`}</Text>
                       </Pressable>
                     );
                   })}
@@ -363,7 +370,7 @@ export function HomeHeroBanner({
                 accessible
                 accessibilityLabel={bestOutingText
                   ? `오늘 산책하기 좋은 시간 ${bestOutingText.time}. ${bestOutingText.details}`
-                  : '오늘은 밖에 오래 있기 좋은 시간이 없어요'}
+                  : COPY.noGoodTime}
                 style={styles.homeBestOutingRow}
               >
                 <AppActionIcon name="activityOutdoor" size={26} style={bestOutingText ? undefined : { opacity: 0.45 }} />
@@ -373,7 +380,7 @@ export function HomeHeroBanner({
                     {!!bestOutingText.details && <Text style={styles.homeBestOutingDetails}>{`  ${bestOutingText.details}`}</Text>}
                   </Text>
                 ) : (
-                  <Text numberOfLines={1} style={styles.homeBestOutingDetails}>오늘은 밖에 오래 있기 좋은 시간이 없어요</Text>
+                  <Text numberOfLines={1} style={styles.homeBestOutingDetails}>{COPY.noGoodTime}</Text>
                 )}
               </View>
             )}

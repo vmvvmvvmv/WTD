@@ -5,6 +5,7 @@ import { getWeatherNews, type WeatherNewsItem } from '../../api/dustEndpoints';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
+import { COPY } from '../../constants/copy';
 
 const NEWS_REFRESH_MS = 10 * 60 * 1000;
 
@@ -46,7 +47,7 @@ export function HomeNewsList({ active }: { active: boolean }) {
     return (
       <View style={styles.loadingRow}>
         <ActivityIndicator color={accentTone} />
-        <Text style={styles.mutedText}>뉴스를 불러오는 중입니다.</Text>
+        <Text style={styles.mutedText}>뉴스를 불러오고 있어요.</Text>
       </View>
     );
   }
@@ -54,7 +55,7 @@ export function HomeNewsList({ active }: { active: boolean }) {
     return (
       <Pressable accessibilityRole="button" onPress={load} style={({ pressed }) => [local.message, pressed && styles.pressedFeedback]}>
         <Text style={styles.mutedText}>
-          뉴스를 불러오지 못했어요. <Text style={[local.retry, { color: accentTone }]}>다시 시도 ›</Text>
+          뉴스를 불러오지 못했어요. <Text style={[local.retry, { color: accentTone }]}>{COPY.retry} ›</Text>
         </Text>
       </Pressable>
     );

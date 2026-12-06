@@ -164,7 +164,7 @@ def _calculate_backtest_metrics(df):
     if len(df) < 45:
         return {
             "available": False,
-            "reason": "백테스트를 계산하려면 최소 45일 이상의 데이터가 필요합니다.",
+            "reason": "백테스트를 계산하려면 최소 45일 이상의 데이터가 필요해요.",
         }
 
     holdout_days = min(14, max(7, len(df) // 6))
@@ -173,7 +173,7 @@ def _calculate_backtest_metrics(df):
     if len(train_df) < 30 or test_df.empty:
         return {
             "available": False,
-            "reason": "학습/검증 구간을 나누기에 데이터가 부족합니다.",
+            "reason": "학습/검증 구간을 나누기에 데이터가 부족해요.",
         }
 
     try:
@@ -192,7 +192,7 @@ def _calculate_backtest_metrics(df):
         forecast = model.predict(future)
         predicted = forecast[['ds', 'yhat']].merge(test_df[['ds', 'y']], on='ds', how='inner')
         if predicted.empty:
-            return {"available": False, "reason": "검증 날짜와 예측 날짜가 맞지 않습니다."}
+            return {"available": False, "reason": "검증 날짜와 예측 날짜가 맞지 않아요."}
 
         rolling_history = train_df.copy()
         prophet_values = []
@@ -383,7 +383,7 @@ def _build_prediction_for_region(city, district):
                 "available": False,
                 "station_name": station_name,
                 "api_error": api_error,
-                "error": f"{district} 지역에서 예측에 사용할 데이터를 찾지 못했습니다.",
+                "error": f"{district} 지역에서 예측에 사용할 데이터를 찾지 못했어요.",
             },
         }
     else:
@@ -397,7 +397,7 @@ def _build_prediction_for_region(city, district):
                     "station_name": station_name,
                     "training_count": len(df),
                     "api_error": api_error,
-                    "error": f"{district} 지역은 아직 예측할 만큼 데이터가 충분하지 않습니다.",
+                    "error": f"{district} 지역은 아직 예측할 만큼 데이터가 충분하지 않아요.",
                 },
             }
         else:

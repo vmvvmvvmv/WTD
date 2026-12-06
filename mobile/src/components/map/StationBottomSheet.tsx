@@ -124,7 +124,7 @@ function StationSheetHeader({
         {!!station.addr && <Text style={styles.stationAddress} numberOfLines={1}>{station.addr}</Text>}
       </View>
       <Pressable
-        accessibilityLabel={isFavorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+        accessibilityLabel={isFavorite ? '즐겨찾기 삭제' : '즐겨찾기 추가'}
         onPress={() => onToggleFavorite(station)}
         style={({ pressed }) => [styles.stationFavoriteButton, isFavorite && styles.stationFavoriteButtonActive, pressed && styles.pressedFeedback]}
       >

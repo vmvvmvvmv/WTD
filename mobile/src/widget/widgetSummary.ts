@@ -49,7 +49,7 @@ export function pickNextEvent(todayEvents: CalendarEvent[], today: string, now: 
     .find((event) => (event.endDate ?? event.date) > today || endTimeOf(event) >= nowTime);
 }
 
-// 오른쪽 둘째 줄: "부적합 · 비 60%" 처럼 판단과 이유 하나.
+// 오른쪽 둘째 줄: "나쁨 · 비 60%" 처럼 판단과 이유 하나.
 export function widgetRiskLine(risk: CalendarRiskResult) {
   const reason = typeof risk.rainProbability === 'number' && risk.rainProbability >= 30
     ? `비 ${Math.round(risk.rainProbability)}%`

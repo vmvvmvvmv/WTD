@@ -84,7 +84,7 @@ export function HomeHeader({
       const step = gesture.dx < 0 ? 1 : -1;
       const next = regions[((index < 0 ? 0 : index + step) + regions.length) % regions.length];
       Haptics.selectionAsync().catch(() => {});
-      apply(next, `${next.city} ${next.region} 기준으로 변경했습니다.`);
+      apply(next, `${next.city} ${next.region} 기준으로 바꿨어요.`);
     },
   })).current;
   return (
@@ -161,7 +161,7 @@ export function HomeHeader({
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   disabled={selected}
-                  onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 돌아왔습니다.`)}
+                  onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 돌아왔어요.`)}
                   style={({ pressed }) => [styles.favoritePickerRow, pressed && styles.pressedFeedback]}
                 >
                   <View style={styles.favoritePickerIconBox}><AppActionIcon name="location" size={22} /></View>
@@ -185,7 +185,7 @@ export function HomeHeader({
                     accessibilityLabel={`${region.city} ${region.region}${selected ? ', 보는 중' : ''}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => onApplyRegion(region, `${region.city} ${region.region} 기준으로 변경했습니다.`)}
+                    onPress={() => onApplyRegion(region, `${region.city} ${region.region} 기준으로 바꿨어요.`)}
                     style={({ pressed }) => [styles.favoritePickerSelectArea, pressed && styles.pressedFeedback]}
                   >
                     <DoodleIcon name="star" size={17} style={styles.favoritePickerIcon} />

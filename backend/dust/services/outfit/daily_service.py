@@ -15,14 +15,14 @@ CONDITION_PRIORITY = {"snow": 5, "rain": 4, "strong_wind": 3, "showers": 2, "nor
 def _requests(payload: dict) -> list[OutfitRequest]:
     schedules = payload.get("schedules")
     if not isinstance(schedules, list) or not schedules:
-        raise OutfitContextError("schedules에는 하나 이상의 일정이 필요합니다.")
+        raise OutfitContextError("schedules에는 하나 이상의 일정이 필요해요.")
     if len(schedules) > MAX_DAILY_SCHEDULES:
-        raise OutfitContextError(f"하루 일정은 최대 {MAX_DAILY_SCHEDULES}개까지 추천할 수 있습니다.")
+        raise OutfitContextError(f"하루 일정은 최대 {MAX_DAILY_SCHEDULES}개까지 추천할 수 있어요.")
     shared = {"sensitivity": payload.get("sensitivity"), "comfort_offset": payload.get("comfort_offset")}
     result = []
     for schedule in schedules:
         if not isinstance(schedule, dict):
-            raise OutfitContextError("일정 형식이 올바르지 않습니다.")
+            raise OutfitContextError("일정 형식이 올바르지 않아요.")
         result.append(build_outfit_request({**schedule, **shared}))
     return result
 
@@ -35,6 +35,7 @@ def merge_daily_snapshots(snapshots: list[dict]) -> dict:
     feels_min = _values(snapshots, "feels_min")
     feels_max = _values(snapshots, "feels_max")
     feels_avg = _values(snapshots, "feels_avg")
+    first_rain = min((snapshot for snapshot in snapshots if snapshot.get("rain_start")), key=lambda snapshot: snapshot["rain_start"], default={})
     result = {
         "feels_min": min(feels_min) if feels_min else None,
         "feels_max": max(feels_max) if feels_max else None,
@@ -51,8 +52,9 @@ def merge_daily_snapshots(snapshots: list[dict]) -> dict:
         "has_mixed_precipitation": any(snapshot.get("has_mixed_precipitation") for snapshot in snapshots),
         "rain_hours": sum(int(snapshot.get("rain_hours") or 0) for snapshot in snapshots),
         "total_hours": sum(int(snapshot.get("total_hours") or 0) for snapshot in snapshots),
-        "rain_start": min((snapshot["rain_start"] for snapshot in snapshots if snapshot.get("rain_start")), default=None),
-        "rain_end": max((snapshot["rain_end"] for snapshot in snapshots if snapshot.get("rain_end")), default=None),
+        # 가장 먼저 비가 오는 일정의 비 시간대를 그대로 쓴다(여러 일정의 처음~끝을 이어 붙이면 비 없는 시간까지 덮는다).
+        "rain_start": first_rain.get("rain_start"),
+        "rain_end": first_rain.get("rain_end"),
         "data_gaps": list(dict.fromkeys(gap for snapshot in snapshots for gap in snapshot.get("data_gaps", []))),
     }
     result["temp_range"] = round(result["feels_max"] - result["feels_min"], 1) if result["feels_min"] is not None and result["feels_max"] is not None else None
@@ -96,20 +98,20 @@ def _schedule_tip(request: OutfitRequest, rule_result: dict) -> dict | None:
     feels_min = rule_result["weather_snapshot"].get("feels_min")
     is_cold = feels_min is not None and feels_min <= 4
     if condition == "snow":
-        message = "눈길이 미끄러울 수 있어요. 따뜻하게 입고 조심히 이동하세요."
+        message = "눈길이 미끄러울 수 있어요. 따뜻하게 입고 천천히 다니면 좋아요."
     elif is_cold and condition == "rain":
         message = "춥고 비도 올 수 있어요. 따뜻한 방수 겉옷이 좋겠어요."
     elif is_cold:
-        message = "나갈 때 생각보다 추울 수 있어요. 보온용품을 챙기세요."
+        message = "나갈 때 생각보다 추울 수 있어요. 보온용품을 챙기면 좋아요."
     elif condition == "rain":
-        message = "우산 챙기셨나요? 방수 겉옷도 있으면 좋아요."
+        message = "비 예보가 있어요. 우산과 방수 겉옷을 챙기면 좋아요."
     elif condition == "showers":
         window = rain_window_label(rule_result["weather_snapshot"])
-        message = f"{window}에 비 예보가 있어요. 우산을 챙기세요." if window else "잠깐 비 예보가 있어요. 우산을 챙기세요."
+        message = f"{window}에 비 예보가 있어요. 우산을 챙기면 좋아요." if window else "잠깐 비 예보가 있어요. 우산을 챙기면 좋아요."
     elif condition == "strong_wind":
         message = "바람이 강해요. 바람막이가 있으면 좋겠어요."
     elif rule_result["occasion"] in {"running", "sport"}:
-        message = "운동할 때는 가볍게, 전후에는 겉옷을 챙기세요."
+        message = "운동할 때는 가볍게, 전후에는 겉옷을 챙기면 좋아요."
         if rule_result["outfit"]["outer"]:
             items.append(rule_result["outfit"]["outer"][0])
     elif items:

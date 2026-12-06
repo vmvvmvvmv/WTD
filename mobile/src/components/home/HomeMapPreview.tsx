@@ -41,7 +41,7 @@ export function HomeMapPreview({ active, mapPreviewUrl, onOpenMap, tabBarTop }: 
   }, [mapPreviewFailed, mapPreviewRetryCount]);
   return (
     <Pressable
-      accessibilityLabel={"전국 지도 날씨 보러가기"}
+      accessibilityLabel={"전국 지도 날씨 보러 가기"}
       onLayout={active ? measureMapPane : undefined}
       onPress={onOpenMap}
       ref={mapPaneRef}
@@ -77,7 +77,7 @@ export function HomeMapPreview({ active, mapPreviewUrl, onOpenMap, tabBarTop }: 
         )}
       </View>
       <View style={styles.homeMapPreviewFooter}>
-        <Text style={[styles.homeMapPreviewLink, { color: accentTone }]}>{"전국 지도 날씨 보러가기"}</Text>
+        <Text style={[styles.homeMapPreviewLink, { color: accentTone }]}>{"전국 지도 날씨 보러 가기"}</Text>
         <DoodleIcon name="chevron-forward" size={17} />
       </View>
     </Pressable>

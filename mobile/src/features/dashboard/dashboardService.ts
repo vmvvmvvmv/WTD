@@ -6,7 +6,7 @@ import { addDays, toCompactDate } from '../../utils/date';
 import { normalizeLatLng } from '../../utils/geo';
 import { loadStoredWeather } from '../weather/weatherData';
 import { loadStationCache, saveStationCache } from '../stations/stationCache';
-import { buildDashboardHourlyItems, findStationForWeather } from './dashboardData';
+import { buildDashboardHourlyItems, buildTodayDustItems, findStationForWeather } from './dashboardData';
 import type { DashboardCacheSnapshot } from './dashboardCache';
 
 export async function fetchDashboardDust(region: RegionState, todayDateLabel: string, cached: DashboardCacheSnapshot | null) {
@@ -35,6 +35,7 @@ export async function fetchDashboardDust(region: RegionState, todayDateLabel: st
     hourlyItems: hourlyData
       ? buildDashboardHourlyItems(hourlyData, currentItem, todayDateLabel)
       : cached?.hourlyItems ?? buildDashboardHourlyItems(null, currentItem, todayDateLabel),
+    todayDustItems: hourlyData ? buildTodayDustItems(hourlyData, todayDateLabel) : [],
     pastItems: (pastData?.items as PastDustItem[] | undefined) ?? cached?.pastItems ?? [],
     prediction: predictionRaw
       ? normalizePredictionResponse(predictionRaw, region.city, region.region)
@@ -56,7 +57,7 @@ export async function fetchDashboardWeather(region: RegionState, todayDateLabel:
   }
   const station = findStationForWeather(stations, region);
   const coordinates = normalizeLatLng(station?.lat, station?.lng);
-  if (!coordinates) throw new Error('선택 지역의 날씨 측정소를 찾지 못했습니다.');
+  if (!coordinates) throw new Error('이 지역의 날씨 측정소를 못 찾았어요.\n다른 지역을 골라 주세요.');
   const weather = await loadStoredWeather(coordinates.lat, coordinates.lng, todayDateLabel);
   // 저장해 둔 오래된 목록은 좌표용으로만 쓰고 넘기지 않습니다(지도 등에서 옛 측정값이 보이지 않게).
   return { ...weather, stations: knownStations.length ? knownStations : fetchedStations };

@@ -13,6 +13,7 @@ import { confirmCalendarEventMove, suggestionRangeText } from '../calendar/confi
 import { confirmCalendarEventRemoval } from '../calendar/confirmCalendarEventRemoval';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon } from '../shared/WeatherIcon';
+import { COPY } from '../../constants/copy';
 
 // 홈 '활동 가이드' 탭: 오늘 일정마다 날씨 판단을 보여 주고, 일정이 없으면 오늘 날씨로 만든 기본 가이드를 보여 줍니다.
 export function HomeActivityGuideList({
@@ -38,7 +39,7 @@ export function HomeActivityGuideList({
     <View style={hidden && styles.homeSectionHidden}>
       {/* 일정이 없을 때는 기본 가이드라는 것을 먼저 알립니다. */}
       {activityGuideRows.length === 0 && (
-        <View accessibilityLabel="기본 가이드. 오늘 등록된 일정이 없어 기본 가이드를 보여 줍니다. 일정을 등록하면 그 일정에 맞는 가이드로 바뀝니다" accessible style={styles.defaultGuideSourceRow}>
+        <View accessibilityLabel="기본 가이드. 오늘 등록된 일정이 없어서 기본 가이드를 보여 드려요. 일정을 등록하면 그 일정에 맞는 가이드로 바뀌어요" accessible style={styles.defaultGuideSourceRow}>
           <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>기본 가이드</Text>
           <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>일정 등록 시 맞춤 가이드로 바뀌어요</Text>
@@ -57,7 +58,7 @@ export function HomeActivityGuideList({
               </View>
               <View style={styles.activityGuideTextGroup}>
                 <Text numberOfLines={1} style={styles.activityGuideRowTitle}>{guide.title}</Text>
-                <Text numberOfLines={2} style={styles.activityGuideRowDesc}>{guide.detail}</Text>
+                <Text numberOfLines={3} style={styles.activityGuideRowDesc}>{guide.detail}</Text>
               </View>
             </View>
           ))}
@@ -105,7 +106,7 @@ export function HomeActivityGuideList({
                       {item.forecastLabel}
                     </Text>
                   )}
-                  <Text numberOfLines={2} style={[styles.activityGuideRowDesc, completed && styles.activityGuideMetaCompleted]}>{completed ? '완료한 일정이에요.' : item.advice}</Text>
+                  <Text numberOfLines={3} style={[styles.activityGuideRowDesc, completed && styles.activityGuideMetaCompleted]}>{completed ? '완료한 일정이에요.' : item.advice}</Text>
                   {!completed && !!item.moveSuggestion && !!onMoveCalendarEvent && (
                     <Pressable
                       accessibilityLabel={`${item.title} 일정을 ${suggestionRangeText(item.moveSuggestion)}로 옮기기`}
@@ -143,16 +144,16 @@ export function HomeActivityGuideList({
           );
         })}
       </View>}
-      {/* 일정이 있든 없든 목록 아래에 같은 '일정 추가하러 가기' 버튼을 둡니다. */}
+      {/* 일정이 있든 없든 목록 아래에 같은 '일정 추가' 버튼을 둡니다(누르면 캘린더로). */}
       <Pressable
-        accessibilityLabel={"일정 추가하러 가기"}
+        accessibilityLabel={`${COPY.addEvent}, 캘린더로 이동`}
         onPress={onOpenCalendar}
         style={({ pressed }) => [styles.activityGuideAddScheduleButton, pressed && styles.pressedFeedback]}
       >
         <View style={styles.activityGuideAddScheduleIcon}>
           <AppActionIcon name="schedule" size={27} />
         </View>
-        <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{"일정 추가하러 가기"}</Text>
+        <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{COPY.addEvent}</Text>
         <DoodleIcon name="chevron-forward" size={16} />
       </Pressable>
     </View>

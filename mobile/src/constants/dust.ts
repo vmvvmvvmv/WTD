@@ -34,6 +34,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   weatherWarningAlerts: true,
   // TODO: Favorites-included notifications are marked for possible removal.
   includeFavorites: true,
+  fixedRegion: null,
 };
 
 export const DEFAULT_OUTFIT_SETTINGS: OutfitSettings = {

@@ -37,7 +37,7 @@ def api_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is None:
         logger.error("Unhandled API error", exc_info=exc)
-        return error_response(500, "서버 오류가 발생했습니다.")
+        return error_response(500, "서버에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.")
     detail = response.data.get("detail") if isinstance(response.data, dict) else None
-    response.data = error_body(response.status_code, str(detail) if detail else "요청을 처리하지 못했습니다.")
+    response.data = error_body(response.status_code, str(detail) if detail else "요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
     return response

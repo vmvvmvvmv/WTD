@@ -171,56 +171,76 @@ def hour_blocks_text(hours: list[int], limit: int = 2) -> str:
     return ", ".join(texts) + (" 등" if len(blocks) > limit else "")
 
 
-MAX_EVENT_LINES = 3
+# 중요한 순서. 제목에는 가장 중요한 한 가지만 쓴다.
+HAZARDS = (("천둥·번개", _is_thunder, "⛈️"), ("눈", _is_snow, "❄️"), ("비", _is_rain, "☔"), ("강한 바람", _is_windy, "💨"))
+SKY_EMOJI = (("맑", "☀️"), ("구름", "⛅"), ("흐", "☁️"))
+
+
+def _main_weather(points: list) -> tuple[str, str, list[int]]:
+    """(이름, 이모지, 시들). 비·눈 등이 없으면 가장 많은 하늘 상태. 알림 제목 앞 그림으로 쓴다."""
+    for name, matches, emoji in HAZARDS:
+        hours = [_hour(point) for point in points if matches(point)]
+        if hours:
+            return name, emoji, hours
+    sky = Counter(point.label for point in points if point.label).most_common(1)
+    label = sky[0][0] if sky else ""
+    return label, next((emoji for key, emoji in SKY_EMOJI if key in label), "🌤️"), []
+
+
+def weather_emoji(points: list) -> str:
+    return _main_weather(points)[1]
 
 
 def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasurement], events: list[dict]) -> tuple[str, str]:
-    """(제목, 본문). 핵심만 짧게: 남은 시간의 비·눈·천둥·강풍과 시간대, 기온, 일정 시간대 날씨, 챙길 것."""
-    rain = [_hour(point) for point in points if _is_rain(point)]
-    snow = [_hour(point) for point in points if _is_snow(point)]
-    thunder = [_hour(point) for point in points if _is_thunder(point)]
-    wind = [_hour(point) for point in points if _is_windy(point)]
+    """(제목, 본문). 제목에 오늘 가장 중요한 날씨, 본문은 두 줄: 기온·챙길 것 / 일정."""
+    main, emoji, main_hours = _main_weather(points)
+    headline = f"{main} {hour_blocks_text(main_hours)}" if main_hours else main
+    title = f"{emoji} 오늘 {region}" + (f" · {headline}" if headline else " 날씨")
+
+    rain = any(_is_rain(point) for point in points)
+    wind = any(_is_windy(point) for point in points)
     temperatures = [point.temperature for point in points if point.temperature is not None]
     low = round(min(temperatures)) if temperatures else None
     high = round(max(temperatures)) if temperatures else None
-
-    hazards = [f"{name} {hour_blocks_text(hours)}" for name, hours in (("비", rain), ("눈", snow), ("천둥·번개", thunder), ("강한 바람", wind)) if hours]
-    lines = [" · ".join(hazards) if hazards else "비·눈 예보 없음"]
+    bring = [item for item, needed in (
+        ("우산", rain),
+        ("두꺼운 겉옷", low is not None and low <= LOW_TEMPERATURE_THRESHOLD),
+        ("겉옷", low is not None and high is not None and low > LOW_TEMPERATURE_THRESHOLD and high - low >= 10),
+        ("바람막이", wind),
+        ("물·양산", high is not None and high >= HIGH_TEMPERATURE_THRESHOLD),
+    ) if needed]
+    first = []
     if low is not None and high is not None:
-        lines.append(f"기온 {low}°" if low == high else f"기온 {low}~{high}°")
+        first.append(f"{low}°" if low == high else f"{low}~{high}°")
+    if bring:
+        first.append(f"{'·'.join(bring)} 챙기면 좋아요")
+    lines = [" · ".join(first)] if first else []
 
-    # 일정마다 시작~끝 시간대 날씨를 한 줄씩 보여 준다(날씨가 괜찮아도). 같은 시간대는 한 줄로, 알림이 길어지지 않게 앞의 3줄만.
-    # 이미 지난 일정처럼 그 시간대 예보가 없으면 넣지 않는다.
-    event_lines = []
+    # 일정: 시작~끝 시간대 날씨. 같은 시간대는 하나로, 예보가 없는 일정(이미 지남)은 뺀다.
+    found = []
     for time_text, event_hours in dict.fromkeys((_event_time_range(event), tuple(_event_hours(event))) for event in events):
         event_points = [point for point in points if _hour(point) in event_hours]
-        if not time_text or not event_points:
-            continue
-        kinds = [name for name, hours in (("비", rain), ("눈", snow), ("천둥·번개", thunder), ("강한 바람", wind)) if set(hours) & set(event_hours)]
-        sky = Counter(point.label for point in event_points if point.label).most_common(1)
-        weather_text = f"{'·'.join(kinds)} 예보" if kinds else (sky[0][0] if sky else "날씨 정보 없음")
+        if time_text and event_points:
+            kinds = [name for name, matches, _emoji in HAZARDS if any(matches(point) for point in event_points)]
+            found.append((time_text, kinds, event_points))
+    wet = [(time_text, kinds) for time_text, kinds, _points in found if kinds]
+    if len(found) == 1:
+        time_text, kinds, event_points = found[0]
         event_temperatures = [round(point.temperature) for point in event_points if point.temperature is not None]
         temperature_text = ""
         if event_temperatures:
             event_low, event_high = min(event_temperatures), max(event_temperatures)
             temperature_text = f" · {event_low}°" if event_low == event_high else f" · {event_low}~{event_high}°"
-        event_lines.append(f"{time_text} 일정 {weather_text}{temperature_text}")
-    lines.extend(event_lines[:MAX_EVENT_LINES])
-
-    bring = [item for item, needed in (
-        ("우산", bool(rain)),
-        ("두꺼운 겉옷", low is not None and low <= LOW_TEMPERATURE_THRESHOLD),
-        ("겉옷", low is not None and high is not None and low > LOW_TEMPERATURE_THRESHOLD and high - low >= 10),
-        ("바람막이", bool(wind)),
-        ("물·양산", high is not None and high >= HIGH_TEMPERATURE_THRESHOLD),
-    ) if needed]
-    if bring:
-        lines.append(f"{'·'.join(bring)} 챙기세요")
-    if thunder:
-        lines.append("천둥·번개 때는 실내에 머무세요")
-    if snow:
-        lines.append("길이 미끄러울 수 있어요")
-    return f"오늘 {region} 날씨", "\n".join(lines)
+            if (event_low, event_high) == (low, high):
+                temperature_text = ""  # 윗줄 기온과 같으면(일정 한 시간짜리 알림) 두 번 쓰지 않는다.
+        lines.append(f"{time_text} 일정 {'·'.join(kinds) + ' 예보' if kinds else _main_weather(event_points)[0] or '날씨 정보 없음'}{temperature_text}")
+    elif found and wet:
+        names = "·".join(dict.fromkeys(name for _time, kinds in wet for name in kinds))
+        times = ", ".join(time_text.split("~")[0] for time_text, _kinds in wet[:2]) + (" 등" if len(wet) > 2 else "")
+        lines.append(f"일정 {len(found)}개 중 {len(wet)}개 {names} ({times})")
+    elif found:
+        lines.append(f"일정 {len(found)}개 모두 큰 날씨 변화 없어요")
+    return title, "\n".join(lines)
 
 
 class ExpoDeviceNotRegistered(RuntimeError):
@@ -378,7 +398,8 @@ def send_early_event_weather_notifications(now: datetime | None = None, dry_run:
                 skipped += 1
                 continue
             _title, body = build_weather_morning_message(device.region, points, [event])
-            title = f"{local_start:%H:%M} 일정 날씨"
+            # 어느 지역 기준인지 알 수 있게 지역 이름을 붙인다(여행지에서 앱을 켠 뒤 집에 와도 알아보게).
+            title = f"{weather_emoji(points)} {local_start:%H:%M} 일정 날씨 · {device.region}"
             if dry_run:
                 write(f"[dry-run] {title} - {body}")
                 sent += 1
@@ -419,6 +440,7 @@ def claim_notification(**key) -> bool:
 
 
 SOON_NOTIFICATION_TYPE = "weather_soon"
+SOON_EMOJI = {"snow": "❄️", "rain": "☔", "wind": "💨"}
 SOON_QUIET_HOURS = (22, 7)  # 밤 10시~아침 7시는 보내지 않는다(기상특보 알림과 같음).
 SOON_KINDS = (
     ("snow", _is_snow, "눈이 올 수도 있어요"),
@@ -488,10 +510,10 @@ def send_weather_soon_notifications(now: datetime | None = None, dry_run: bool =
         # 보내지 못하면 잡아 둔 기록을 풀어서 다음 수집 때 다시 보낸다.
         release = lambda: None if force else [DustNotificationLog.objects.filter(**soon_key(change)).delete() for change in fresh]
         first_hour = fresh[0][0]
-        title = f"{region} 날씨 알림"
+        title = f"{SOON_EMOJI[fresh[0][1]]} {region} 날씨 알림"
         body = " · ".join(f"{hour}시쯤 {phrase}" for hour, _kind, phrase in sorted(fresh))
         if any(kind in {"rain", "snow"} for _hour_value, kind, _phrase in fresh):
-            body += ". 우산을 챙기세요."
+            body += ". 우산을 챙기면 좋아요."
         else:
             body += "."
         if dry_run:

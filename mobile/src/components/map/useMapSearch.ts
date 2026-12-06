@@ -10,6 +10,7 @@ import type { WeatherState } from '../../types/weather';
 import { useRegionPlaceSearch } from '../../features/region/useRegionPlaceSearch';
 import { stationForRegion, stationIdentity } from '../../features/stations/stationUtils';
 import { normalizeLatLng } from '../../utils/geo';
+import { COPY } from '../../constants/copy';
 
 export function useMapSearch(
   mapStations: StationDustItem[],
@@ -73,7 +74,7 @@ export function useMapSearch(
   const focusMapStation = (station?: StationDustItem, label?: string) => {
     const coords = normalizeLatLng(station?.lat, station?.lng);
     if (!station || !coords) {
-      setMapSearchMessage('검색 결과가 없습니다.');
+      setMapSearchMessage(COPY.searchEmpty);
       return;
     }
     const normalizedStation = { ...station, lat: coords.lat, lng: coords.lng };
@@ -111,7 +112,7 @@ export function useMapSearch(
     const station = findStationForRegion(gpsRegion);
     const coords = normalizeLatLng(station?.lat, station?.lng);
     if (!station || !coords) {
-      setMapSearchMessage('GPS 기준 지역의 측정소를 찾지 못했습니다.');
+      setMapSearchMessage('현재 위치 근처 측정소를 못 찾았어요.\n지역 이름으로 찾아보세요.');
       return;
     }
     Keyboard.dismiss();

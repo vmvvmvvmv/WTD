@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
+import { COPY } from '../constants/copy';
 
 export type CalendarNotificationRisk = {
   pm10?: number;
@@ -163,19 +164,30 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   const topRisk = notificationRiskKinds(risk)[0];
   if (topRisk === 'coldSnow') {
     const body = isSnowExpectedForNotification(risk)
-      ? '눈 예보가 있어요. 따뜻한 겉옷과 미끄럽지 않은 신발을 챙기세요.'
-      : '기온이 낮아요. 따뜻한 겉옷을 챙기세요.';
+      ? COPY.snow
+      : COPY.cold;
     return withTemperature(body, risk);
   }
-  if (topRisk === 'thunder') return withTemperature('천둥·번개가 예상돼요. 야외 활동은 잠시 미루세요.', risk);
-  if (topRisk === 'rain') return withTemperature(`${rainForecastText(risk)}. 우산을 챙기세요.`, risk);
-  if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}바람이 강해요. 바람막이를 챙기세요.`, risk);
-  if (topRisk === 'heat') return withTemperature('기온이 높아요. 물과 양산을 챙기고 한낮에는 쉬어 가세요.', risk);
+  if (topRisk === 'thunder') return withTemperature(COPY.thunder, risk);
+  if (topRisk === 'rain') return withTemperature(`${rainForecastText(risk)}. ${COPY.rain}`, risk);
+  if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`, risk);
+  if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
   const body = pm10 !== null && pm10 > 80
-    ? `미세먼지 ${pm10}㎍/m³예요. 마스크를 챙기세요.`
-    : '큰 날씨 변화는 없어요. 편하게 준비해도 괜찮아요.';
+    ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.`
+    : COPY.fine;
   return withTemperature(body, risk);
+}
+
+// 알림 제목 앞 날씨 그림. 서버 알림(아침·곧 비·특보)과 같은 그림을 쓴다.
+function notificationWeatherEmoji(risk?: CalendarNotificationRisk) {
+  const topRisk = notificationRiskKinds(risk)[0];
+  if (topRisk === 'coldSnow') return isSnowExpectedForNotification(risk) ? '❄️ ' : '🧥 ';
+  if (topRisk === 'thunder') return '⛈️ ';
+  if (topRisk === 'rain') return '☔ ';
+  if (topRisk === 'wind') return '💨 ';
+  if (topRisk === 'heat') return '🥵 ';
+  return '';
 }
 
 // 알림은 예약할 때 본 예보로 문구를 미리 써 둔다. 알림이 울릴 때까지 오래 남아 있으면 그사이 예보가 바뀔 수 있어서,
@@ -204,7 +216,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
 }) {
   if (date.getTime() <= Date.now()) return null;
   const hasPermission = await ensureNotificationPermission();
-  if (!hasPermission) throw new Error('일정 알림 권한이 없습니다.');
+  if (!hasPermission) throw new Error('알림 권한이 꺼져 있어요.\n휴대폰 설정에서 알림을 켜 주세요.');
   const Notifications = await import('expo-notifications');
   return Notifications.scheduleNotificationAsync({
     content: {
@@ -236,9 +248,9 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
       body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk),
       date: triggerDate,
       event,
-      title: isLeadTimeAlreadyPast
+      title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${isLeadTimeAlreadyPast
         ? `${event.title} 일정이 곧 시작돼요`
-        : `${event.title} · ${notificationLeadDuration(event.notificationHoursBefore)} 전`,
+        : `${event.title} · ${notificationLeadDuration(event.notificationHoursBefore)} 전`}`,
     });
     if (notificationId) notificationIds.push(notificationId);
   }

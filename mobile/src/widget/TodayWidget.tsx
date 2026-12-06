@@ -3,6 +3,7 @@ import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from 'r
 import type { WidgetData } from './widgetData';
 import { widgetIconSvg, type WidgetIconName } from './widgetIcons';
 import { WIDGET_TEXT, type WidgetBackground } from './widgetSummary';
+import { COPY } from '../constants/copy';
 
 export const WIDGET_NAME = 'TodayWidget';
 export const CALENDAR_URI = 'weathertodo://calendar';
@@ -71,9 +72,9 @@ function Widget({ data, height, width }: { data: WidgetData | null; height: numb
                     <TextWidget style={{ color: text.main, fontSize: 24, fontWeight: '700' }} text={event.time} />
                   </IconRow>
                 )}
-                <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700', textAlign: 'right' }} text={event?.title ?? '오늘 남은 일정 없음'} truncate="END" />
+                <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700', textAlign: 'right' }} text={event?.title ?? '오늘 남은 일정이 없어요'} truncate="END" />
                 <IconRow color={text} icon={event?.riskIcon ?? 'time'} size={16}>
-                  <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700', textAlign: 'right' }} text={event?.riskLine ?? '눌러서 일정 추가'} />
+                  <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700', textAlign: 'right' }} text={event?.riskLine ?? COPY.addEvent} />
                 </IconRow>
               </FlexWidget>
               {event?.suggestionLine

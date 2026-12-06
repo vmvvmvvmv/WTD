@@ -122,6 +122,13 @@ export function findStationForWeather(stations: StationDustItem[], region: Regio
   ));
 }
 
+// 오늘 최저·최고용: 오늘 지난 측정값 전부 + 오늘 남은 예측. (hourlyItems는 지금 값 하나와 예측만 남겨서 따로 만든다.)
+export function buildTodayDustItems(hourlyData: HourlyDustResponse, todayDateLabel: string): HourlyDustItem[] {
+  const stored = Array.isArray(hourlyData?.items) ? hourlyData.items as HourlyDustItem[] : [];
+  const forecast = Array.isArray(hourlyData?.forecastItems) ? hourlyData.forecastItems as HourlyDustItem[] : [];
+  return [...stored, ...forecast].filter((item) => (item.date || item.measuredAt?.slice(0, 10)) === todayDateLabel);
+}
+
 export function buildDashboardHourlyItems(
   hourlyData: HourlyDustResponse,
   currentItem: CurrentDustItem | null,
@@ -164,7 +171,13 @@ export function buildDashboardWeatherHourlyItems(
   const currentItem = itemInCurrentHour(currentHourItem(currentWeather, todayDateLabel), now);
   const nextForecastItems = itemsFromCurrentHour(forecastItems, now);
   if (currentItem) {
-    return mergeWeatherHourlyItems([currentItem, ...nextForecastItems]);
+    // 지금 날씨에는 강수량·강수확률이 없어서, 같은 시각의 저장값에서 채운다.
+    // 빠지면 '강수확률 60% 이상' 비 시간을 지금 시각만 놓쳐서, 같은 값을 쓰는 옷차림(서버)과 비 시작 시각이 달라진다.
+    const sameHourStored = storedItems.find((item) => weatherItemKey(item) === weatherItemKey(currentItem));
+    const filledCurrentItem = sameHourStored
+      ? { ...currentItem, rain_mm: sameHourStored.rain_mm, rain_probability: sameHourStored.rain_probability }
+      : currentItem;
+    return mergeWeatherHourlyItems([filledCurrentItem, ...nextForecastItems]);
   }
 
   const latestStoredItem = storedItems.length > 0

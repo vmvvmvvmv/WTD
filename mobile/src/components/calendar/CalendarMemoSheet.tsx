@@ -22,13 +22,14 @@ import { calendarDefaultLead } from '../../features/calendar/calendarDefaultLead
 import { isRepeatMemo, memoEventToCalendarEvent, memoSuggestions, withMemoHistory } from './calendarMemo';
 import type { CalendarRiskResult } from './calendarRiskEvaluator';
 import { dayLabel } from './calendarUtils';
+import { COPY } from '../../constants/copy';
 
 const MAX_LENGTH = 500;
 const CAUTIONS = [
   // 국외 이전 고지: 받는 곳·국가·시점·보관 여부·거부 방법(처리방침 4번과 같은 내용).
-  '메모는 정리할 때만 미국 Google(Gemini)로 보내요. 앱 서버에는 저장하지 않고, 이 기능을 쓰지 않으면 보내지 않아요.',
+  '메모는 정리할 때만 미국 Google(Gemini)로 보내요.\n앱 서버에는 저장하지 않고, 이 기능을 쓰지 않으면 보내지 않아요.',
   '연락처·주소 같은 개인정보와 병원 같은 민감한 단어는 가려서 보내지만, 모두 가려지지는 않아요.',
-  'AI가 날짜나 시간을 잘못 읽을 수 있어요. 추가 전에 꼭 확인하세요.',
+  'AI가 날짜나 시간을 잘못 읽을 수 있어요.\n추가하기 전에 한 번 확인해 주세요.',
 ];
 // 주의사항 첫 줄은 연한 빨간색으로 강조합니다(경고 빨강 #E05263보다 연하게).
 const CAUTION_TONE = '#EE8C97';
@@ -37,18 +38,18 @@ const ACTIVITY_LABEL = { indoor: '실내', outdoor: '실외', transit: '이동' 
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiHttpError) {
-    if (error.status === 429) return '오늘은 다 썼어요. 내일 다시 써 주세요.';
+    if (error.status === 429) return '오늘은 다 썼어요.\n내일 다시 써 주세요.';
     // 503: AI 설정이 없거나, 앱 전체가 함께 쓰는 AI 한도가 찬 경우.
-    if (error.status === 503) return '지금 AI 사용량이 많아요. 잠시 뒤 다시 하거나 직접 일정 등록을 써 주세요.';
+    if (error.status === 503) return '지금 AI 사용량이 많아요.\n잠시 뒤 다시 하거나 직접 일정 등록을 써 주세요.';
   }
-  return '일정으로 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.';
+  return `일정으로 바꾸지 못했어요. ${COPY.retryLater}`;
 }
 
 function speechErrorMessage(code: string) {
   if (code === 'not-allowed') return '마이크 권한을 허용해야 말로 입력할 수 있어요.';
-  if (code === 'no-speech' || code === 'speech-timeout') return '말소리가 들리지 않았어요. 다시 눌러 말해 주세요.';
+  if (code === 'no-speech' || code === 'speech-timeout') return '말소리가 들리지 않았어요.\n다시 눌러 말해 주세요.';
   if (code === 'aborted') return '';
-  return '지금은 음성 입력을 쓸 수 없어요. 글로 적어 주세요.';
+  return '지금은 음성 입력을 쓸 수 없어요.\n글로 적어 주세요.';
 }
 
 function timeRange(event: CalendarEvent) {
@@ -235,7 +236,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
       if (requestId !== requestIdRef.current) return;
       const next = (Array.isArray(response.events) ? response.events : []).map((item) => memoEventToCalendarEvent(item, calendarDefaultLead()));
       if (next.length === 0) {
-        setMessage('메모에서 일정을 찾지 못했어요. 날짜나 시간을 함께 적어 주세요.');
+        setMessage('메모에서 일정을 찾지 못했어요.\n날짜나 시간을 함께 적어 주세요.');
         return;
       }
       isAddedRef.current = false;
@@ -369,7 +370,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                     {/* 전에 적은 메모만 지울 수 있습니다(자주 쓴 일정·예시는 저장된 기록이 아님). */}
                     {memoHistory.length > 0 && (
                       <Pressable
-                        accessibilityLabel={`${example} 기록 지우기`}
+                        accessibilityLabel={`${example} 기록 삭제`}
                         hitSlop={8}
                         onPress={() => removeHistory(example)}
                         style={({ pressed }) => [local.chipRemove, pressed && appStyles.pressedFeedback]}
@@ -392,7 +393,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                 style={local.notice}
               >
                 <DoodleIcon color={CAUTION_TONE} name="lock-closed-outline" size={13} />
-                <Text style={[local.noticeText, local.noticeStrong]}>Google AI(미국)로 정리합니다. 민감한 개인정보는 적지 마세요.</Text>
+                <Text style={[local.noticeText, local.noticeStrong]}>Google AI(미국)로 정리해요. 민감한 개인정보는 적지 마세요.</Text>
                 <DoodleIcon color={CAUTION_TONE} name={showCautions ? 'chevron-up' : 'chevron-down'} size={14} />
               </Pressable>
               {showCautions && CAUTIONS.map((caution) => (

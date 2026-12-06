@@ -1,7 +1,7 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
 
 import { API_URL } from '../../config/runtime';
 
@@ -9,12 +9,15 @@ import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
 import type { OutfitSettings } from '../../types/outfit';
 import type { RegionState } from '../../types/region';
+import type { RegionSearchResult } from '../../features/region/regionPlaceSearch';
+import type { StationDustItem } from '../../types/dust';
 import type { NotificationSettings } from '../../types/settings';
 import { isSameRegion } from '../../features/region/regionUtils';
 import { CALENDAR_DEFAULT_LEAD_OPTIONS, calendarDefaultLead, setCalendarDefaultLead } from '../../features/calendar/calendarDefaultLead';
 import { NotificationToggleRow } from '../shared/DustWidgets';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { accentTone } from '../../theme/appTheme';
+import { COPY } from '../../constants/copy';
 
 // 서버가 공개로 내려주는 개인정보 처리방침 페이지(스토어에 등록하는 주소와 같음).
 const PRIVACY_POLICY_URL = `${API_URL.replace(/\/$/, '')}/privacy/`;
@@ -27,10 +30,12 @@ export function RegionPanel({
   isSavingNotificationSettings,
   locationMessage,
   notificationsUnavailable,
+  notificationRegionSearch,
   notificationSettings,
   outfitSettings,
   onOpenTutorial,
   onRemoveFavorite,
+  onSetNotificationRegion,
   onToggleNotificationSetting,
   onUpdateOutfitSetting,
   onUseCurrentLocation,
@@ -42,16 +47,37 @@ export function RegionPanel({
   isSavingNotificationSettings: boolean;
   locationMessage: string;
   notificationsUnavailable: boolean;
+  notificationRegionSearch: {
+    isSearching: boolean;
+    onChangeText: (text: string) => void;
+    regionOf: (station: StationDustItem) => RegionState | null;
+    results: RegionSearchResult[];
+    text: string;
+  };
   notificationSettings: NotificationSettings;
   outfitSettings: OutfitSettings;
   onOpenTutorial: () => void;
   onRemoveFavorite: (region: RegionState) => void;
+  onSetNotificationRegion: (region: RegionState | null) => void;
   onToggleNotificationSetting: (key: keyof NotificationSettings, value: boolean | number) => void;
   onUpdateOutfitSetting: <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => void;
   onUseCurrentLocation: () => void;
   selectedRegion: RegionState;
 }) {
   const favoritePageSize = 5;
+  const [isPickingNotificationRegion, setIsPickingNotificationRegion] = useState(false);
+  const fixedNotificationRegion = notificationSettings.fixedRegion;
+  const followRegion = gpsRegion ?? selectedRegion;
+  const notificationRegion = fixedNotificationRegion ?? followRegion;
+  // 고를 수 있는 지역: 지금 고정한 지역, 즐겨찾기(같은 곳은 한 번만). 현재 위치는 '따라가기' 줄이 맡고, 다른 곳은 검색으로 고른다.
+  const notificationRegionChoices = [fixedNotificationRegion, ...favoriteRegions]
+    .filter((region): region is RegionState => !!region)
+    .filter((region, index, list) => list.findIndex((other) => isSameRegion(other, region)) === index);
+  const chooseNotificationRegion = (region: RegionState | null) => {
+    onSetNotificationRegion(region);
+    setIsPickingNotificationRegion(false);
+    notificationRegionSearch.onChangeText('');
+  };
   const [favoritePageIndex, setFavoritePageIndex] = useState(0);
   const favoritePageCount = Math.max(1, Math.ceil(favoriteRegions.length / favoritePageSize));
   const currentFavoritePage = Math.min(favoritePageIndex, favoritePageCount - 1);
@@ -151,13 +177,93 @@ export function RegionPanel({
           <View style={styles.settingsSectionTitleGroup}>
             <Text style={styles.settingsSectionTitle}>{'알림 설정'}</Text>
             {notificationsUnavailable && <Text style={styles.settingsUnavailableText}>{'개발 빌드에서 알림을 사용할 수 있어요.'}</Text>}
-            {/* 알림은 현재 위치 지역 기준이라, 홈에서 다른 지역을 보고 있어도 헷갈리지 않게 보여 준다. */}
-            <Text style={styles.settingsUnavailableText}>
-              알림 지역: {(gpsRegion ?? selectedRegion).city} {(gpsRegion ?? selectedRegion).region}{gpsRegion ? ' · 현재 위치' : ''}
-            </Text>
           </View>
           {isSavingNotificationSettings && <ActivityIndicator color={accentTone} />}
         </View>
+        {/* 다른 설정 줄과 같은 모양으로 두어 누를 수 있는 곳임을 보이게 한다. 누르면 아래에 고르는 줄이 펼쳐진다. */}
+        <Pressable
+          accessibilityLabel={`알림 지역 ${notificationRegion.city} ${notificationRegion.region}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isPickingNotificationRegion }}
+          onPress={() => setIsPickingNotificationRegion((open) => !open)}
+          style={({ pressed }) => [styles.notificationRow, { gap: 4 }, pressed && styles.pressedFeedback]}
+        >
+          <View style={styles.notificationLabelGroup}>
+            <Text style={styles.notificationLabel}>알림 지역</Text>
+            <Text style={styles.notificationDescription}>
+              {fixedNotificationRegion ? '이 지역으로 고정했어요' : '앱을 켠 곳(현재 위치)을 따라가요'}
+            </Text>
+          </View>
+          <Text numberOfLines={1} style={[styles.notificationLabel, { color: accentTone, flexShrink: 1 }]}>{notificationRegion.city} {notificationRegion.region}</Text>
+          <View style={{ transform: [{ rotate: isPickingNotificationRegion ? '90deg' : '0deg' }] }}>
+            <DoodleIcon name="chevron-forward" size={17} />
+          </View>
+        </Pressable>
+        {isPickingNotificationRegion && (
+          <View style={styles.notificationRegionChoices}>
+            <View style={[styles.homeRegionSearchInputRow, styles.notificationRegionSearch]}>
+              <DoodleIcon name="search" size={18} />
+              <TextInput
+                accessibilityLabel="알림 지역 검색"
+                onChangeText={notificationRegionSearch.onChangeText}
+                placeholder={COPY.searchPlaceholder}
+                placeholderTextColor="#8a94a3"
+                returnKeyType="search"
+                style={styles.homeRegionSearchInput}
+                value={notificationRegionSearch.text}
+              />
+            </View>
+            {/* 검색어가 있으면 검색 결과를, 없으면 바로 고를 수 있는 지역을 보여 준다. */}
+            {notificationRegionSearch.text.trim() ? (
+              notificationRegionSearch.isSearching ? (
+                <ActivityIndicator color={accentTone} style={styles.notificationRegionChoice} />
+              ) : notificationRegionSearch.results.length === 0 ? (
+                <Text style={[styles.notificationRegionChoiceHint, styles.notificationRegionChoice]}>{COPY.searchEmpty}</Text>
+              ) : (
+                notificationRegionSearch.results.map((result) => {
+                  const region = notificationRegionSearch.regionOf(result.station);
+                  if (!region) return null;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={result.key}
+                      onPress={() => chooseNotificationRegion(region)}
+                      style={({ pressed }) => [styles.notificationRegionChoice, pressed && styles.pressedFeedback]}
+                    >
+                      <View style={styles.notificationRegionChoiceText}>
+                        <Text style={styles.notificationRegionChoiceLabel}>{region.city} {region.region}</Text>
+                        <Text numberOfLines={1} style={styles.notificationRegionChoiceHint}>{result.title} 근처 · 이 지역으로 고정해요</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })
+              )
+            ) : [null, ...notificationRegionChoices].map((region) => {
+              const isChosen = region ? !!fixedNotificationRegion && isSameRegion(region, fixedNotificationRegion) : !fixedNotificationRegion;
+              return (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isChosen }}
+                  key={region ? `${region.city}-${region.region}` : 'follow'}
+                  onPress={() => chooseNotificationRegion(region)}
+                  style={({ pressed }) => [styles.notificationRegionChoice, pressed && styles.pressedFeedback]}
+                >
+                  <View style={styles.notificationRegionChoiceText}>
+                    <Text style={[styles.notificationRegionChoiceLabel, isChosen && { color: accentTone }]}>
+                      {region ? `${region.city} ${region.region}` : '현재 위치 따라가기'}
+                    </Text>
+                    <Text style={styles.notificationRegionChoiceHint}>
+                      {region
+                        ? '이 지역으로 고정해요.\n다른 곳에서 앱을 켜도 바뀌지 않아요.'
+                        : `앱을 켠 곳을 알림 지역으로 써요${followRegion ? ` (지금 ${followRegion.region})` : ''}.`}
+                    </Text>
+                  </View>
+                  {isChosen && <DoodleIcon name="checkmark" size={20} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable}
           description="앱의 모든 알림을 켜고 꺼요"
@@ -167,7 +273,7 @@ export function RegionPanel({
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="일정 전에 그 시간 날씨와 함께 알려 줘요"
+          description="일정 전에 그 시간 날씨와 함께 알려 드려요"
           label={'일정 알림'}
           value={notificationSettings.calendarReminders}
           onValueChange={(value) => onToggleNotificationSetting('calendarReminders', value)}
@@ -175,21 +281,21 @@ export function RegionPanel({
         {notificationSettings.enabled && notificationSettings.calendarReminders && <CalendarDefaultLeadOptions />}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="매일 아침 7시에 오늘 날씨를 알려 줘요"
+          description="아침 7시 오늘 날씨, 일정 날씨가 바뀔 때, 일요일 저녁 이번 주 일정 날씨를 알려 드려요"
           label={'아침 날씨 알림'}
           value={notificationSettings.weatherMorningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherMorningAlerts', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="미세먼지가 나쁜 날 한 번 알려 줘요"
+          description="미세먼지가 나쁜 날 한 번 알려 드려요"
           label="미세먼지 나쁨 알림"
           value={notificationSettings.dustSpikeAlerts}
           onValueChange={(value) => onToggleNotificationSetting('dustSpikeAlerts', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="곧 비·눈·강풍이 올 것 같거나 특보가 나오면 알려 줘요"
+          description="곧 비·눈·강풍이 올 것 같거나 특보가 나오면 알려 드려요"
           label="비·눈·특보 알림"
           value={notificationSettings.weatherWarningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherWarningAlerts', value)}
