@@ -378,7 +378,8 @@ def send_early_event_weather_notifications(now: datetime | None = None, dry_run:
                 skipped += 1
                 continue
             _title, body = build_weather_morning_message(device.region, points, [event])
-            title = f"{local_start:%H:%M} 일정 날씨"
+            # 어느 지역 기준인지 알 수 있게 지역 이름을 붙인다(여행지에서 앱을 켠 뒤 집에 와도 알아보게).
+            title = f"{local_start:%H:%M} 일정 날씨 · {device.region}"
             if dry_run:
                 write(f"[dry-run] {title} - {body}")
                 sent += 1

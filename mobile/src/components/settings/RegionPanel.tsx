@@ -31,6 +31,7 @@ export function RegionPanel({
   outfitSettings,
   onOpenTutorial,
   onRemoveFavorite,
+  onSetNotificationRegion,
   onToggleNotificationSetting,
   onUpdateOutfitSetting,
   onUseCurrentLocation,
@@ -46,12 +47,25 @@ export function RegionPanel({
   outfitSettings: OutfitSettings;
   onOpenTutorial: () => void;
   onRemoveFavorite: (region: RegionState) => void;
+  onSetNotificationRegion: (region: RegionState | null) => void;
   onToggleNotificationSetting: (key: keyof NotificationSettings, value: boolean | number) => void;
   onUpdateOutfitSetting: <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => void;
   onUseCurrentLocation: () => void;
   selectedRegion: RegionState;
 }) {
   const favoritePageSize = 5;
+  const [isPickingNotificationRegion, setIsPickingNotificationRegion] = useState(false);
+  const fixedNotificationRegion = notificationSettings.fixedRegion;
+  const followRegion = gpsRegion ?? selectedRegion;
+  const notificationRegion = fixedNotificationRegion ?? followRegion;
+  // 고를 수 있는 지역: 지금 보는 지역, 현재 위치, 즐겨찾기(같은 곳은 한 번만).
+  const notificationRegionChoices = [selectedRegion, gpsRegion, ...favoriteRegions]
+    .filter((region): region is RegionState => !!region)
+    .filter((region, index, list) => list.findIndex((other) => isSameRegion(other, region)) === index);
+  const chooseNotificationRegion = (region: RegionState | null) => {
+    onSetNotificationRegion(region);
+    setIsPickingNotificationRegion(false);
+  };
   const [favoritePageIndex, setFavoritePageIndex] = useState(0);
   const favoritePageCount = Math.max(1, Math.ceil(favoriteRegions.length / favoritePageSize));
   const currentFavoritePage = Math.min(favoritePageIndex, favoritePageCount - 1);
@@ -152,12 +166,52 @@ export function RegionPanel({
             <Text style={styles.settingsSectionTitle}>{'알림 설정'}</Text>
             {notificationsUnavailable && <Text style={styles.settingsUnavailableText}>{'개발 빌드에서 알림을 사용할 수 있어요.'}</Text>}
             {/* 알림은 현재 위치 지역 기준이라, 홈에서 다른 지역을 보고 있어도 헷갈리지 않게 보여 준다. */}
-            <Text style={styles.settingsUnavailableText}>
-              알림 지역: {(gpsRegion ?? selectedRegion).city} {(gpsRegion ?? selectedRegion).region}{gpsRegion ? ' · 현재 위치' : ''}
-            </Text>
+            {/* 누르면 알림 지역을 고른다: 현재 위치 따라가기 또는 한 곳 고정. */}
+            <Pressable
+              accessibilityLabel={`알림 지역 ${notificationRegion.city} ${notificationRegion.region}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isPickingNotificationRegion }}
+              hitSlop={8}
+              onPress={() => setIsPickingNotificationRegion((open) => !open)}
+              style={({ pressed }) => pressed && styles.pressedFeedback}
+            >
+              <Text style={styles.settingsUnavailableText}>
+                알림 지역: {notificationRegion.city} {notificationRegion.region}
+                {fixedNotificationRegion ? ' · 고정' : gpsRegion ? ' · 현재 위치' : ''}
+                <Text style={{ color: accentTone, fontWeight: '700' }}>{isPickingNotificationRegion ? '  닫기' : '  바꾸기 ›'}</Text>
+              </Text>
+            </Pressable>
           </View>
           {isSavingNotificationSettings && <ActivityIndicator color={accentTone} />}
         </View>
+        {isPickingNotificationRegion && (
+          <View style={styles.notificationRegionChoices}>
+            {[null, ...notificationRegionChoices].map((region) => {
+              const isChosen = region ? !!fixedNotificationRegion && isSameRegion(region, fixedNotificationRegion) : !fixedNotificationRegion;
+              return (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isChosen }}
+                  key={region ? `${region.city}-${region.region}` : 'follow'}
+                  onPress={() => chooseNotificationRegion(region)}
+                  style={({ pressed }) => [styles.notificationRegionChoice, pressed && styles.pressedFeedback]}
+                >
+                  <View style={styles.notificationRegionChoiceText}>
+                    <Text style={[styles.notificationRegionChoiceLabel, isChosen && { color: accentTone }]}>
+                      {region ? `${region.city} ${region.region}` : '현재 위치 따라가기'}
+                    </Text>
+                    <Text style={styles.notificationRegionChoiceHint}>
+                      {region
+                        ? '이 지역으로 고정해요. 다른 곳에서 앱을 켜도 바뀌지 않아요.'
+                        : `앱을 켠 곳을 알림 지역으로 써요${followRegion ? ` (지금 ${followRegion.region})` : ''}.`}
+                    </Text>
+                  </View>
+                  {isChosen && <DoodleIcon name="checkmark" size={20} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable}
           description="앱의 모든 알림을 켜고 꺼요"

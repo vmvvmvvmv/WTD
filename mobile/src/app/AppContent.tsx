@@ -141,6 +141,7 @@ export function AppContent() {
     settings: notificationSettings,
     hydrate: hydrateNotificationSettings,
     isSaving: isSavingNotificationSettings,
+    setFixedRegion: setNotificationFixedRegion,
     updateSetting: updateNotificationSetting,
   } = useNotificationSettings(hasLoadedRegionStore, gpsRegion ?? selectedRegion, calendarEvents, todayDateLabel, setNotificationMessage);
 
@@ -617,6 +618,7 @@ export function AppContent() {
             outfitSettings={outfitSettings}
             onRemoveFavorite={removeFavoriteRegion}
             onToggleNotificationSetting={updateNotificationSetting}
+            onSetNotificationRegion={setNotificationFixedRegion}
             onUpdateOutfitSetting={updateOutfitSetting}
             onOpenTutorial={() => {
               setActiveTab('home');

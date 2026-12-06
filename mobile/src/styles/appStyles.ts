@@ -101,6 +101,12 @@ const appStyles = StyleSheet.create({
   homeCircularGaugeValueLarge: { fontSize: 38, lineHeight: 42 },
   homeCircularGaugeUnit: { color: 'rgba(255,255,255,0.82)', fontSize: 6, fontWeight: '600', lineHeight: 8 },
   homeCircularGaugeUnitLarge: { fontSize: 10, lineHeight: 12 },
+  // 설정의 알림 지역 고르기: 상자 없이 얇은 줄로 나눈 글자 줄.
+  notificationRegionChoices: { marginBottom: 6 },
+  notificationRegionChoice: { alignItems: 'center', borderTopColor: bauhausColors.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 10, paddingVertical: 11 },
+  notificationRegionChoiceText: { flex: 1 },
+  notificationRegionChoiceLabel: { color: textColors.primary, fontSize: 14, fontWeight: '700' },
+  notificationRegionChoiceHint: { color: textColors.muted, fontSize: 11, marginTop: 2 },
   homeInfoSlideRange: { fontSize: 12, fontWeight: '700', lineHeight: 18, marginTop: 2 },
   homeInfoSlideComparison: { color: 'rgba(255,255,255,0.86)', fontSize: 12, fontWeight: '600', lineHeight: 18, marginTop: 8, textAlign: 'left' },
   homeInfoCarouselDots: { alignItems: 'center', bottom: 8, flexDirection: 'row', gap: 5, justifyContent: 'center', left: 0, position: 'absolute', right: 0, zIndex: 2 },
