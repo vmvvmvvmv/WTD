@@ -68,8 +68,8 @@ export function RegionPanel({
   const fixedNotificationRegion = notificationSettings.fixedRegion;
   const followRegion = gpsRegion ?? selectedRegion;
   const notificationRegion = fixedNotificationRegion ?? followRegion;
-  // 고를 수 있는 지역: 지금 보는 지역, 현재 위치, 즐겨찾기(같은 곳은 한 번만).
-  const notificationRegionChoices = [selectedRegion, gpsRegion, ...favoriteRegions]
+  // 고를 수 있는 지역: 지금 고정한 지역, 즐겨찾기(같은 곳은 한 번만). 현재 위치는 '따라가기' 줄이 맡고, 다른 곳은 검색으로 고른다.
+  const notificationRegionChoices = [fixedNotificationRegion, ...favoriteRegions]
     .filter((region): region is RegionState => !!region)
     .filter((region, index, list) => list.findIndex((other) => isSameRegion(other, region)) === index);
   const chooseNotificationRegion = (region: RegionState | null) => {
