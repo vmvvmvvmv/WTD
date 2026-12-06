@@ -25,7 +25,7 @@ test('next event skips ones already over and keeps multi-day events', () => {
 });
 
 test('risk and suggestion lines are short', () => {
-  assert.equal(widgetRiskLine({ badge: '부적합', rainProbability: 60 }), '부적합 · 비 60%');
+  assert.equal(widgetRiskLine({ badge: '나쁨', rainProbability: 60 }), '나쁨 · 비 60%');
   assert.equal(widgetRiskLine({ badge: '조정', pm10: 120 }), '조정 · 먼지 나쁨');
   assert.equal(widgetRiskLine({ badge: '좋음', rainProbability: 10 }), '좋음');
   assert.equal(widgetSuggestionLine({ rainFreeSuggestion: { offsetHours: -2, time: '15:00' } }), '15:00로 옮기면 피할 수 있어요');

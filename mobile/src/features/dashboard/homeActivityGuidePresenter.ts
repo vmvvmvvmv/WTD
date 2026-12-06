@@ -27,11 +27,11 @@ export type HomeActivityGuideItem = {
 };
 
 const RISK_PRESENTATION: Record<CalendarRiskLevel, { label: string; tone: SemanticTone }> = {
-  good: { label: '적합', tone: semanticColors.outing.fit },
-  watch: { label: '확인', tone: semanticColors.outing.info },
-  adjust: { label: '주의', tone: semanticColors.outing.caution },
-  bad: { label: '부적합', tone: semanticColors.outing.unfit },
-  unknown: { label: '확인 중', tone: semanticColors.outing.unavailable },
+  good: { label: COPY.riskLabel.good, tone: semanticColors.outing.fit },
+  watch: { label: COPY.riskLabel.watch, tone: semanticColors.outing.info },
+  adjust: { label: COPY.riskLabel.adjust, tone: semanticColors.outing.caution },
+  bad: { label: COPY.riskLabel.bad, tone: semanticColors.outing.unfit },
+  unknown: { label: COPY.riskLabel.unknown, tone: semanticColors.outing.unavailable },
 };
 
 function includesWeather(label: string | undefined, words: string[]) {

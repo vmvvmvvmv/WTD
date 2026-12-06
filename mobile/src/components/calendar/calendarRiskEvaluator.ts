@@ -77,14 +77,9 @@ type RiskContext = {
 const EVENT_WEATHER_BUFFER_MS = 60 * 60 * 1000;
 
 const TEXT = {
-  adjust: '주의',
-  bad: '경고',
   currentBasis: '현재 기준',
   forecastNeeded: COPY.noForecastLabel,
-  good: '좋음',
   midTermBasis: '중기예보 기준',
-  unknown: '확인 중',
-  watch: '확인',
   past: '지난 일정',
 };
 
@@ -441,11 +436,11 @@ function activityIcon(event: CalendarEvent): CalendarRiskResult['icon'] {
 }
 
 function levelMeta(level: CalendarRiskLevel) {
-  if (level === 'good') return { badge: TEXT.good, tone: semanticColors.outing.fit.tone };
-  if (level === 'watch') return { badge: TEXT.watch, tone: semanticColors.outing.info.tone };
-  if (level === 'adjust') return { badge: TEXT.adjust, tone: semanticColors.outing.caution.tone };
-  if (level === 'bad') return { badge: TEXT.bad, tone: semanticColors.outing.unfit.tone };
-  return { badge: TEXT.unknown, tone: semanticColors.outing.unavailable.tone };
+  if (level === 'good') return { badge: COPY.riskLabel.good, tone: semanticColors.outing.fit.tone };
+  if (level === 'watch') return { badge: COPY.riskLabel.watch, tone: semanticColors.outing.info.tone };
+  if (level === 'adjust') return { badge: COPY.riskLabel.adjust, tone: semanticColors.outing.caution.tone };
+  if (level === 'bad') return { badge: COPY.riskLabel.bad, tone: semanticColors.outing.unfit.tone };
+  return { badge: COPY.riskLabel.unknown, tone: semanticColors.outing.unavailable.tone };
 }
 
 function isRainyLabel(label?: string) {

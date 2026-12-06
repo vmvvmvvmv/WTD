@@ -37,10 +37,8 @@ import { accentTone } from '../../theme/appTheme';
 import { COPY } from '../../constants/copy';
 
 const TEXT = {
-  adjust: '주의',
   day: '일',
   emptyTitle: '이 날은 일정이 없어요',
-  good: '좋음',
   indoor: '실내',
   move: '이동',
   outdoor: '실외',
@@ -77,8 +75,8 @@ function activityLabel(event: CalendarEvent) {
 }
 
 function impactLabel(event: CalendarEvent) {
-  if (event.sensitive && event.activityType === 'outdoor') return TEXT.adjust;
-  return TEXT.good;
+  if (event.sensitive && event.activityType === 'outdoor') return COPY.riskLabel.adjust;
+  return COPY.riskLabel.good;
 }
 
 function eventLocationMeta(event: CalendarEvent) {

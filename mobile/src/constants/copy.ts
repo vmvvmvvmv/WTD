@@ -13,6 +13,8 @@ export const COPY = {
   indoorFine: '실내 일정이라 날씨 걱정은 덜어도 괜찮아요.',
   indoorAir: '실내 일정이라도 가는 길의 공기는 확인해 보세요.',
   noGoodTime: '오늘은 밖에 오래 있기 좋은 시간이 없어요',
+  // 일정 판정 이름(홈 일정 가이드·캘린더·위젯이 같은 이름을 쓴다)
+  riskLabel: { good: '좋음', watch: '확인', adjust: '주의', bad: '나쁨', unknown: '확인 중' },
   // 예보 없음
   noForecast: '아직 이 시간의 예보가 없어요. 일정이 가까워지면 다시 확인해 주세요.',
   noForecastShort: '아직 이 시간의 예보가 없어요',
