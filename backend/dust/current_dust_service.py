@@ -68,7 +68,7 @@ def select_current_dust(city, region, station_name, realtime_item, daily_item):
         return {
             'item': station_realtime_to_current_item(daily_item, city, region, station_name, 'stored_daily_latest'),
             'basis': 'past_latest',
-            'notice': '저장된 최신 일평균 값을 표시합니다.',
+            'notice': '저장된 최신 일평균 값을 보여 드려요.',
         }, 200
 
     return {

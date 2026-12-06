@@ -36,9 +36,9 @@ def _coordinate(value: Any, minimum: float, maximum: float) -> float | None:
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
-        raise OutfitContextError("위치 좌표 형식이 올바르지 않습니다.") from exc
+        raise OutfitContextError("위치 좌표 형식이 올바르지 않아요.") from exc
     if result < minimum or result > maximum:
-        raise OutfitContextError("위치 좌표가 허용 범위를 벗어났습니다.")
+        raise OutfitContextError("위치 좌표가 허용 범위를 벗어났어요.")
     return result
 
 
@@ -48,7 +48,7 @@ def _date_time(value: Any, field: str):
     except ValueError:  # 형식은 맞지만 없는 시각(예: 25:00, 2월 30일)
         parsed = None
     if parsed is None:
-        raise OutfitContextError(f"{field}는 ISO8601 형식이어야 합니다.")
+        raise OutfitContextError(f"{field}는 ISO8601 형식이어야 해요.")
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
     return parsed
@@ -61,13 +61,13 @@ def _comfort_offset(value: Any) -> int:
     if value in (None, ""):
         return 0
     if isinstance(value, bool) or not isinstance(value, (int, str)):
-        raise OutfitContextError("개인 보정 온도는 정수여야 합니다.")
+        raise OutfitContextError("개인 보정 온도는 정수여야 해요.")
     try:
         result = int(value)
     except ValueError as exc:
-        raise OutfitContextError("개인 보정 온도는 정수여야 합니다.") from exc
+        raise OutfitContextError("개인 보정 온도는 정수여야 해요.") from exc
     if abs(result) > MAX_COMFORT_OFFSET:
-        raise OutfitContextError(f"개인 보정 온도는 -{MAX_COMFORT_OFFSET}~{MAX_COMFORT_OFFSET}도여야 합니다.")
+        raise OutfitContextError(f"개인 보정 온도는 -{MAX_COMFORT_OFFSET}~{MAX_COMFORT_OFFSET}도여야 해요.")
     return result
 
 
@@ -75,13 +75,13 @@ def build_outfit_request(payload: dict[str, Any]) -> OutfitRequest:
     start = _date_time(payload.get("start"), "start")
     end = _date_time(payload["end"], "end") if payload.get("end") else start + timedelta(hours=2)
     if end <= start or end - start > timedelta(hours=24):
-        raise OutfitContextError("일정 종료 시각은 시작 이후 24시간 이내여야 합니다.")
+        raise OutfitContextError("일정 종료 시각은 시작 이후 24시간 이내여야 해요.")
     activity_type = str(payload.get("activity_type") or "outdoor").strip().lower()
     sensitivity = str(payload.get("sensitivity") or "normal").strip().lower()
     if activity_type not in ACTIVITY_TYPES:
-        raise OutfitContextError("지원하지 않는 활동 유형입니다.")
+        raise OutfitContextError("지원하지 않는 활동 유형이에요.")
     if sensitivity not in SENSITIVITIES:
-        raise OutfitContextError("지원하지 않는 체감 성향입니다.")
+        raise OutfitContextError("지원하지 않는 체감 성향이에요.")
     return OutfitRequest(
         schedule_id=str(payload.get("schedule_id") or "")[:120],
         title=str(payload.get("title") or "")[:120],

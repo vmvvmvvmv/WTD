@@ -389,7 +389,7 @@ class ErrorResponseShapeTests(TestCase):
         api_get.return_value.json.return_value = {'errorMessage': 'private upstream detail'}
         response = self.client.get('/dust/places/naver-search/', {'query': '카페'})
         self.assertEqual(response.status_code, 502)
-        self.assertEqual(response.json(), {'error': '장소 검색에 실패했습니다.', 'code': 'upstream_failed'})
+        self.assertEqual(response.json(), {'error': '장소를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'code': 'upstream_failed'})
 
     @patch.dict('os.environ', {'APP_TEST_TOKEN': 'secret-token'})
     def test_missing_access_token_uses_same_shape(self):

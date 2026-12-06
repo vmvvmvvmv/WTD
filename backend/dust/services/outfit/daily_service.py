@@ -15,14 +15,14 @@ CONDITION_PRIORITY = {"snow": 5, "rain": 4, "strong_wind": 3, "showers": 2, "nor
 def _requests(payload: dict) -> list[OutfitRequest]:
     schedules = payload.get("schedules")
     if not isinstance(schedules, list) or not schedules:
-        raise OutfitContextError("schedules에는 하나 이상의 일정이 필요합니다.")
+        raise OutfitContextError("schedules에는 하나 이상의 일정이 필요해요.")
     if len(schedules) > MAX_DAILY_SCHEDULES:
-        raise OutfitContextError(f"하루 일정은 최대 {MAX_DAILY_SCHEDULES}개까지 추천할 수 있습니다.")
+        raise OutfitContextError(f"하루 일정은 최대 {MAX_DAILY_SCHEDULES}개까지 추천할 수 있어요.")
     shared = {"sensitivity": payload.get("sensitivity"), "comfort_offset": payload.get("comfort_offset")}
     result = []
     for schedule in schedules:
         if not isinstance(schedule, dict):
-            raise OutfitContextError("일정 형식이 올바르지 않습니다.")
+            raise OutfitContextError("일정 형식이 올바르지 않아요.")
         result.append(build_outfit_request({**schedule, **shared}))
     return result
 

@@ -86,7 +86,7 @@ def register_notification_device(request):
 def mobile_map_client_log(request):
     """Print WebView map diagnostics without storing API keys or token values."""
     if not getattr(settings, "ENABLE_MOBILE_MAP_LOG", settings.DEBUG):
-        return error_response(404, "지도 로그 수집이 꺼져 있습니다.", "feature_disabled")
+        return error_response(404, "지도 로그 수집이 꺼져 있어요.", "feature_disabled")
 
     body = request.data if isinstance(request.data, dict) else {}
     event = str(body.get("event") or "unknown")[:80].replace("\r", " ").replace("\n", " ")
@@ -118,7 +118,7 @@ def current_dust(request):
         return Response(payload, status=status_code)
     except Exception:
         logger.exception('Failed to load current dust for %s %s', city, region)
-        return error_response(500, "현재 미세먼지 데이터를 불러오지 못했습니다.")
+        return error_response(500, "현재 미세먼지 데이터를 불러오지 못했어요.")
 
 
 @api_view(['GET'])
@@ -213,7 +213,7 @@ def korea_station_dust(request):
         return station_response(response_data)
     except Exception:
         logger.exception("Failed to load korea station dust")
-        return error_response(500, "전국 측정소 데이터를 불러오지 못했습니다.")
+        return error_response(500, "전국 측정소 데이터를 불러오지 못했어요.")
 
 
 @api_view(['GET'])
@@ -224,9 +224,9 @@ def midterm_weather(request):
     start_date = _parse_measure_date(request.GET.get("startDate")) if request.GET.get("startDate") else timezone.localdate()
     end_date = _parse_measure_date(request.GET.get("endDate")) if request.GET.get("endDate") else timezone.localdate() + timedelta(days=14)
     if lat is None or lng is None:
-        return error_response(400, "lat과 lng 파라미터가 필요합니다.")
+        return error_response(400, "lat과 lng 파라미터가 필요해요.")
     if not start_date or not end_date:
-        return error_response(400, "startDate와 endDate는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 합니다.")
+        return error_response(400, "startDate와 endDate는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 해요.")
     today = timezone.localdate()
     if start_date < today:
         start_date = today
@@ -308,11 +308,11 @@ def naver_place_search(request):
         place_items = search_naver_places(query, display)
     except PlaceSearchUnavailable:
         if not address_items:
-            return error_response(503, "장소 검색을 지금 사용할 수 없습니다.")
+            return error_response(503, "장소 검색을 지금 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요.")
         place_items, place_failed = [], True
     except PlaceSearchFailed:
         if not address_items:
-            return error_response(502, "장소 검색에 실패했습니다.")
+            return error_response(502, "장소를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.")
         place_items, place_failed = [], True
     result = {"items": address_items + place_items}
     # 장소 검색이 일시 실패한 결과는 캐시하지 않는다(10분 동안 반쪽 결과를 돌려주지 않게).
@@ -333,7 +333,7 @@ def weather_news(request):
     try:
         result = {"items": search_weather_news()}
     except NewsUnavailable:
-        return error_response(503, "뉴스를 지금 불러올 수 없습니다.")
+        return error_response(503, "뉴스를 지금 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요.")
     cache.set('weather_news_v3', result, WEATHER_NEWS_CACHE_SECONDS)
     return Response(result)
 
@@ -345,12 +345,12 @@ def past_weather(request):
     start_date = _parse_measure_date(request.GET.get('startDate'))
     end_date = _parse_measure_date(request.GET.get('endDate'))
     if not city or not district:
-        return error_response(400, "city와 region 파라미터가 필요합니다.")
+        return error_response(400, "city와 region 파라미터가 필요해요.")
     if not start_date or not end_date:
-        return error_response(400, "startDate와 endDate는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 합니다.")
+        return error_response(400, "startDate와 endDate는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 해요.")
     if not KMA_API_KEY:
         logger.error("KMA_API_KEY is not configured.")
-        return error_response(500, "지난 날씨를 지금 불러올 수 없습니다.")
+        return error_response(500, "지난 날씨를 지금 불러올 수 없어요.")
 
     latest_available_date = timezone.localdate() - timedelta(days=1)
     end_date = min(end_date, latest_available_date)
@@ -360,7 +360,7 @@ def past_weather(request):
     station_name = _resolve_station_name(city, district)
     station = _find_air_quality_station(city, station_name)
     if not station:
-        return error_response(404, "가까운 측정소를 찾지 못했습니다.")
+        return error_response(404, "가까운 측정소를 못 찾았어요. 다른 지역을 골라 주세요.")
 
     asos_station = _nearest_asos_station(station.lat, station.lng)
     cache_key = f"kma_asos_daily_v1_{asos_station['id']}_{start_date:%Y%m%d}_{end_date:%Y%m%d}"
@@ -383,16 +383,16 @@ def past_weather(request):
         response = public_api_get(KMA_ASOS_DAILY_URL, params=params, timeout=20)
         if response.status_code >= 400:
             logger.warning("KMA ASOS daily API returned %s", response.status_code)
-            return error_response(502, "지난 날씨를 불러오지 못했습니다.")
+            return error_response(502, "지난 날씨를 불러오지 못했어요.")
         data = response.json()
     except Exception:
         logger.exception("KMA ASOS daily API request failed")
-        return error_response(502, "지난 날씨를 불러오지 못했습니다.")
+        return error_response(502, "지난 날씨를 불러오지 못했어요.")
 
     header = data.get("response", {}).get("header", {})
     if response.status_code >= 400 or header.get("resultCode") not in (None, "00"):
         logger.warning("KMA ASOS daily API result %s: %s", header.get("resultCode"), header.get("resultMsg"))
-        return error_response(502, "지난 날씨를 불러오지 못했습니다.")
+        return error_response(502, "지난 날씨를 불러오지 못했어요.")
 
     items = data.get("response", {}).get("body", {}).get("items", {}).get("item", [])
     if isinstance(items, dict):
@@ -415,7 +415,7 @@ def current_weather(request):
     lat = _coordinate(request.GET.get("lat"), 90)
     lng = _coordinate(request.GET.get("lng"), 180)
     if lat is None or lng is None:
-        return error_response(400, "lat과 lng 파라미터가 필요합니다.")
+        return error_response(400, "lat과 lng 파라미터가 필요해요.")
 
     grid = _dfs_grid_from_lat_lng(lat, lng)
     cache_key = f"weather_current_v1_{grid['nx']}_{grid['ny']}"
@@ -438,7 +438,7 @@ def current_weather(request):
             .first()
         )
     if not measurement:
-        return error_response(404, "이 위치의 저장된 날씨 데이터가 없습니다.", grid=grid)
+        return error_response(404, "이 위치의 저장된 날씨 데이터가 없어요.", grid=grid)
     result = _weather_measurement_to_response(measurement)
     cache.set(cache_key, result, 60)
     return Response(result)
@@ -458,11 +458,11 @@ def hourly_weather(request):
     # 단기예보 끝(글피 자정)까지 줄 수 있게 96시간까지 받는다(수집기와 같은 상한).
     forecast_hours = max(1, min(forecast_hours, 96))
     if lat is None or lng is None:
-        return error_response(400, "lat과 lng 파라미터가 필요합니다.")
+        return error_response(400, "lat과 lng 파라미터가 필요해요.")
 
     measured_date = _parse_measure_date(date_param) if date_param else timezone.localdate()
     if not measured_date:
-        return error_response(400, "date는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 합니다.")
+        return error_response(400, "date는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 해요.")
 
     grid = _dfs_grid_from_lat_lng(lat, lng)
     cache_key = f"weather_hourly_v2_{grid['nx']}_{grid['ny']}_{measured_date:%Y%m%d}_{forecast_hours}_{int(stored_only)}"
@@ -550,7 +550,7 @@ def predict_dust(request):
     district = request.GET.get('region')
 
     if not city or not district:
-        return error_response(400, "city와 region 파라미터가 필요합니다.")
+        return error_response(400, "city와 region 파라미터가 필요해요.")
 
     try:
         # 서버 메모리를 아끼기 위해 Prophet 학습 대신 에어코리아 내일·모레 예보 등급을 쓴다.
@@ -558,7 +558,7 @@ def predict_dust(request):
         result = build_forecast_prediction(AIRKOREA_SERVICE_KEY, city)
     except Exception:
         logger.exception('Failed to build dust prediction for %s %s', city, district)
-        return error_response(500, "미세먼지 예측을 불러오지 못했습니다.")
+        return error_response(500, "미세먼지 예측을 불러오지 못했어요.")
     return Response({city: {district: result}})
 
 
@@ -569,11 +569,11 @@ def hourly_dust(request):
     date_param = request.GET.get('date')
 
     if not city or not district:
-        return error_response(400, "city와 region 파라미터가 필요합니다.")
+        return error_response(400, "city와 region 파라미터가 필요해요.")
 
     measured_date = _parse_measure_date(date_param) if date_param else timezone.localdate()
     if not measured_date:
-        return error_response(400, "date는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 합니다.")
+        return error_response(400, "date는 YYYYMMDD 또는 YYYY-MM-DD 형식이어야 해요.")
 
     cache_key = f"dust_hourly_v2_{city}_{district}_{measured_date:%Y%m%d}"
     cached = cache.get(cache_key)
@@ -601,7 +601,7 @@ def hourly_dust(request):
         "predictionModel": {
             "name": "airkorea_forecast_grade",
             "source": "airkorea",
-            "note": "에어코리아 미세먼지 예보 등급(오늘·내일)을 등급별 대표 PM10 값으로 바꾼 값입니다.",
+            "note": "에어코리아 미세먼지 예보 등급(오늘·내일)을 등급별 대표 PM10 값으로 바꾼 값이에요.",
         },
     }
     cache.set(cache_key, result, 300)
@@ -616,7 +616,7 @@ def past_dust(request):
     end_date = request.GET.get('endDate')
 
     if not city or not district:
-        return error_response(400, "city와 region 파라미터가 필요합니다.")
+        return error_response(400, "city와 region 파라미터가 필요해요.")
 
     station_name = _resolve_station_name(city, district)
 
@@ -670,7 +670,7 @@ def holidays(request):
     except ValueError:
         year = 0
     if not 2000 <= year <= 2100:
-        return error_response(400, "year는 2000~2100 사이 숫자여야 합니다.")
+        return error_response(400, "year는 2000~2100 사이 숫자여야 해요.")
     response = Response({"year": year, "items": holidays_for_year(year)})
     response["Cache-Control"] = "public, max-age=3600"
     return response
