@@ -179,6 +179,17 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   return withTemperature(body, risk);
 }
 
+// 알림 제목 앞 날씨 그림. 서버 알림(아침·곧 비·특보)과 같은 그림을 쓴다.
+function notificationWeatherEmoji(risk?: CalendarNotificationRisk) {
+  const topRisk = notificationRiskKinds(risk)[0];
+  if (topRisk === 'coldSnow') return isSnowExpectedForNotification(risk) ? '❄️ ' : '🧥 ';
+  if (topRisk === 'thunder') return '⛈️ ';
+  if (topRisk === 'rain') return '☔ ';
+  if (topRisk === 'wind') return '💨 ';
+  if (topRisk === 'heat') return '🥵 ';
+  return '';
+}
+
 // 알림은 예약할 때 본 예보로 문구를 미리 써 둔다. 알림이 울릴 때까지 오래 남아 있으면 그사이 예보가 바뀔 수 있어서,
 // 이보다 먼 알림은 날씨를 단정하지 않고 확인을 권한다. 앱을 열거나 백그라운드 갱신이 돌면 가까워진 알림을 최신 예보로 다시 쓴다.
 const FRESH_FORECAST_WINDOW_MS = 12 * 60 * 60 * 1000;
@@ -237,9 +248,9 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
       body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk),
       date: triggerDate,
       event,
-      title: isLeadTimeAlreadyPast
+      title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${isLeadTimeAlreadyPast
         ? `${event.title} 일정이 곧 시작돼요`
-        : `${event.title} · ${notificationLeadDuration(event.notificationHoursBefore)} 전`,
+        : `${event.title} · ${notificationLeadDuration(event.notificationHoursBefore)} 전`}`,
     });
     if (notificationId) notificationIds.push(notificationId);
   }

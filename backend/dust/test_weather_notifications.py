@@ -27,44 +27,48 @@ class HourBlocksTests(SimpleTestCase):
 
 
 class WeatherMorningMessageTests(SimpleTestCase):
-    def test_hazards_with_times_temperature_and_what_to_bring(self):
+    def test_title_has_main_weather_and_body_is_short(self):
         points = [point(7, temperature=12.0), point(8, label='비', rain_probability=80), point(9, label='비'),
                   point(13, wind_speed=9.4), point(14, temperature=19.0, wind_speed=8.2)]
         title, body = build_weather_morning_message('강남구', points, [])
-        self.assertEqual(title, '오늘 강남구 날씨')
-        self.assertEqual(body, '비 8~10시 · 강한 바람 13~15시\n기온 12~19°\n우산·바람막이 챙기면 좋아요')
+        self.assertEqual(title, '☔ 오늘 강남구 · 비 8~10시')
+        self.assertEqual(body, '12~19° · 우산·바람막이 챙기면 좋아요')
 
-    def test_snow_and_freezing_are_reported_separately(self):
+    def test_snow_comes_before_rain_in_title(self):
         points = [point(7, temperature=-3.0), point(8, label='눈', pty='3', temperature=-1.0), point(14, temperature=4.0)]
-        _, body = build_weather_morning_message('강남구', points, [])
-        self.assertEqual(body, '눈 8~9시\n기온 -3~4°\n두꺼운 겉옷 챙기면 좋아요\n길이 미끄러울 수 있어요')
+        title, body = build_weather_morning_message('강남구', points, [])
+        self.assertEqual(title, '❄️ 오늘 강남구 · 눈 8~9시')
+        self.assertEqual(body, '-3~4° · 두꺼운 겉옷 챙기면 좋아요')
 
-    def test_every_event_gets_its_weather_line(self):
+    def test_thunder_is_the_main_weather(self):
+        title, _ = build_weather_morning_message('강남구', [point(15, label='천둥번개')], [])
+        self.assertEqual(title, '⛈️ 오늘 강남구 · 천둥·번개 15~16시')
+
+    def test_calm_day_shows_sky(self):
+        title, body = build_weather_morning_message('강남구', [point(9, temperature=20.0), point(15, label='흐림', temperature=23.0), point(16, label='흐림', temperature=21.0)], [])
+        self.assertEqual(title, '☁️ 오늘 강남구 · 흐림')
+        self.assertEqual(body, '20~23°')
+
+    def test_big_range_and_heat(self):
+        _, body = build_weather_morning_message('강남구', [point(7, temperature=19.0), point(14, temperature=31.0)], [])
+        self.assertEqual(body, '19~31° · 겉옷·물·양산 챙기면 좋아요')
+
+    def test_events_are_one_line(self):
         points = [point(9), point(15, label='비', rain_probability=80), point(16)]
         _, body = build_weather_morning_message('강남구', points, [{'time': '09:00'}, {'time': '15:30', 'title': '병원'}])
-        self.assertIn('09:00 일정 맑음 · 18°', body)  # 날씨가 괜찮아도 일정마다 한 줄.
-        self.assertIn('15:30 일정 비 예보 · 18°', body)
+        self.assertEqual(body.splitlines()[-1], '일정 2개 중 1개 비 (15:30)')
         self.assertNotIn('병원', body)  # 일정 제목은 서버에 두지 않으므로 문구에도 쓰지 않는다.
+        _, dry = build_weather_morning_message('강남구', [point(9), point(10)], [{'time': '09:00'}, {'time': '10:00'}])
+        self.assertEqual(dry.splitlines()[-1], '일정 2개 모두 큰 날씨 변화 없어요')
 
-    def test_event_weather_covers_until_end_time(self):
+    def test_single_event_keeps_its_weather_and_end_time(self):
         points = [point(10, temperature=17.0), point(11, label='비', temperature=16.0), point(12, temperature=19.0)]
         _, body = build_weather_morning_message('강남구', points, [{'time': '10:00', 'endTime': '12:00'}])
         # 10:00에 시작해도 11시 비까지 본다. 12:00에 끝나므로 12시는 넣지 않는다.
-        self.assertIn('10:00~12:00 일정 비 예보 · 16~17°', body)
+        self.assertEqual(body.splitlines()[-1], '10:00~12:00 일정 비 예보 · 16~17°')
+        _, clear = build_weather_morning_message('강남구', [point(9)], [{'time': '09:00'}])
+        self.assertEqual(clear.splitlines()[-1], '09:00 일정 맑음 · 18°')
 
     def test_past_event_without_forecast_is_skipped(self):
         _, body = build_weather_morning_message('강남구', [point(9)], [{'time': '06:00', 'endTime': '07:00'}])
         self.assertNotIn('06:00', body)
-
-    def test_big_range_and_heat(self):
-        _, body = build_weather_morning_message('강남구', [point(7, temperature=19.0), point(14, temperature=31.0)], [])
-        self.assertEqual(body, '비·눈 예보 없음\n기온 19~31°\n겉옷·물·양산 챙기면 좋아요')
-
-    def test_thunder_tells_to_stay_inside(self):
-        _, body = build_weather_morning_message('강남구', [point(15, label='천둥번개')], [])
-        self.assertIn('천둥·번개 15~16시', body)
-        self.assertIn('천둥·번개 때는 실내에 머무세요', body)
-
-    def test_calm_day_is_short(self):
-        _, body = build_weather_morning_message('강남구', [point(9, temperature=20.0), point(15, temperature=23.0)], [])
-        self.assertEqual(body, '비·눈 예보 없음\n기온 20~23°')

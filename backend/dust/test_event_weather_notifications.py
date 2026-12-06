@@ -40,7 +40,7 @@ class EventWeatherChangeTests(TestCase):
         self.assertEqual(self.sent, [])
         self.run_with(points(10, rainy={15}), at(9, 16))
         self.assertEqual(len(self.sent), 1)
-        self.assertEqual(self.sent[0][0], "일정 날씨가 바뀌었어요 · 대신동")
+        self.assertEqual(self.sent[0][0], "☔ 일정 날씨가 바뀌었어요 · 대신동")
         self.assertIn("내일 14:00 일정에 비 예보가 새로 생겼어요", self.sent[0][1])
         self.run_with(points(10, rainy={15}), at(9, 17))
         self.assertEqual(len(self.sent), 1)
@@ -85,7 +85,7 @@ class WeeklyEventWeatherTests(TestCase):
 
     def test_sunday_evening_summary_counts_wet_events(self):
         self.run_at(at(8, 20, 45))
-        self.assertEqual(self.sent, [("이번 주 일정 날씨 · 대신동", "일정 3개 중 2개가 비·눈 오는 날이에요.\n화 14:00 비 · 토 10:00 비")])
+        self.assertEqual(self.sent, [("☔ 이번 주 일정 날씨 · 대신동", "일정 3개 중 2개가 비·눈 오는 날이에요.\n화 14:00 비 · 토 10:00 비")])
 
     def test_sends_once_a_week_and_only_on_sunday_evening(self):
         self.run_at(at(8, 19, 45))
