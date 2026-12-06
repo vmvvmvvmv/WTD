@@ -26,6 +26,12 @@ _WEATHER_WORDS = re.compile(
     r"(?<![가-힣])(?:비|눈)(?=$|[\s,.…·'\"‘’“”!?]|가|는|이|와|과|도|로|에|소식|구름)"
 )
 
+# 날씨 낱말이 있어도 오늘 날씨와 상관없는 정책·행정·업계 기사('미세먼지 저감 대책', '한파 특수 매출')는 뺀다.
+_OFF_TOPIC_WORDS = re.compile(
+    r"대책|정책|예산|사업|추진|협약|MOU|조례|의회|의원|공모|선정|관리제|간담회|캠페인|개최|시상|"
+    r"출시|매출|주가|관련주|업계|기업|특수|마케팅|할인|판매|수혜|신제품"
+)
+
 
 # 기사 대표 사진: 네이버 검색 결과에는 사진이 없어서 기사 페이지의 og:image를 읽는다.
 _OG_IMAGE = re.compile(r"""<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>""", re.I)
@@ -109,7 +115,7 @@ def _news_item(item):
         return None
     title = _clean(item.get("title"))
     link = str(item.get("link") or item.get("originallink") or "")
-    if not title or not link.startswith("http") or not _WEATHER_WORDS.search(title):
+    if not title or not link.startswith("http") or not _WEATHER_WORDS.search(title) or _OFF_TOPIC_WORDS.search(title):
         return None
     original = str(item.get("originallink") or link)
     host = urlparse(original).netloc.removeprefix("www.")

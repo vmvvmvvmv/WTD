@@ -42,8 +42,10 @@ class WeatherNewsTests(TestCase):
         self.assertGreater(news._news_score(local, now), news._news_score({**local, "imageUrl": ""}, now))
 
     def test_keeps_only_titles_with_weather_words(self):
-        kept = ["잦은 비에 우박까지", "내일 눈 소식", "전북환경청, 미세먼지 계절관리제", "비 그치고 기온 뚝", "강원 한파특보"]
-        dropped = ["[AI야 나랑 놀자] 믿을 수 있는 비서", "사천, 녹색쌈지숲 조성 완료", "눈길 끄는 신제품", "\"관측 이래 최악\" 3000억 지원"]
+        kept = ["잦은 비에 우박까지", "내일 눈 소식", "비 그치고 기온 뚝", "강원 한파특보", "주말 미세먼지 '나쁨'…외출 땐 마스크"]
+        dropped = ["[AI야 나랑 놀자] 믿을 수 있는 비서", "사천, 녹색쌈지숲 조성 완료", "눈길 끄는 신제품", "\"관측 이래 최악\" 3000억 지원",
+                   # 날씨 낱말은 있지만 정책·업계 기사
+                   "전북환경청, 미세먼지 계절관리제", "부산시, 미세먼지 저감 대책 추진", "한파 특수에 패딩 매출 껑충", "폭염 관련주 강세"]
         for title in kept:
             self.assertIsNotNone(news._news_item(_raw(title, "Sat, 06 Dec 2026 09:00:00 +0900")), title)
         for title in dropped:
