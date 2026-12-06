@@ -1,28 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, type ImageStyle, type StyleProp } from 'react-native';
+import { type StyleProp, View, type ViewStyle } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+
+import { flatIconSvg } from './flatIcons';
 
 export type WeatherIconKind = 'clear' | 'partlyCloudy' | 'cloudy' | 'rain' | 'snow' | 'wind' | 'thunder' | 'unknown';
-
-export const WEATHER_ICON_SOURCES = {
-  clear: require('../../../assets/icons/weather-clear.png'),
-  partlyCloudy: require('../../../assets/icons/weather-partly-cloudy.png'),
-  cloudy: require('../../../assets/icons/weather-cloudy.png'),
-  rain: require('../../../assets/icons/weather-rain.png'),
-  snow: require('../../../assets/icons/weather-snow.png'),
-  wind: require('../../../assets/icons/weather-wind.png'),
-  thunder: require('../../../assets/icons/weather-thunder.png'),
-} as const;
-
-// Visible artwork bounds in each 256px PNG canvas (alpha > 32).
-const WEATHER_ICON_BOUNDS = {
-  clear: [61, 61, 196, 196],
-  partlyCloudy: [41, 41, 229, 196],
-  cloudy: [46, 77, 221, 174],
-  rain: [46, 77, 221, 228],
-  snow: [46, 77, 221, 237],
-  wind: [30, 77, 221, 235],
-  thunder: [46, 77, 221, 244],
-} as const satisfies Record<keyof typeof WEATHER_ICON_SOURCES, readonly [number, number, number, number]>;
 
 const WEATHER_ICON_LABELS: Record<WeatherIconKind, string> = {
   clear: '맑음',
@@ -56,25 +38,20 @@ export function WeatherIcon({
   accessibilityLabel?: string;
   kind: WeatherIconKind;
   size?: number;
-  style?: StyleProp<ImageStyle>;
+  style?: StyleProp<ViewStyle>;
 }) {
   if (kind === 'unknown') {
     return <Ionicons color="#B7C0CC" name="time-outline" size={size} />;
   }
 
-  const [left, top, right, bottom] = WEATHER_ICON_BOUNDS[kind];
-  const scale = (256 * 0.94) / Math.max(right - left, bottom - top);
-  const translateX = ((128 - (left + right) / 2) / 256) * size * scale;
-  const translateY = ((128 - (top + bottom) / 2) / 256) * size * scale;
-
+  // 그림은 flatIcons.ts(홈 배너·위젯과 같은 납작한 스타일).
   return (
-    <Image
+    <View
       accessibilityLabel={accessibilityLabel ?? WEATHER_ICON_LABELS[kind]}
       accessible={!!accessibilityLabel}
-      fadeDuration={0}
-      resizeMode="contain"
-      source={WEATHER_ICON_SOURCES[kind]}
-      style={[{ flexShrink: 0, width: size, height: size, transform: [{ translateX }, { translateY }, { scale }] }, style]}
-    />
+      style={[{ flexShrink: 0, height: size, width: size }, style]}
+    >
+      <SvgXml height={size} width={size} xml={flatIconSvg(kind)} />
+    </View>
   );
 }
