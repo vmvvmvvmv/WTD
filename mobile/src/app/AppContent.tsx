@@ -236,10 +236,15 @@ export function AppContent() {
   };
 
   // 홈에서 지역 검색 패널을 열고, 필요하면 측정소 목록을 먼저 불러옵니다.
+  // 열려 있을 때 다시 누르면 취소: 닫고 입력한 글자도 지운다.
   const openHomeRegionSearch = () => {
-    const willOpen = !showHomeRegionSearch;
-    if (willOpen) mainScrollRef.current?.scrollTo({ animated: false, y: 0 });
-    setShowHomeRegionSearch(willOpen);
+    if (showHomeRegionSearch) {
+      Keyboard.dismiss();
+      closeHomeRegionPanels();
+      return;
+    }
+    mainScrollRef.current?.scrollTo({ animated: false, y: 0 });
+    setShowHomeRegionSearch(true);
     setShowFavoritePicker(false);
     if (stationItems.length === 0) loadStations();
   };
@@ -523,7 +528,6 @@ export function AppContent() {
             />
             {showHomeRegionSearch && (
               <HomeRegionSearchPanel
-                onClose={closeHomeRegionPanels}
                 themeColor={topThemeColor}
                 favoriteRegions={favoriteRegions}
                 gpsRegion={gpsRegion}

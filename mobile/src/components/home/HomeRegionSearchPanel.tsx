@@ -16,7 +16,6 @@ type Props = {
   isLoadingStations: boolean;
   isSearching: boolean;
   onApplyRegion: (region: RegionState, message: string) => void;
-  onClose: () => void;
   onChangeText: (value: string) => void;
   onSelectResult: (result: RegionSearchResult) => void;
   onToggleFavorite: (station: StationDustItem) => void;
@@ -35,7 +34,6 @@ export function HomeRegionSearchPanel({
   isLoadingStations,
   isSearching,
   onApplyRegion,
-  onClose,
   onChangeText,
   onSelectResult,
   onToggleFavorite,
@@ -77,9 +75,6 @@ export function HomeRegionSearchPanel({
               </Pressable>
             )}
           </View>
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onClose} style={({ pressed }) => pressed && styles.pressedFeedback}>
-            <Text style={styles.homeRegionSearchCancel}>취소</Text>
-          </Pressable>
         </View>
       </View>
       <View style={styles.homeRegionSearchBody}>

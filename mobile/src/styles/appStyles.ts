@@ -58,7 +58,6 @@ const appStyles = StyleSheet.create({
   // 날씨 색 입력 줄: 헤더 바로 밑에 붙어 장면이 끊기지 않게 좌우를 패널 밖까지 칠한다.
   homeRegionSearchTop: { marginHorizontal: -18, paddingBottom: 14, paddingHorizontal: 18, paddingTop: 2 },
   homeRegionSearchTopRow: { alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: 8 },
-  homeRegionSearchCancel: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   homeRegionSearchInputRow: { alignItems: 'center', backgroundColor: '#FFFFFF', flex: 1, flexDirection: 'row', minHeight: 46, ...handDrawnControlShape },
   homeRegionSearchInput: { color: textColors.primary, flex: 1, fontSize: 14, fontWeight: '600', minHeight: 44, paddingHorizontal: 12, paddingVertical: 0 },
   homeRegionSearchGpsButton: { alignItems: 'center', height: 38, justifyContent: 'center', marginRight: 4, width: 44 },
