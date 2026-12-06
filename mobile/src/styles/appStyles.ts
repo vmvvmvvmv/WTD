@@ -52,7 +52,9 @@ const appStyles = StyleSheet.create({
   favoritePickerIcon: { textAlign: 'center', width: 22 },
   favoritePickerIconBox: { alignItems: 'center', width: 22 },
   favoritePickerRemoveButton: { alignItems: 'center', height: 40, justifyContent: 'center', marginRight: -10, width: 40 },
-  homeRegionSearchPanel: { backgroundColor: bauhausColors.white, paddingHorizontal: 18 },
+  homeRegionSearchPanel: { paddingHorizontal: 18 },
+  // 검색 결과·안내 영역만 흰 바탕(비어 있으면 높이 0).
+  homeRegionSearchBody: { backgroundColor: bauhausColors.white, marginHorizontal: -18, paddingHorizontal: 18 },
   // 날씨 색 입력 줄: 헤더 바로 밑에 붙어 장면이 끊기지 않게 좌우를 패널 밖까지 칠한다.
   homeRegionSearchTop: { marginHorizontal: -18, paddingBottom: 14, paddingHorizontal: 18, paddingTop: 2 },
   homeRegionSearchTopRow: { alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: 8 },

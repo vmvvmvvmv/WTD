@@ -48,6 +48,8 @@ export function HomeRegionSearchPanel({
   const isGpsSelected = !!gpsRegion && isSameRegion(gpsRegion, selectedRegion);
   const submitSearch = useSubmitTopResult(suggestions, isSearching, searchText, onSelectResult);
   return (
+    // 바깥 줄은 날씨 색으로 고정하고 안쪽만 페이드한다. 안쪽이 투명할 때 뒤의 밝은 바탕이 비쳐 흰색이 번쩍였다.
+    <View style={{ backgroundColor: themeColor }}>
     <Animated.View style={[styles.homeRegionSearchPanel, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
       <View style={[styles.homeRegionSearchTop, { backgroundColor: themeColor }]}>
         <Text style={[styles.favoritePickerTitle, { color: 'rgba(255,255,255,0.78)' }]}>지역 검색</Text>
@@ -80,6 +82,7 @@ export function HomeRegionSearchPanel({
           </Pressable>
         </View>
       </View>
+      <View style={styles.homeRegionSearchBody}>
       {isLoadingStations && (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={accentTone} />
@@ -128,6 +131,8 @@ export function HomeRegionSearchPanel({
           })}
         </View>
       )}
+      </View>
     </Animated.View>
+    </View>
   );
 }
