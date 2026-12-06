@@ -323,7 +323,7 @@ export function CalendarEventEditor({
       <View style={styles.calendarSheetBackdrop}>
         <View style={[styles.calendarEditorHeader, { minHeight: 64 + insets.top, paddingTop: Math.max(12, insets.top) }]}>
           <Pressable accessibilityLabel="일정 입력 닫기" onPress={onClose} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
-            <Ionicons color="#141821" name="close" size={32} />
+            <Ionicons color="#1E2350" name="close" size={32} />
           </Pressable>
           <Text style={styles.calendarEditorHeaderTitle}>일정</Text>
           <View style={styles.calendarEditorHeaderButton} />
@@ -494,7 +494,7 @@ export function CalendarEventEditor({
           <View style={styles.calendarMapPickerBackdrop}>
             <View style={[styles.calendarMapPickerHeader, { paddingTop: Math.max(12, insets.top) }]}>
               <Pressable accessibilityLabel="지도 선택 닫기" onPress={() => setIsMapPickerOpen(false)} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
-                <Ionicons color="#141821" name="close" size={30} />
+                <Ionicons color="#1E2350" name="close" size={30} />
               </Pressable>
               <View style={styles.calendarMapPickerTitleGroup}>
                 <Text style={styles.calendarEditorHeaderTitle}>지도에서 선택</Text>
