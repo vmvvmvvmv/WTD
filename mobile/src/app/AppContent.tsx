@@ -102,6 +102,7 @@ export function AppContent() {
     currentItem,
     error,
     hourlyItems,
+    todayDustItems,
     isRefreshingCurrent,
     loadCurrentDust,
     loadDashboard,
@@ -589,6 +590,7 @@ export function AppContent() {
             sensitiveMode={outfitSettings.sensitiveMode}
             mapPreviewUrl={homeMapPreviewUrl}
             hourlyItems={hourlyItems}
+            todayDustItems={todayDustItems}
             weatherHourlyItems={weatherHourlyItems}
             weatherMidTermItems={weatherMidTermItems}
             weatherTodayPastItems={weatherTodayPastItems}

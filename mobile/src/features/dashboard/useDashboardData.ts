@@ -33,6 +33,7 @@ export function useDashboardData({
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [pastItems, setPastItems] = useState<PastDustItem[]>([]);
   const [hourlyItems, setHourlyItems] = useState<HourlyDustItem[]>([]);
+  const [todayDustItems, setTodayDustItems] = useState<HourlyDustItem[]>([]);
   const [weatherHourlyItems, setWeatherHourlyItems] = useState<WeatherHourlyItem[]>([]);
   const [weatherTodayPastItems, setWeatherTodayPastItems] = useState<WeatherHourlyItem[]>([]);
   const [weatherForecastResolved, setWeatherForecastResolved] = useState(false);
@@ -59,6 +60,7 @@ export function useDashboardData({
     setPrediction(null);
     setPastItems([]);
     setHourlyItems([]);
+    setTodayDustItems([]);
     setWeather(null);
     setYesterdayWeather(null);
     setWeatherHourlyItems([]);
@@ -143,6 +145,7 @@ export function useDashboardData({
       setPrediction(dust.prediction);
       setPastItems(dust.pastItems);
       setHourlyItems(dust.hourlyItems);
+      setTodayDustItems(dust.todayDustItems);
       setCurrentItem(dust.currentItem);
       onSettledRef.current();
 
@@ -217,6 +220,7 @@ export function useDashboardData({
     loadDashboard,
     pastItems,
     prediction,
+    todayDustItems,
     weather,
     weatherHourlyItems,
     weatherForecastResolved,

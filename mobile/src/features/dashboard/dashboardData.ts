@@ -122,6 +122,13 @@ export function findStationForWeather(stations: StationDustItem[], region: Regio
   ));
 }
 
+// 오늘 최저·최고용: 오늘 지난 측정값 전부 + 오늘 남은 예측. (hourlyItems는 지금 값 하나와 예측만 남겨서 따로 만든다.)
+export function buildTodayDustItems(hourlyData: HourlyDustResponse, todayDateLabel: string): HourlyDustItem[] {
+  const stored = Array.isArray(hourlyData?.items) ? hourlyData.items as HourlyDustItem[] : [];
+  const forecast = Array.isArray(hourlyData?.forecastItems) ? hourlyData.forecastItems as HourlyDustItem[] : [];
+  return [...stored, ...forecast].filter((item) => (item.date || item.measuredAt?.slice(0, 10)) === todayDateLabel);
+}
+
 export function buildDashboardHourlyItems(
   hourlyData: HourlyDustResponse,
   currentItem: CurrentDustItem | null,

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
-import type { PastDustItem } from '../../types/dust';
+import type { HourlyDustItem, PastDustItem } from '../../types/dust';
 import type { WeatherHourlyItem, WeatherState } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { addDays, toIsoDate } from '../../utils/date';
@@ -38,6 +38,7 @@ export function HomeHeroBanner({
   currentPm10,
   currentPm25,
   dataResolved = true,
+  dustHourlyItems = [],
   loadFailed,
   loading,
   pastItems,
@@ -53,6 +54,7 @@ export function HomeHeroBanner({
   currentPm25?: number;
   // 첫 불러오기가 끝났는지. 끝나기 전 빈 값은 '불러오는 중'(게이지가 돌아감), 끝난 뒤 빈 값은 '자료 없음'.
   dataResolved?: boolean;
+  dustHourlyItems?: HourlyDustItem[];
   loadFailed: boolean;
   loading: boolean;
   pastItems: PastDustItem[];
@@ -139,6 +141,8 @@ export function HomeHeroBanner({
     gaugeSize: infoGaugeSize,
     pastItems,
     todayDateLabel,
+    todayDustItems: dustHourlyItems,
+    todayTemperatures: forecastDays[0]?.temperatures,
     weather: peekForecast && weather
       ? { ...weather, label: peekForecast.label, rainMm: peekForecast.rainMm, temperature: peekForecast.temperature }
       : weather,
@@ -153,7 +157,9 @@ export function HomeHeroBanner({
     if (slide.label === '기온') return { ...slide, comparison: comparedToNow(peekForecast.temperature, weather?.temperature, '°', 0) };
     if (slide.label === '강수량') return { ...slide, comparison: comparedToNow(peekForecast.rainMm, weather?.rainMm, 'mm', 1) };
     return { ...slide, title: `${slide.title} · 지금` };
-  }), [currentO3, currentPm10, currentPm25, dataResolved, infoGaugeSize, loadFailed, pastItems, peekForecast, todayDateLabel, weather, yesterdayWeather]);
+  // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, todayDateLabel, weather, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);

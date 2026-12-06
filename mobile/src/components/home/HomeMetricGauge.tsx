@@ -170,7 +170,7 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
   );
 }
 
-export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, progress, revealed, slideHeight, status, title, tone, unit, value, width }: {
+export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, progress, revealed, slideHeight, status, title, todayRange, tone, unit, value, width }: {
   animate: boolean;
   pending?: boolean;
   revealed: boolean;
@@ -181,6 +181,7 @@ export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, pr
   slideHeight: number;
   status: string;
   title: string;
+  todayRange?: string;
   tone: string;
   unit: string;
   value: string;
@@ -198,7 +199,9 @@ export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, pr
           <View style={[styles.homeSplitGaugeStatusDot, { backgroundColor: tone, borderColor: ink.main }]} />
           <Text maxFontSizeMultiplier={1.2} style={[styles.homeSplitGaugeStatus, { color: ink.main }]}>{status}</Text>
         </View>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.homeInfoSlideComparison, { color: ink.sub }]}>{comparison}</Text>
+        {/* 오늘 최저·최고가 있으면 어제 비교는 한 줄로 줄이고 그 아래에 붙인다. */}
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={todayRange ? 1 : 2} style={[styles.homeInfoSlideComparison, { color: ink.sub }]}>{comparison}</Text>
+        {!!todayRange && <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.homeInfoSlideRange, { color: ink.sub }]}>{todayRange}</Text>}
       </View>
     </View>
   );

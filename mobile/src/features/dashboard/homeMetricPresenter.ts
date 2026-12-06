@@ -1,4 +1,4 @@
-import type { PastDustItem } from '../../types/dust';
+import type { HourlyDustItem, PastDustItem } from '../../types/dust';
 import type { WeatherState } from '../../types/weather';
 import { semanticColors } from '../../theme/semanticColors';
 import { toNumber } from '../../utils/format';
@@ -11,6 +11,8 @@ export type HomeMetricSlide = {
   progress: number;
   status: string;
   title: string;
+  // '오늘 최저 14° · 최고 20°'. 오늘 값이 둘 이상 있을 때만.
+  todayRange?: string;
   tone: string;
   unit: string;
   value: string;
@@ -23,6 +25,9 @@ type BuildHomeMetricSlidesInput = {
   gaugeSize: number;
   pastItems: PastDustItem[];
   todayDateLabel: string;
+  // 오늘 시간별 기온(지난 실측 + 남은 예보), 오늘 시간별 미세먼지(측정 + 예측).
+  todayDustItems?: HourlyDustItem[];
+  todayTemperatures?: number[];
   weather?: WeatherState | null;
   yesterdayWeather?: WeatherState | null;
 };
@@ -61,7 +66,28 @@ function yesterdayComparison(current: number | undefined, yesterday: number | un
   return `어제보다 ${roundedDifference}${unit} ${difference > 0 ? '높아요' : '낮아요'}`;
 }
 
-export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, todayDateLabel, weather, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
+// 오늘 최저·최고 문구. 미세먼지처럼 시각이 중요한 값은 최고일 때 시각을 붙인다.
+export function todayRangeText(points: { hour?: number; value: number }[], unit: string) {
+  if (points.length < 2) return undefined;
+  const low = points.reduce((best, point) => (point.value < best.value ? point : best));
+  const high = points.reduce((best, point) => (point.value > best.value ? point : best));
+  const highHour = high.hour === undefined ? '' : ` (${high.hour}시)`;
+  return `오늘 최저 ${Math.round(low.value)}${unit} · 최고 ${Math.round(high.value)}${unit}${highHour}`;
+}
+
+function todayDustPoints(items: HourlyDustItem[], todayDateLabel: string, key: 'pm10Value' | 'pm25Value') {
+  const byHour = new Map<number, number>();
+  items.forEach((item) => {
+    const date = item.date || item.measuredAt?.slice(0, 10);
+    const hour = Number(item.hour?.slice(0, 2) || item.measuredAt?.slice(11, 13));
+    const value = toNumber(item[key]);
+    // 같은 시각에 측정과 예측이 함께 있으면 먼저 온 것(측정)을 쓴다.
+    if (date === todayDateLabel && Number.isFinite(hour) && typeof value === 'number' && !byHour.has(hour)) byHour.set(hour, value);
+  });
+  return [...byHour].map(([hour, value]) => ({ hour, value }));
+}
+
+export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, todayDateLabel, todayDustItems = [], todayTemperatures = [], weather, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
   const yesterdayDate = new Date(`${todayDateLabel}T12:00:00`);
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
   const yesterdayDateKey = [yesterdayDate.getFullYear(), String(yesterdayDate.getMonth() + 1).padStart(2, '0'), String(yesterdayDate.getDate()).padStart(2, '0')].join('');
@@ -77,12 +103,12 @@ export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gau
   const pm25 = getAirQualityMeta('pm25', currentPm25);
   const o3 = getAirQualityMeta('o3', currentO3);
   return [
-    { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), gaugeSize, label: '기온', progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
+    { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), gaugeSize, label: '기온', todayRange: todayRangeText(todayTemperatures.map((value) => ({ value })), '°'), progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
     { comparison: yesterdayComparison(weather?.humidity, yesterdayWeather?.humidity, '%p'), gaugeSize, label: '습도', progress: gaugeProgress(weather?.humidity, 100), status: humidity.status, title: '습도', tone: humidity.tone, unit: '%', value: metricValue(weather?.humidity, 0) },
     { comparison: yesterdayComparison(weather?.windSpeed, yesterdayWeather?.windSpeed, 'm/s', 1), gaugeSize, label: '풍속', progress: gaugeProgress(weather?.windSpeed, 20), status: wind.status, title: '풍속', tone: wind.tone, unit: 'm/s', value: metricValue(weather?.windSpeed, 1) },
     { comparison: yesterdayComparison(weather?.rainMm, yesterdayWeather?.rainMm, 'mm', 1), gaugeSize, label: '강수량', progress: gaugeProgress(weather?.rainMm, 20), status: rain.status, title: '강수량', tone: rain.tone, unit: 'mm', value: metricValue(weather?.rainMm, 1) },
-    { comparison: yesterdayComparison(currentPm10, yesterdayPm10, '㎍/m³'), gaugeSize, label: 'PM10', progress: gaugeProgress(currentPm10, 150), status: pm10.label, title: '미세먼지', tone: pm10.tone, unit: 'µg/m³', value: metricValue(currentPm10, 0) },
-    { comparison: yesterdayComparison(currentPm25, yesterdayPm25, '㎍/m³'), gaugeSize, label: 'PM2.5', progress: gaugeProgress(currentPm25, 75), status: pm25.label, title: '초미세먼지', tone: pm25.tone, unit: 'µg/m³', value: metricValue(currentPm25, 0) },
+    { comparison: yesterdayComparison(currentPm10, yesterdayPm10, '㎍/m³'), gaugeSize, label: 'PM10', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm10Value'), ''), progress: gaugeProgress(currentPm10, 150), status: pm10.label, title: '미세먼지', tone: pm10.tone, unit: 'µg/m³', value: metricValue(currentPm10, 0) },
+    { comparison: yesterdayComparison(currentPm25, yesterdayPm25, '㎍/m³'), gaugeSize, label: 'PM2.5', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm25Value'), ''), progress: gaugeProgress(currentPm25, 75), status: pm25.label, title: '초미세먼지', tone: pm25.tone, unit: 'µg/m³', value: metricValue(currentPm25, 0) },
     { comparison: yesterdayComparison(currentO3, yesterdayO3, 'ppm', 3), gaugeSize, label: 'O3', progress: gaugeProgress(currentO3, 0.15), status: o3.label, title: '오존', tone: o3.tone, unit: 'ppm', value: metricValue(currentO3, 3) },
   ];
 }

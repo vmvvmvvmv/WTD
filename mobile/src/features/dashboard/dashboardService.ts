@@ -6,7 +6,7 @@ import { addDays, toCompactDate } from '../../utils/date';
 import { normalizeLatLng } from '../../utils/geo';
 import { loadStoredWeather } from '../weather/weatherData';
 import { loadStationCache, saveStationCache } from '../stations/stationCache';
-import { buildDashboardHourlyItems, findStationForWeather } from './dashboardData';
+import { buildDashboardHourlyItems, buildTodayDustItems, findStationForWeather } from './dashboardData';
 import type { DashboardCacheSnapshot } from './dashboardCache';
 
 export async function fetchDashboardDust(region: RegionState, todayDateLabel: string, cached: DashboardCacheSnapshot | null) {
@@ -35,6 +35,7 @@ export async function fetchDashboardDust(region: RegionState, todayDateLabel: st
     hourlyItems: hourlyData
       ? buildDashboardHourlyItems(hourlyData, currentItem, todayDateLabel)
       : cached?.hourlyItems ?? buildDashboardHourlyItems(null, currentItem, todayDateLabel),
+    todayDustItems: hourlyData ? buildTodayDustItems(hourlyData, todayDateLabel) : [],
     pastItems: (pastData?.items as PastDustItem[] | undefined) ?? cached?.pastItems ?? [],
     prediction: predictionRaw
       ? normalizePredictionResponse(predictionRaw, region.city, region.region)
