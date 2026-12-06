@@ -449,7 +449,7 @@ export function AppContent() {
       <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={[]}>
         <StatusBar style="light" />
         {themedStatusArea}
-        <ScreenTransition transitionKey="calendar">
+        <ScreenTransition topColor={topThemeColor} transitionKey="calendar">
         <View style={[styles.screen, styles.calendarOnlyScreen]}>
           <View style={styles.tabPageContent}>
             <CalendarPanel
@@ -498,7 +498,7 @@ export function AppContent() {
         keyboardVerticalOffset={0}
         style={styles.keyboardAvoidingRoot}
       >
-      <ScreenTransition transitionKey={activeTab}>
+      <ScreenTransition topColor={topThemeColor} transitionKey={activeTab}>
       <ScrollView
         key={activeTab}
         ref={mainScrollRef}
