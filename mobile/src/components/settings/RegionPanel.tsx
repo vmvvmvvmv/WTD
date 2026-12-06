@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
@@ -80,7 +80,7 @@ export function RegionPanel({
             <>
               <AppActionIcon name="location" size={24} />
               <Text style={[styles.locationButtonText, { color: accentTone }]}>{'현재 위치로 지역 설정'}</Text>
-              <Ionicons color={accentTone} name="chevron-forward" size={17} />
+              <DoodleIcon name="chevron-forward" size={17} />
             </>
           )}
         </Pressable>
@@ -129,7 +129,7 @@ export function RegionPanel({
       <View style={styles.settingsSection}>
         <View style={styles.settingsSectionHeader}>
           <View style={styles.settingsSectionIcon}>
-            <Ionicons color={accentTone} name="heart-outline" size={24} />
+            <DoodleIcon name="heart-outline" size={24} />
           </View>
           <View style={styles.settingsSectionTitleGroup}>
             <Text style={styles.settingsSectionTitle}>건강</Text>
@@ -249,7 +249,7 @@ export function RegionPanel({
                   onPress={() => setFavoritePageIndex((page) => Math.max(0, page - 1))}
                   style={({ pressed }) => [styles.settingsPagerButton, pressed && canGoPrevFavoritePage && styles.pressedFeedback]}
                 >
-                  <Ionicons accessibilityLabel="이전 즐겨찾기" color={canGoPrevFavoritePage ? accentTone : textColors.disabled} name="chevron-back" size={20} />
+                  <DoodleIcon accessibilityLabel="이전 즐겨찾기" color={canGoPrevFavoritePage ? undefined : textColors.disabled} name="chevron-back" size={20} />
                 </Pressable>
                 <Text style={styles.favoritePagerText}>{currentFavoritePage + 1} / {favoritePageCount}</Text>
                 <Pressable
@@ -257,7 +257,7 @@ export function RegionPanel({
                   onPress={() => setFavoritePageIndex((page) => Math.min(favoritePageCount - 1, page + 1))}
                   style={({ pressed }) => [styles.settingsPagerButton, pressed && canGoNextFavoritePage && styles.pressedFeedback]}
                 >
-                  <Ionicons accessibilityLabel="다음 즐겨찾기" color={canGoNextFavoritePage ? accentTone : textColors.disabled} name="chevron-forward" size={20} />
+                  <DoodleIcon accessibilityLabel="다음 즐겨찾기" color={canGoNextFavoritePage ? undefined : textColors.disabled} name="chevron-forward" size={20} />
                 </Pressable>
               </View>
             )}
@@ -268,7 +268,7 @@ export function RegionPanel({
       <View style={styles.settingsSection}>
         <View style={styles.settingsSectionHeader}>
           <View style={styles.settingsSectionIcon}>
-            <Ionicons color={accentTone} name="information-circle" size={24} />
+            <DoodleIcon name="information-circle" size={24} />
           </View>
           <View style={styles.settingsSectionTitleGroup}>
             <Text style={styles.settingsSectionTitle}>앱 정보</Text>

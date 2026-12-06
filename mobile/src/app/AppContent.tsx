@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../components/shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -549,7 +549,7 @@ export function AppContent() {
             <View>
               <Text style={[styles.tabPageTitle, { color: '#FFFFFF' }]}>설정</Text>
             </View>
-            <Ionicons color="#FFFFFF" name="options-outline" size={24} />
+            <DoodleIcon color="#FFFFFF" name="options-outline" size={24} />
           </View>
         )}
         {activeTab === 'home' && (
