@@ -13,6 +13,8 @@ export type CalendarRiskResult = {
   badge: string;
   basis: string;
   desc: string;
+  // 카드를 접었을 때 보이는 한 줄(가장 중요한 조언). 없으면 desc 첫 줄.
+  summary?: string;
   icon: 'home-outline' | 'bus-outline' | 'walk-outline' | 'alert-circle-outline';
   level: CalendarRiskLevel;
   pm10?: number;
@@ -576,42 +578,30 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
     : undefined;
   const activityNote = event.activityType === 'transit' ? '출발 전에 이동 시간을 확인해 주세요.' : '';
   const sensitiveNote = event.sensitive ? '대기질에 민감하다면 조금 더 조심하면 좋아요.' : '';
-  const desc = level === 'unknown'
-    ? buildAdviceLines([COPY.noForecast])
+  const specificNotes = [thunderNote, coldOrSnowNote, rainNote, heatNote, windNote].filter((note): note is string => !!note);
+  const adviceItems = (level === 'unknown'
+    ? [COPY.noForecast]
     : level === 'good'
-      ? buildAdviceLines([
-        COPY.fine,
-        activityNote.trim() || undefined,
-        sensitiveNote.trim() || undefined,
-      ])
-      : level === 'bad'
-        ? buildAdviceLines([
-          `${reasonText} 때문에 나가기 전에 준비물을 확인해 주세요.`,
-          thunderNote,
-          heatNote,
-          rainNote,
-          rainFreeNote,
-          coldOrSnowNote,
-          windNote,
-          activityNote.trim() || undefined,
-          sensitiveNote.trim() || undefined,
-        ])
-        : buildAdviceLines([
-          `${reasonText} 때문에 외출 시간이나 준비물을 조정해 보세요.`,
-          thunderNote,
-          heatNote,
-          rainNote,
-          rainFreeNote,
-          coldOrSnowNote,
-          windNote,
-          activityNote.trim() || undefined,
-          sensitiveNote.trim() || undefined,
-        ]);
+      ? [COPY.fine, activityNote, sensitiveNote]
+      : [
+        // 이유 문장은 구체적인 조언(우산·바람막이 등)이 없을 때만. 있으면 같은 말이 두 번 나온다.
+        specificNotes.length > 0 ? undefined : level === 'bad'
+          ? `${reasonText} 때문에 나가기 전에 준비물을 확인해 주세요.`
+          : `${reasonText} 때문에 외출 시간이나 준비물을 조정해 보세요.`,
+        ...specificNotes,
+        rainFreeNote,
+        activityNote,
+        sensitiveNote,
+      ]).filter((line): line is string => !!line);
+  const desc = buildAdviceLines(adviceItems);
+  // 접힌 카드에 보일 한 줄: 문장 사이 줄바꿈은 띄어쓰기로.
+  const summary = (adviceItems[0] ?? '').replace(/\n/g, ' ');
 
   return {
     ...meta,
     basis,
     desc,
+    summary,
     icon: activityIcon(event),
     level,
     pm10,

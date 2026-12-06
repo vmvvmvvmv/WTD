@@ -39,6 +39,10 @@ test('uses the worst weather inside the event window and summarizes rain timing'
   assert.equal(result.rainMm, 4);
   assert.equal(result.rainTimeRange, '11:00~12:00');
   assert.match(result.desc, /우산을 챙기면 좋아요/);
+  // 구체적인 조언(우산)이 있으면 '비 때문에 … 준비물' 같은 이유 문장은 겹쳐서 넣지 않는다.
+  assert.doesNotMatch(result.desc, /준비물/);
+  // 접힌 카드에 보이는 한 줄은 가장 중요한 조언.
+  assert.equal(result.summary, '우산을 챙기면 좋아요.');
 });
 
 test('does not reuse a far-away observation or current weather for a later schedule today', () => {
