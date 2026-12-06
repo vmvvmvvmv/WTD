@@ -2,8 +2,11 @@
 import html
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
+
+import requests
 
 from dust.config import NAVER_SEARCH_CLIENT_ID, NAVER_SEARCH_CLIENT_SECRET
 from dust.external_api import public_api_get
@@ -21,6 +24,40 @@ _WEATHER_WORDS = re.compile(
     r"태풍|강풍|돌풍|황사|미세먼지|초미세먼지|대기질|오존|안개|서리|건조|체감온도|일교차|"
     r"(?<![가-힣])(?:비|눈)(?=$|[\s,.…·'\"‘’“”!?]|가|는|이|와|과|도|로|에|소식|구름)"
 )
+
+
+# 기사 대표 사진: 네이버 검색 결과에는 사진이 없어서 기사 페이지의 og:image를 읽는다.
+_OG_IMAGE = re.compile(r"""<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>""", re.I)
+_CONTENT = re.compile(r"""content=["']([^"']+)["']""", re.I)
+_IMAGE_PAGE_MAX_BYTES = 300_000
+
+
+def _article_image(url, timeout=3):
+    """기사 페이지 앞부분에서 대표 사진 주소를 찾는다. 못 찾거나 실패하면 빈 문자열."""
+    host = urlparse(url).hostname or ""
+    # 검색 결과 링크만 열지만, 내부 주소(localhost·IP)는 열지 않는다.
+    if not url.startswith(("http://", "https://")) or not host or host == "localhost" or host.replace(".", "").isdigit():
+        return ""
+    try:
+        with requests.get(url, timeout=timeout, stream=True, headers={"User-Agent": "Mozilla/5.0 (WeatherToDo news preview)"}) as response:
+            if response.status_code >= 400:
+                return ""
+            body = b""
+            for chunk in response.iter_content(16_384):
+                body += chunk
+                if len(body) >= _IMAGE_PAGE_MAX_BYTES or b"</head>" in body.lower():
+                    break
+        text = body.decode(response.encoding or "utf-8", errors="ignore")
+    except Exception:
+        return ""
+    tag = _OG_IMAGE.search(text)
+    content = _CONTENT.search(tag.group(0)) if tag else None
+    image = urljoin(url, html.unescape(content.group(1)).strip()) if content else ""
+    # 앱(안드로이드)은 http 사진을 막아서 https만 넘긴다.
+    # 기사 사진이 없을 때 언론사가 넣어 둔 로고·기본 그림은 사진 없음으로 본다.
+    if not image.startswith("https://") or re.search(r"logo|ogtag|default|noimage|no_image", image, re.I):
+        return ""
+    return image
 
 
 class NewsUnavailable(RuntimeError):
@@ -83,4 +120,9 @@ def search_weather_news(limit=10, timeout=6):
     if failures == len(WEATHER_NEWS_QUERIES):
         raise NewsUnavailable()
     items.sort(key=lambda item: item["publishedAt"], reverse=True)
-    return items[:limit]
+    items = items[:limit]
+    # 사진은 고른 기사만 동시에 읽는다(15분에 한 번, 기사당 3초 상한).
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        for item, image in zip(items, pool.map(lambda item: _article_image(item["link"]), items)):
+            item["imageUrl"] = image
+    return items
