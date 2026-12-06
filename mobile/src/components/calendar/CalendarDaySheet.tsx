@@ -34,6 +34,7 @@ import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
 import { accentTone } from '../../theme/appTheme';
+import { COPY } from '../../constants/copy';
 
 const TEXT = {
   adjust: '주의',
@@ -85,7 +86,7 @@ function eventLocationMeta(event: CalendarEvent) {
   const resolved = typeof event.locationLat === 'number' && typeof event.locationLng === 'number';
   // 검색으로 고른 가게·건물은 그 이름을, 지도·측정소로 고른 곳은 동네 이름을. 빈 문자열이면 다음 값으로 넘어갑니다.
   const selectedLocationName = (event.locationSource === 'naver_local' ? event.location : '') || event.locationRegion || event.locationCity || event.location;
-  return resolved ? `선택 장소 : ${selectedLocationName} 기준` : `입력 장소 : ${event.location} · 현재 지역 기준`;
+  return resolved ? `선택 장소: ${selectedLocationName} 기준` : `입력 장소: ${event.location} · 현재 지역 기준`;
 }
 
 function MetricChip({
@@ -223,13 +224,13 @@ export function CalendarDaySheet({
             <MetricChip icon="thermometer" label="기온" tone={bauhausColors.amber} value={`${Math.round(temperature)}°`} />
           )}
           {/* 날씨 아이콘은 일정 줄과 같은 채운 아이콘 세트를 씁니다.
-              날씨가 없을 때: 지난 날짜는 숨기고, 오늘은 불러오는 중일 수 있어 '확인 중', 앞으로 올 날은 '예보 전'. */}
+              날씨가 없을 때: 지난 날짜는 숨기고, 오늘은 불러오는 중일 수 있어 '확인 중', 앞으로 올 날은 COPY.noForecastLabel. */}
           {(!!weatherLabel || selectedDate >= todayDateLabel) && (
             <MetricChip
               weatherKind={weatherIconKind(weatherLabel)}
               label="날씨"
               tone={weatherIconKind(weatherLabel) === 'clear' ? '#F3B43F' : bauhausColors.blue}
-              value={weatherLabel || (selectedDate === todayDateLabel ? '확인 중' : '예보 전')}
+              value={weatherLabel || (selectedDate === todayDateLabel ? '확인 중' : COPY.noForecastLabel)}
             />
           )}
         </View>

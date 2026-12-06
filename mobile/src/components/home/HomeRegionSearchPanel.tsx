@@ -10,6 +10,7 @@ import { isSameRegion } from '../../features/region/regionUtils';
 import { useSubmitTopResult } from '../../features/region/useSubmitTopResult';
 import { accentTone } from '../../theme/appTheme';
 import { useSceneInk } from '../../theme/weatherTheme';
+import { COPY } from '../../constants/copy';
 
 type Props = {
   favoriteRegions: RegionState[];
@@ -62,7 +63,7 @@ export function HomeRegionSearchPanel({
               autoFocus
               value={searchText}
               onChangeText={onChangeText}
-              placeholder="장소, 주소, 지역 이름"
+              placeholder={COPY.searchPlaceholder}
               placeholderTextColor="#8a94a3"
               onSubmitEditing={submitSearch}
               returnKeyType="search"
@@ -94,7 +95,7 @@ export function HomeRegionSearchPanel({
         </View>
       )}
       {!!searchText.trim() && !isSearching && suggestions.length === 0 && !isLoadingStations && (
-        <Text style={styles.homeRegionSearchEmpty}>찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.</Text>
+        <Text style={styles.homeRegionSearchEmpty}>{COPY.searchEmpty}</Text>
       )}
       {suggestions.length > 0 && (
         // 결과는 많아야 6개라 따로 스크롤하지 않습니다. 목록 안 스크롤이 끝에 닿으면 홈 화면 전체가 같이 움직였습니다.
@@ -118,7 +119,7 @@ export function HomeRegionSearchPanel({
                   )}
                 </Pressable>
                 <Pressable
-                  accessibilityLabel={alreadyFavorite ? `${regionName} 즐겨찾기 해제` : `${regionName} 즐겨찾기 추가`}
+                  accessibilityLabel={alreadyFavorite ? `${regionName} 즐겨찾기 삭제` : `${regionName} 즐겨찾기 추가`}
                   onPress={() => onToggleFavorite(station)}
                   style={({ pressed }) => [styles.homeRegionSuggestionStarButton, pressed && styles.pressedFeedback]}
                 >

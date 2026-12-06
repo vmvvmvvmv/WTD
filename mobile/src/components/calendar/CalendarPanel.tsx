@@ -479,10 +479,10 @@ export function CalendarPanel({
           style={styles.calendarUndoToast}
         >
           <Text numberOfLines={1} style={[styles.calendarUndoText, { flexShrink: 1 }]}>
-            {removedNotice.events.length > 1 ? `일정 ${removedNotice.events.length}개를 지웠어요` : `'${removedNotice.events[0]?.title ?? ''}' 지웠어요`}
+            {removedNotice.events.length > 1 ? `일정 ${removedNotice.events.length}개를 삭제했어요` : `'${removedNotice.events[0]?.title ?? ''}' 삭제했어요`}
           </Text>
           <Pressable
-            accessibilityLabel="지운 일정 되돌리기"
+            accessibilityLabel="삭제한 일정 되돌리기"
             accessibilityRole="button"
             hitSlop={10}
             onPress={() => {

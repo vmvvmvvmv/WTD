@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
+import { COPY } from '../constants/copy';
 
 export type CalendarNotificationRisk = {
   pm10?: number;
@@ -163,18 +164,18 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   const topRisk = notificationRiskKinds(risk)[0];
   if (topRisk === 'coldSnow') {
     const body = isSnowExpectedForNotification(risk)
-      ? '눈 예보가 있어요. 따뜻한 겉옷과 미끄럽지 않은 신발을 챙기세요.'
-      : '기온이 낮아요. 따뜻한 겉옷을 챙기세요.';
+      ? COPY.snow
+      : COPY.cold;
     return withTemperature(body, risk);
   }
-  if (topRisk === 'thunder') return withTemperature('천둥·번개가 예상돼요. 야외 활동은 잠시 미루세요.', risk);
-  if (topRisk === 'rain') return withTemperature(`${rainForecastText(risk)}. 우산을 챙기세요.`, risk);
-  if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}바람이 강해요. 바람막이를 챙기세요.`, risk);
-  if (topRisk === 'heat') return withTemperature('기온이 높아요. 물과 양산을 챙기고 한낮에는 쉬어 가세요.', risk);
+  if (topRisk === 'thunder') return withTemperature(COPY.thunder, risk);
+  if (topRisk === 'rain') return withTemperature(`${rainForecastText(risk)}. ${COPY.rain}`, risk);
+  if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`, risk);
+  if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
   const body = pm10 !== null && pm10 > 80
     ? `미세먼지 ${pm10}㎍/m³예요. 마스크를 챙기세요.`
-    : '큰 날씨 변화는 없어요. 편하게 준비해도 괜찮아요.';
+    : COPY.fine;
   return withTemperature(body, risk);
 }
 

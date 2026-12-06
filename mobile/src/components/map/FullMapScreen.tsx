@@ -17,6 +17,7 @@ import { uniqueStations } from '../../features/stations/stationUtils';
 import { StationBottomSheet } from './StationBottomSheet';
 import { accentBorderTone, accentTone } from '../../theme/appTheme';
 import { useSubmitTopResult } from '../../features/region/useSubmitTopResult';
+import { COPY } from '../../constants/copy';
 
 type FullMapScreenProps = {
   bottomToast: ReactNode;
@@ -155,7 +156,7 @@ export function FullMapScreen({
             setShowSearchSuggestions(false);
           }}
           onSubmitEditing={submitSearch}
-          placeholder="장소, 주소, 지역 검색"
+          placeholder={COPY.searchPlaceholder}
           placeholderTextColor={textColors.muted}
           returnKeyType="search"
           style={styles.mapSearchInput}
@@ -218,7 +219,7 @@ export function FullMapScreen({
                 setMapSearchMessage('');
               }}
               onSubmitEditing={submitSearch}
-              placeholder="장소, 주소, 지역 검색"
+              placeholder={COPY.searchPlaceholder}
               placeholderTextColor={textColors.muted}
               returnKeyType="search"
               style={styles.mapSearchOverlayInput}
@@ -242,7 +243,7 @@ export function FullMapScreen({
           {(mapSearchText.trim() || mapRecentSearches.length > 0) && (
             <View style={[styles.mapSearchOverlayList, { borderColor: accentBorderTone, shadowColor: accentTone }]}>
               {overlayItems.length === 0 ? (
-                <Text style={styles.mapSearchEmptyText}>{isMapSearching ? '찾고 있어요.' : '찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.'}</Text>
+                <Text style={styles.mapSearchEmptyText}>{isMapSearching ? '찾고 있어요.' : COPY.searchEmpty}</Text>
               ) : (
                 overlayItems.map((result) => (
                   <View key={`${result.key}-overlay`} style={styles.mapSearchOverlayItem}>

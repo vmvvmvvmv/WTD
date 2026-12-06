@@ -21,10 +21,11 @@ import { DateTimePicker } from './editor/DateTimePicker';
 import { NotificationLeadSelector } from './editor/NotificationLeadSelector';
 import { RepeatSelector } from './editor/RepeatSelector';
 import { accentTone } from '../../theme/appTheme';
+import { COPY } from '../../constants/copy';
 
 const defaultActivityGuides: Record<CalendarActivityInput, { desc: string; icon: AppActionIconName; title: string }> = {
   indoor: {
-    desc: '실내 일정이라도 가는 길의 공기는 확인해 보세요.',
+    desc: COPY.indoorAir,
     icon: 'activityIndoor',
     title: '실내 활동 가이드',
   },
@@ -196,7 +197,7 @@ export function CalendarEventEditor({
           .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
         if (cancelled) return;
         setMapPickerSearchResults(results);
-        setMapPickerSearchMessage(results.length === 0 ? '찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.' : '');
+        setMapPickerSearchMessage(results.length === 0 ? COPY.searchEmpty : '');
         // 맨 위 결과가 친 이름과 같거나 그 이름으로 시작하면('서울역' → '서울역 (고속철도)') 목록에서 고르지 않아도
         // 바로 그 장소로 지도를 옮기고 아래에 정보를 띄웁니다('이 위치로 설정'은 그대로 눌러서 확정).
         // 치는 도중 키보드가 닫히지 않게 손을 멈추고 잠깐 뒤에 옮깁니다.
@@ -207,7 +208,7 @@ export function CalendarEventEditor({
       } catch {
         if (!cancelled) {
           setMapPickerSearchResults(results);
-          setMapPickerSearchMessage(results.length === 0 ? '검색 연결을 확인해주세요.' : '');
+          setMapPickerSearchMessage(results.length === 0 ? '검색 연결을 확인해 주세요.' : '');
         }
       }
     }, 300);
@@ -539,7 +540,7 @@ export function CalendarEventEditor({
                     setIsMapPickerSearchOpen(false);
                     Keyboard.dismiss();
                   }}
-                  placeholder="장소, 주소, 지역 검색"
+                  placeholder={COPY.searchPlaceholder}
                   placeholderTextColor="#8a94a3"
                   returnKeyType="search"
                   style={styles.calendarMapPickerSearchInput}

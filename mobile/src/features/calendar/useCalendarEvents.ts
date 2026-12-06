@@ -18,7 +18,7 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
   };
   useEffect(() => {
     if (droppedCountRef.current <= 0) return;
-    notify(`일정이 ${MAX_STORED_EVENTS.toLocaleString()}개를 넘어 가장 오래된 일정 ${droppedCountRef.current}개를 지웠어요.`);
+    notify(`일정이 ${MAX_STORED_EVENTS.toLocaleString()}개를 넘어 가장 오래된 일정 ${droppedCountRef.current}개를 삭제했어요.`);
     droppedCountRef.current = 0;
   }, [events, notify]);
 

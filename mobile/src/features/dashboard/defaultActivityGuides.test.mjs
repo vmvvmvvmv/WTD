@@ -53,6 +53,6 @@ test('민감군이면 미세먼지 보통부터 야외를 줄이고 실내를 �
     todayDateLabel: today,
     weatherItems: [hour(6, { temperature: 4 }), hour(14, { temperature: 17 })],
   });
-  assert.equal(guides[0].detail, '미세먼지가 나빠요. 밖에 오래 있지 않는 게 좋아요.');
+  assert.equal(guides[0].detail, '미세먼지가 나빠요. 마스크를 챙기고 밖에 오래 있지 않는 게 좋아요.');
   assert.equal(guides[1].title, '실내 활동 추천');
 });

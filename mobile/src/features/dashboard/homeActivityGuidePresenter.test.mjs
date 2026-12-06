@@ -40,13 +40,13 @@ test('눈·강풍·흐림·예보 없음을 구분한다', () => {
 test('날씨 예보가 아직 없으면 맑음이라고 단정하지 않는다', () => {
   const value = risk({ pm10: 25 });
   assert.equal(activityWeatherKind(value), 'unknown');
-  assert.equal(activityForecastLabel(value), '이 시간대 날씨 예보를 아직 받지 못했어요');
+  assert.equal(activityForecastLabel(value), '아직 이 시간의 예보가 없어요');
 });
 
 test('민감군 모드면 미세먼지 보통에도 마스크를 권한다', () => {
   const event = { activityType: 'outdoor', date: '2026-10-10', id: 'e', sensitive: false, time: '15:00', title: '산책' };
   const riskByEvent = { e: risk({ level: 'good', pm10: 50, temperature: 20, weatherLabel: '맑음' }) };
-  assert.equal(buildHomeActivityGuideItems([event], riskByEvent, '2026-10-10', '12:00')[0].advice, '예정대로 나가도 괜찮겠어요.');
+  assert.equal(buildHomeActivityGuideItems([event], riskByEvent, '2026-10-10', '12:00')[0].advice, '큰 날씨 변화는 없어요. 예정대로 나가도 괜찮아요.');
   assert.match(buildHomeActivityGuideItems([event], riskByEvent, '2026-10-10', '12:00', true)[0].advice, /마스크/);
 });
 
@@ -66,12 +66,12 @@ test('천둥번개 예보는 맑음이 아니라 천둥으로 보여 준다', as
 });
 
 test('천둥번개는 시간대를 보여 주고, 눈 없는 영하에는 눈길 문구를 쓰지 않는다', () => {
-  assert.equal(activityForecastLabel(risk({ rainTimeRange: '15:00~16:00', weatherLabel: '비·천둥번개', rainMm: 5 })), '15:00~16:00 천둥번개 예보');
-  assert.equal(activityForecastLabel(risk({ weatherLabel: '천둥번개' })), '천둥번개 예보');
+  assert.equal(activityForecastLabel(risk({ rainTimeRange: '15:00~16:00', weatherLabel: '비·천둥번개', rainMm: 5 })), '15:00~16:00 천둥·번개 예보');
+  assert.equal(activityForecastLabel(risk({ weatherLabel: '천둥번개' })), '천둥·번개 예보');
   const event = { activityType: 'outdoor', date: '2026-10-24', endDate: '2026-10-24', endTime: '16:00', id: 'c', sensitive: false, time: '14:00', title: '산책' };
   const advice = (weatherLabel) => buildHomeActivityGuideItems([event], { c: risk({ temperature: -12, weatherLabel }) }, '2026-10-24', '10:00')[0].advice;
-  assert.doesNotMatch(advice('맑음'), /눈길/);
-  assert.match(advice('눈'), /눈길/);
+  assert.doesNotMatch(advice('맑음'), /미끄럽지/);
+  assert.match(advice('눈'), /미끄럽지/);
 });
 
 test('여러 날 일정의 시간 줄에는 날짜를 붙인다', () => {

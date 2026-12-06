@@ -1,3 +1,4 @@
+import { COPY } from '../../constants/copy';
 import type { CurrentDustItem } from '../../types/dust';
 
 // '2026-10-08 13:00', '20261008 1300' 같은 측정 시각 문자열을 Date로.
@@ -22,7 +23,7 @@ function measurementAgeLabel(measuredAt: Date, now: Date) {
 
 // 측정 시각과 경과 시간을 함께 보여줘, 오래된 대체 데이터를 지금 값으로 오해하지 않게 합니다.
 export function formatCurrentBasis(item?: CurrentDustItem | null, now = new Date()) {
-  if (!item?.dataTime) return '현재 데이터를 불러오는 중';
+  if (!item?.dataTime) return COPY.loading;
   const measuredAt = parseMeasurementTime(item.dataTime);
   if (!measuredAt) return `${item.dataTime} 기준`;
   // 실시간 값이 없어 서버가 저장된 하루 평균으로 대신 보낸 경우, 지금 값으로 오해하지 않게 날짜만 밝힙니다.

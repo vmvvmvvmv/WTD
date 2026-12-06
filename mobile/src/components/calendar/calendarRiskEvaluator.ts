@@ -5,6 +5,7 @@ import { toNumber } from '../../utils/format';
 import { isRainyWeather, isThunderWeather } from '../../features/outing/outingIndex';
 import { semanticColors } from '../../theme/semanticColors';
 import { addMinutesToDateTime } from './calendarUtils';
+import { COPY } from '../../constants/copy';
 
 export type CalendarRiskLevel = 'good' | 'watch' | 'adjust' | 'bad' | 'unknown';
 
@@ -79,7 +80,7 @@ const TEXT = {
   adjust: '주의',
   bad: '경고',
   currentBasis: '현재 기준',
-  forecastNeeded: '예보 확인 필요',
+  forecastNeeded: COPY.noForecastLabel,
   good: '좋음',
   midTermBasis: '중기예보 기준',
   unknown: '확인 중',
@@ -518,8 +519,8 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
       basis,
       desc: buildAdviceLines([
         indoorLevel === 'watch'
-          ? '실내 일정이지만 가는 길의 공기는 한 번 확인해 주세요.'
-          : '실내 일정이라 날씨 걱정은 덜어도 되겠어요.',
+          ? COPY.indoorAir
+          : COPY.indoorFine,
       ]),
       icon: activityIcon(event),
       level: indoorLevel,
@@ -561,47 +562,43 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
         : 'unknown';
   const meta = levelMeta(level);
   const reasons = [
-    snowy ? '눈 예보' : '',
+    snowy ? '눈' : '',
     lowTemperature ? '낮은 기온' : '',
-    thunder ? '천둥·번개 가능성' : '',
-    rainy ? '강수 가능성' : '',
+    thunder ? '천둥·번개' : '',
+    rainy ? '비' : '',
     strongWind ? '강한 바람' : '',
     highTemperature ? '높은 기온' : '',
-    highDust ? '미세먼지 영향' : '',
+    highDust ? '미세먼지' : '',
   ].filter(Boolean);
-  const reasonText = reasons.length > 0 ? reasons.join(', ') : '날씨와 공기';
+  // '비·강한 바람 때문에 …'처럼 쓴다('미세먼지 영향 영향이 있어요'처럼 겹치지 않게).
+  const reasonText = reasons.length > 0 ? reasons.join('·') : '날씨와 공기';
   const thunderNote = thunder
-    ? '천둥·번개 소식이 있어요. 야외 활동은 피하는 게 좋겠어요.'
+    ? COPY.thunder
     : undefined;
   const heatNote = highTemperature
-    ? '오늘은 물을 꼭 챙기세요. 햇볕이 강한 시간에는 중간중간 쉬어가세요.'
+    ? COPY.heat
     : undefined;
-  const rainNote = rainSummary ? rainSummary.text + '. 우산 챙기셨나요?' : undefined;
+  const rainNote = rainSummary ? `${rainSummary.text}. ${COPY.rain}` : undefined;
   // '괜찮아요'라고 하면서 옮기라고 하지 않게, 조정·나쁨일 때만 찾습니다.
   const rainFreeSuggestion = (level === 'adjust' || level === 'bad') ? findRainFreeSuggestion(event, weatherPoints, normalizeDustPoints(context.dustItems), dustLimit, context.now ?? new Date()) : undefined;
   const rainFreeNote = rainFreeSuggestion ? rainFreeSuggestionText(rainFreeSuggestion) : undefined;
-  const coldOrSnowNote = snowy || lowTemperature
-    ? '나갈 때 생각보다 춥거나 눈이 올 수 있어요. 따뜻하게 입으세요.'
-    : undefined;
+  const coldOrSnowNote = snowy ? COPY.snow : lowTemperature ? COPY.cold : undefined;
   const windNote = strongWind
-    ? `${windTimeRange ? `${windTimeRange} ` : ''}바람이 강해요. 바람막이가 있으면 좋겠어요.`
+    ? `${windTimeRange ? `${windTimeRange} ` : ''}${COPY.wind}`
     : undefined;
   const activityNote = event.activityType === 'transit' ? '출발 전에 이동 시간을 확인해 주세요.' : '';
   const sensitiveNote = event.sensitive ? '대기질에 민감하다면 조금 더 조심하세요.' : '';
   const desc = level === 'unknown'
-    ? buildAdviceLines([
-      '아직 이 시간의 예보가 없어요.',
-      '일정이 가까워지면 다시 확인해 주세요.',
-    ])
+    ? buildAdviceLines([COPY.noForecast])
     : level === 'good'
       ? buildAdviceLines([
-        '예정대로 나가도 괜찮겠어요.',
+        COPY.fine,
         activityNote.trim() || undefined,
         sensitiveNote.trim() || undefined,
       ])
       : level === 'bad'
         ? buildAdviceLines([
-          reasonText + ' 영향이 있어요. 나가기 전에 준비물을 확인해 주세요.',
+          `${reasonText} 때문에 나가기 전에 준비물을 확인해 주세요.`,
           thunderNote,
           heatNote,
           rainNote,
@@ -612,7 +609,7 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
           sensitiveNote.trim() || undefined,
         ])
         : buildAdviceLines([
-          reasonText + ' 영향이 있어요. 외출 시간이나 준비물을 조정해 보세요.',
+          `${reasonText} 때문에 외출 시간이나 준비물을 조정해 보세요.`,
           thunderNote,
           heatNote,
           rainNote,

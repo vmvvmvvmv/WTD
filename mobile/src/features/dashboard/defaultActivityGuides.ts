@@ -3,6 +3,7 @@ import type { WeatherHourlyItem } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { isRainyWeather } from '../outing/outingIndex';
 import { type BestOutingWindow, bestOutingWindowText } from './bestOutingWindow';
+import { COPY } from '../../constants/copy';
 
 export type DefaultActivityGuide = {
   caution: boolean;
@@ -46,8 +47,8 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
     : rainRange
       ? { caution: true, detail: `${rainRange} 비 예보가 있어요. 그 시간은 피해서 나가세요.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
       : badDust
-        ? { caution: true, detail: '미세먼지가 나빠요. 밖에 오래 있지 않는 게 좋아요.', icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
-        : { caution: true, detail: '오늘은 밖에 오래 있기 좋은 시간이 없어요.', icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' };
+        ? { caution: true, detail: COPY.dust, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
+        : { caution: true, detail: `${COPY.noGoodTime}.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' };
 
   const indoor: DefaultActivityGuide = badDust || rainRange
     ? { caution: false, detail: `${badDust ? '미세먼지' : '비'} 때문에 실내 운동·카페처럼 안에서 보내기 좋은 날이에요.`, icon: 'activityIndoor', key: 'indoor', title: '실내 활동 추천' }

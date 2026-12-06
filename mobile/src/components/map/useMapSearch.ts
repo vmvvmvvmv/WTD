@@ -10,6 +10,7 @@ import type { WeatherState } from '../../types/weather';
 import { useRegionPlaceSearch } from '../../features/region/useRegionPlaceSearch';
 import { stationForRegion, stationIdentity } from '../../features/stations/stationUtils';
 import { normalizeLatLng } from '../../utils/geo';
+import { COPY } from '../../constants/copy';
 
 export function useMapSearch(
   mapStations: StationDustItem[],
@@ -73,7 +74,7 @@ export function useMapSearch(
   const focusMapStation = (station?: StationDustItem, label?: string) => {
     const coords = normalizeLatLng(station?.lat, station?.lng);
     if (!station || !coords) {
-      setMapSearchMessage('찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.');
+      setMapSearchMessage(COPY.searchEmpty);
       return;
     }
     const normalizedStation = { ...station, lat: coords.lat, lng: coords.lng };

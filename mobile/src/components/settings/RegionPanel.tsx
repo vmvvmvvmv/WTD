@@ -17,6 +17,7 @@ import { CALENDAR_DEFAULT_LEAD_OPTIONS, calendarDefaultLead, setCalendarDefaultL
 import { NotificationToggleRow } from '../shared/DustWidgets';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { accentTone } from '../../theme/appTheme';
+import { COPY } from '../../constants/copy';
 
 // 서버가 공개로 내려주는 개인정보 처리방침 페이지(스토어에 등록하는 주소와 같음).
 const PRIVACY_POLICY_URL = `${API_URL.replace(/\/$/, '')}/privacy/`;
@@ -205,7 +206,7 @@ export function RegionPanel({
               <TextInput
                 accessibilityLabel="알림 지역 검색"
                 onChangeText={notificationRegionSearch.onChangeText}
-                placeholder="다른 지역 검색 (장소, 주소, 동네)"
+                placeholder={COPY.searchPlaceholder}
                 placeholderTextColor="#8a94a3"
                 returnKeyType="search"
                 style={styles.homeRegionSearchInput}
@@ -217,7 +218,7 @@ export function RegionPanel({
               notificationRegionSearch.isSearching ? (
                 <ActivityIndicator color={accentTone} style={styles.notificationRegionChoice} />
               ) : notificationRegionSearch.results.length === 0 ? (
-                <Text style={[styles.notificationRegionChoiceHint, styles.notificationRegionChoice]}>찾는 지역이 없어요. 동네 이름이나 주소로 찾아 보세요.</Text>
+                <Text style={[styles.notificationRegionChoiceHint, styles.notificationRegionChoice]}>{COPY.searchEmpty}</Text>
               ) : (
                 notificationRegionSearch.results.map((result) => {
                   const region = notificationRegionSearch.regionOf(result.station);
@@ -272,7 +273,7 @@ export function RegionPanel({
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="일정 전에 그 시간 날씨와 함께 알려 줘요"
+          description="일정 전에 그 시간 날씨와 함께 알려 드려요"
           label={'일정 알림'}
           value={notificationSettings.calendarReminders}
           onValueChange={(value) => onToggleNotificationSetting('calendarReminders', value)}
@@ -280,21 +281,21 @@ export function RegionPanel({
         {notificationSettings.enabled && notificationSettings.calendarReminders && <CalendarDefaultLeadOptions />}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="아침 7시 오늘 날씨, 일정 날씨가 바뀌면, 일요일 저녁 이번 주 일정 날씨를 알려 줘요"
+          description="아침 7시 오늘 날씨, 일정 날씨가 바뀔 때, 일요일 저녁 이번 주 일정 날씨를 알려 드려요"
           label={'아침 날씨 알림'}
           value={notificationSettings.weatherMorningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherMorningAlerts', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="미세먼지가 나쁜 날 한 번 알려 줘요"
+          description="미세먼지가 나쁜 날 한 번 알려 드려요"
           label="미세먼지 나쁨 알림"
           value={notificationSettings.dustSpikeAlerts}
           onValueChange={(value) => onToggleNotificationSetting('dustSpikeAlerts', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="곧 비·눈·강풍이 올 것 같거나 특보가 나오면 알려 줘요"
+          description="곧 비·눈·강풍이 올 것 같거나 특보가 나오면 알려 드려요"
           label="비·눈·특보 알림"
           value={notificationSettings.weatherWarningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherWarningAlerts', value)}

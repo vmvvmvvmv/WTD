@@ -95,7 +95,7 @@ export function buildCalendarRiskByEvent(events: CalendarEvent[], context: Calen
       const locationForecast = context.eventLocationForecasts?.[calendarEventLocationKey(event)];
       const selectedLocationName = [event.locationCity, event.locationRegion].filter(Boolean).join(' ') || event.location || '\uC120\uD0DD\uD55C \uC9C0\uC5ED';
       const locationBasis = locationForecast
-        ? `선택 장소 : ${selectedLocationName} 기준`
+        ? `선택 장소: ${selectedLocationName} 기준`
         : event.location
           ? '현재 지역 기준'
           : undefined;

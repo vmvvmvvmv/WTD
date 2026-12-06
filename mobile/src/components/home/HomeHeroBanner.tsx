@@ -21,6 +21,7 @@ import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
+import { COPY } from '../../constants/copy';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
 function comparedToNow(value: number | undefined, nowValue: number | undefined, unit: string, decimals: number) {
@@ -149,8 +150,8 @@ export function HomeHeroBanner({
     yesterdayWeather,
   }).map((slide) => {
     if (slide.value === '-' || slide.value === '--') {
-      if (loadFailed) return { ...slide, comparison: '연결되면 다시 보여드려요', status: '연결 안 됨' };
-      if (!dataResolved) return { ...slide, comparison: '최신 값을 받아오고 있어요', pending: true, status: '불러오는 중' };
+      if (loadFailed) return { ...slide, comparison: '연결되면 다시 보여 드려요', status: '연결 안 됨' };
+      if (!dataResolved) return { ...slide, comparison: '최신 값을 받아오고 있어요', pending: true, status: COPY.loading };
       return { ...slide, comparison: '이 지역은 아직 값이 없어요', status: '자료 없음' };
     }
     if (!peekForecast) return slide;
@@ -319,7 +320,7 @@ export function HomeHeroBanner({
                     const maximum = day.temperatures.length ? Math.round(Math.max(...day.temperatures)) : null;
                     return (
                       <Pressable
-                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? '예보 없음'}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
+                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? COPY.noForecastLabel}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
                         accessibilityRole="button"
                         accessibilityState={{ expanded }}
                         key={day.date}
@@ -334,7 +335,7 @@ export function HomeHeroBanner({
                         {day.summary
                           ? <DayWeatherIcon main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
                           : <DoodleIcon name="time-outline" size={23} />}
-                        <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? '예보 없음' : `${minimum}° / ${maximum}°`}</Text>
+                        <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? COPY.noForecastLabel : `${minimum}° / ${maximum}°`}</Text>
                       </Pressable>
                     );
                   })}
@@ -369,7 +370,7 @@ export function HomeHeroBanner({
                 accessible
                 accessibilityLabel={bestOutingText
                   ? `오늘 산책하기 좋은 시간 ${bestOutingText.time}. ${bestOutingText.details}`
-                  : '오늘은 밖에 오래 있기 좋은 시간이 없어요'}
+                  : COPY.noGoodTime}
                 style={styles.homeBestOutingRow}
               >
                 <AppActionIcon name="activityOutdoor" size={26} style={bestOutingText ? undefined : { opacity: 0.45 }} />
@@ -379,7 +380,7 @@ export function HomeHeroBanner({
                     {!!bestOutingText.details && <Text style={styles.homeBestOutingDetails}>{`  ${bestOutingText.details}`}</Text>}
                   </Text>
                 ) : (
-                  <Text numberOfLines={1} style={styles.homeBestOutingDetails}>오늘은 밖에 오래 있기 좋은 시간이 없어요</Text>
+                  <Text numberOfLines={1} style={styles.homeBestOutingDetails}>{COPY.noGoodTime}</Text>
                 )}
               </View>
             )}

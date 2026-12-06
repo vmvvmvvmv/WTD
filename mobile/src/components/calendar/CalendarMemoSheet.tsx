@@ -22,6 +22,7 @@ import { calendarDefaultLead } from '../../features/calendar/calendarDefaultLead
 import { isRepeatMemo, memoEventToCalendarEvent, memoSuggestions, withMemoHistory } from './calendarMemo';
 import type { CalendarRiskResult } from './calendarRiskEvaluator';
 import { dayLabel } from './calendarUtils';
+import { COPY } from '../../constants/copy';
 
 const MAX_LENGTH = 500;
 const CAUTIONS = [
@@ -41,7 +42,7 @@ function errorMessage(error: unknown) {
     // 503: AI 설정이 없거나, 앱 전체가 함께 쓰는 AI 한도가 찬 경우.
     if (error.status === 503) return '지금 AI 사용량이 많아요. 잠시 뒤 다시 하거나 직접 일정 등록을 써 주세요.';
   }
-  return '일정으로 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.';
+  return `일정으로 바꾸지 못했어요. ${COPY.retryLater}`;
 }
 
 function speechErrorMessage(code: string) {
@@ -369,7 +370,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                     {/* 전에 적은 메모만 지울 수 있습니다(자주 쓴 일정·예시는 저장된 기록이 아님). */}
                     {memoHistory.length > 0 && (
                       <Pressable
-                        accessibilityLabel={`${example} 기록 지우기`}
+                        accessibilityLabel={`${example} 기록 삭제`}
                         hitSlop={8}
                         onPress={() => removeHistory(example)}
                         style={({ pressed }) => [local.chipRemove, pressed && appStyles.pressedFeedback]}

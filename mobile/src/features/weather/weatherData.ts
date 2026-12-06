@@ -4,6 +4,7 @@ import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../
 import { addDays, toCompactDate } from '../../utils/date';
 import { toNumber } from '../../utils/format';
 import { buildDashboardWeatherHourlyItems } from '../dashboard/dashboardData';
+import { COPY } from '../../constants/copy';
 
 export function weatherStateFromHourlyItem(item?: WeatherHourlyItem): WeatherState | null {
   if (!item) return null;
@@ -51,7 +52,7 @@ export async function loadStoredWeather(lat: number, lng: number, todayDateLabel
   const storedItems = Array.isArray(weatherHourlyData?.items) ? weatherHourlyData.items as WeatherHourlyItem[] : [];
   const forecastItems = Array.isArray(weatherHourlyData?.forecastItems) ? weatherHourlyData.forecastItems as WeatherHourlyItem[] : [];
   if (storedItems.length === 0 && forecastItems.length === 0) {
-    throw new Error('이 지역의 시간별 날씨가 아직 없어요. 잠시 뒤 다시 열어 주세요.');
+    throw new Error(`이 지역의 시간별 날씨가 아직 없어요. ${COPY.retryLater}`);
   }
   const currentItem = storedItems[storedItems.length - 1];
   const currentWeather = weatherStateFromHourlyItem(currentItem);
