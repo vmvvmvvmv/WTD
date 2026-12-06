@@ -20,7 +20,7 @@ export function HomeBannerSkeleton({ bannerHeight, reduceMotion }: { bannerHeigh
   }, [reduceMotion, sweep, width]);
   return (
     <View
-      accessibilityLabel="지역 데이터를 불러오는 중입니다"
+      accessibilityLabel="지역 날씨를 불러오고 있어요"
       accessible
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={[styles.homeHeroBanner, styles.homeHeroBannerBottom, styles.homeSkeleton]}

@@ -185,7 +185,7 @@ export function CalendarEventEditor({
     // 홈·지도 지역 검색과 같은 방식: 친 검색어 그대로 찾고, 결과가 모두 지도 가운데서 멀면 그 지역 이름을 붙여 다시 찾은 뒤 가까운 순으로.
     let cancelled = false;
     setMapPickerSearchResults([]);
-    setMapPickerSearchMessage('검색 중입니다.');
+    setMapPickerSearchMessage('찾고 있어요.');
     let autoTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
       let results: CalendarLocationCandidate[] = [];
@@ -196,7 +196,7 @@ export function CalendarEventEditor({
           .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
         if (cancelled) return;
         setMapPickerSearchResults(results);
-        setMapPickerSearchMessage(results.length === 0 ? '찾는 장소가 없습니다. 다른 이름이나 주소로 찾아보세요.' : '');
+        setMapPickerSearchMessage(results.length === 0 ? '찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.' : '');
         // 맨 위 결과가 친 이름과 같거나 그 이름으로 시작하면('서울역' → '서울역 (고속철도)') 목록에서 고르지 않아도
         // 바로 그 장소로 지도를 옮기고 아래에 정보를 띄웁니다('이 위치로 설정'은 그대로 눌러서 확정).
         // 치는 도중 키보드가 닫히지 않게 손을 멈추고 잠깐 뒤에 옮깁니다.
@@ -532,7 +532,7 @@ export function CalendarEventEditor({
                       focusMapPickerPlace(mapPickerSearchResults[0]);
                       return;
                     }
-                    if (mapPickerSearchMessage === '검색 중입니다.') {
+                    if (mapPickerSearchMessage === '찾고 있어요.') {
                       mapPickerSubmitPendingRef.current = true;
                       return;
                     }

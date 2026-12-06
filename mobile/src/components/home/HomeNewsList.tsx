@@ -46,7 +46,7 @@ export function HomeNewsList({ active }: { active: boolean }) {
     return (
       <View style={styles.loadingRow}>
         <ActivityIndicator color={accentTone} />
-        <Text style={styles.mutedText}>뉴스를 불러오는 중입니다.</Text>
+        <Text style={styles.mutedText}>뉴스를 불러오고 있어요.</Text>
       </View>
     );
   }

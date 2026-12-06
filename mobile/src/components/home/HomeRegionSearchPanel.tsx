@@ -84,17 +84,17 @@ export function HomeRegionSearchPanel({
       {isLoadingStations && (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={accentTone} />
-          <Text style={styles.mutedText}>지역 목록을 불러오는 중입니다.</Text>
+          <Text style={styles.mutedText}>지역 목록을 불러오고 있어요.</Text>
         </View>
       )}
       {!!searchText.trim() && isSearching && suggestions.length === 0 && (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={accentTone} />
-          <Text style={styles.mutedText}>찾는 중입니다.</Text>
+          <Text style={styles.mutedText}>찾고 있어요.</Text>
         </View>
       )}
       {!!searchText.trim() && !isSearching && suggestions.length === 0 && !isLoadingStations && (
-        <Text style={styles.homeRegionSearchEmpty}>찾는 장소가 없습니다. 다른 이름이나 주소로 찾아보세요.</Text>
+        <Text style={styles.homeRegionSearchEmpty}>찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.</Text>
       )}
       {suggestions.length > 0 && (
         // 결과는 많아야 6개라 따로 스크롤하지 않습니다. 목록 안 스크롤이 끝에 닿으면 홈 화면 전체가 같이 움직였습니다.

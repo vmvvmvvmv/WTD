@@ -236,7 +236,7 @@ export function AppContent() {
   // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
   const applyNearestGpsRegion = async (fresh = false) => {
     const region = await locateNearestRegion({ ensureMapStations, fresh });
-    if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 설정했습니다.`);
+    if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 바꿨어요.`);
   };
 
   // 홈 상단 지역명을 눌렀을 때 즐겨찾기 선택 패널을 여닫습니다.
@@ -275,8 +275,8 @@ export function AppContent() {
     const region = regionFromStation(result.station);
     if (!region) return;
     applyRegion(region, result.distanceKm === null
-      ? `${region.city} ${region.region} 기준으로 변경했습니다.`
-      : `${result.title} 근처 ${region.city} ${region.region} 측정소 기준으로 변경했습니다.`);
+      ? `${region.city} ${region.region} 기준으로 바꿨어요.`
+      : `${result.title} 근처 ${region.city} ${region.region} 측정소 기준으로 바꿨어요.`);
   };
 
   // 지도·홈 검색 결과의 별표로 즐겨찾기를 추가하거나 해제합니다.

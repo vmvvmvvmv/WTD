@@ -109,13 +109,13 @@ export function HomeTodayScheduleCard({
           </Pressable>
         ) : (
           <Pressable
-            accessibilityLabel="오늘 일정이 없습니다. 일정 추가"
+            accessibilityLabel="오늘 일정이 없어요. 일정 추가"
             accessibilityRole="button"
             onPress={onAddToday}
             style={({ pressed }) => [styles.homeTodayLine, pressed && styles.pressedFeedback]}
           >
             <AppActionIcon name="schedule" size={24} />
-            <Text numberOfLines={1} style={styles.homeTodayLineText}>오늘 일정이 없습니다</Text>
+            <Text numberOfLines={1} style={styles.homeTodayLineText}>오늘 일정이 없어요</Text>
             <Text style={[styles.homeTodayAddText, { color: accentTone }]}>+ 일정 추가</Text>
           </Pressable>
         )}

@@ -242,7 +242,7 @@ export function FullMapScreen({
           {(mapSearchText.trim() || mapRecentSearches.length > 0) && (
             <View style={[styles.mapSearchOverlayList, { borderColor: accentBorderTone, shadowColor: accentTone }]}>
               {overlayItems.length === 0 ? (
-                <Text style={styles.mapSearchEmptyText}>{isMapSearching ? '찾는 중입니다.' : '찾는 장소가 없습니다. 다른 이름이나 주소로 찾아보세요.'}</Text>
+                <Text style={styles.mapSearchEmptyText}>{isMapSearching ? '찾고 있어요.' : '찾는 장소가 없어요. 다른 이름이나 주소로 찾아보세요.'}</Text>
               ) : (
                 overlayItems.map((result) => (
                   <View key={`${result.key}-overlay`} style={styles.mapSearchOverlayItem}>

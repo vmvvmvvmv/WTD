@@ -204,7 +204,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
 }) {
   if (date.getTime() <= Date.now()) return null;
   const hasPermission = await ensureNotificationPermission();
-  if (!hasPermission) throw new Error('일정 알림 권한이 없습니다.');
+  if (!hasPermission) throw new Error('알림 권한이 꺼져 있어요. 휴대폰 설정에서 알림을 켜 주세요.');
   const Notifications = await import('expo-notifications');
   return Notifications.scheduleNotificationAsync({
     content: {

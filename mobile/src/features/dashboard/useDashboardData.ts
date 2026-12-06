@@ -81,7 +81,7 @@ export function useDashboardData({
       if (isStale()) return;
       setCurrentItem((currentData.item as CurrentDustItem | undefined) ?? null);
     } catch (caught) {
-      if (!isStale()) setError(caught instanceof Error ? caught.message : '현재 데이터를 불러오지 못했습니다.');
+      if (!isStale()) setError(caught instanceof Error ? caught.message : '날씨 정보를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.');
     } finally {
       setIsRefreshingCurrent(false);
     }

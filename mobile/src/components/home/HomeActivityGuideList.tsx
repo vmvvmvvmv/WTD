@@ -38,7 +38,7 @@ export function HomeActivityGuideList({
     <View style={hidden && styles.homeSectionHidden}>
       {/* 일정이 없을 때는 기본 가이드라는 것을 먼저 알립니다. */}
       {activityGuideRows.length === 0 && (
-        <View accessibilityLabel="기본 가이드. 오늘 등록된 일정이 없어 기본 가이드를 보여 줍니다. 일정을 등록하면 그 일정에 맞는 가이드로 바뀝니다" accessible style={styles.defaultGuideSourceRow}>
+        <View accessibilityLabel="기본 가이드. 오늘 등록된 일정이 없어서 기본 가이드를 보여 드려요. 일정을 등록하면 그 일정에 맞는 가이드로 바뀌어요" accessible style={styles.defaultGuideSourceRow}>
           <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>기본 가이드</Text>
           <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>일정 등록 시 맞춤 가이드로 바뀌어요</Text>

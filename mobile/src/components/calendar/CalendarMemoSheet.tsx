@@ -392,7 +392,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
                 style={local.notice}
               >
                 <DoodleIcon color={CAUTION_TONE} name="lock-closed-outline" size={13} />
-                <Text style={[local.noticeText, local.noticeStrong]}>Google AI(미국)로 정리합니다. 민감한 개인정보는 적지 마세요.</Text>
+                <Text style={[local.noticeText, local.noticeStrong]}>Google AI(미국)로 정리해요. 민감한 개인정보는 적지 마세요.</Text>
                 <DoodleIcon color={CAUTION_TONE} name={showCautions ? 'chevron-up' : 'chevron-down'} size={14} />
               </Pressable>
               {showCautions && CAUTIONS.map((caution) => (
