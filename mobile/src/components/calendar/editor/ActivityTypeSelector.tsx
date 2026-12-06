@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../../shared/DoodleIcon';
 import { Pressable, Text, View } from 'react-native';
 
 import { styles } from '../../../styles/appStyles';
-import { textColors } from '../../../theme/bauhaus';
 import type { CalendarEvent } from '../../../types/calendar';
 import { accentTone } from '../../../theme/appTheme';
 
@@ -34,7 +34,7 @@ export function ActivityTypeSelector({
               pressed && styles.pressedFeedback,
             ]}
           >
-            <Ionicons color={active ? '#ffffff' : textColors.secondary} name={option.icon} size={17} />
+            <DoodleIcon color={active ? '#ffffff' : undefined} name={option.icon} size={17} />
             <Text style={[styles.calendarActivityOptionText, active && styles.calendarChipTextSelected]}>{option.label}</Text>
           </Pressable>
         );

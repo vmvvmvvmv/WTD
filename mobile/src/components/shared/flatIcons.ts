@@ -49,3 +49,53 @@ export function flatIconSvg(name: FlatIconName) {
 }
 
 export const FLAT_ICON_NAMES = Object.keys(ICON_BODIES) as FlatIconName[];
+
+// 작은 글리프(화살표·X·체크 등)와 일정 화면용 아이콘. Ionicons 이름 그대로 키를 써서 바꿔 끼우기 쉽게 했다.
+// 선 글리프: 파란 선을 왼쪽 아래로 어긋나게 깔고 남색 선을 위에 긋는다.
+const line = (d: string) => `<path d="${d}" stroke="${ROYAL}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.55" transform="translate(-0.9 0.9)"/>${ink(d, 2)}`;
+const CIRCLE = 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z';
+
+const GLYPH_BODIES: Record<string, string> = {
+  add: line('M12 5v14M5 12h14'),
+  close: line('M6.5 6.5l11 11M17.5 6.5l-11 11'),
+  checkmark: line('M5 12.5l4.5 4.5L19 7.5'),
+  'chevron-down': line('M6 9.5l6 6 6-6'),
+  'chevron-up': line('M6 14.5l6-6 6 6'),
+  'chevron-back': line('M14.5 6l-6 6 6 6'),
+  'chevron-forward': line('M9.5 6l6 6-6 6'),
+  stop: inked('M7.5 6.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z', '#FFFFFF'),
+  'time-outline': `${inked(CIRCLE, '#FFFFFF')}${ink('M12 7.5V12l3 2', 1.6)}${peachDot(12, 12, 1.1)}`,
+  sparkles: `${outlined('M10 3.5Q10.6 9.4 16.5 10 10.6 10.6 10 16.5 9.4 10.6 3.5 10 9.4 9.4 10 3.5Z', YELLOW)}${spark(18, 17.5, 2.6)}${spark(19, 4.5, 1.3)}`,
+  'repeat-outline': line('M5 11.5V10a3.5 3.5 0 0 1 3.5-3.5H18M15.5 4 18 6.5 15.5 9M19 12.5V14a3.5 3.5 0 0 1-3.5 3.5H6M8.5 20 6 17.5 8.5 15'),
+  'compass-outline': `${inked(CIRCLE, '#FFFFFF')}${outlined('M15 9l-2 4h-2Z', PEACH)}${outlined('M9 15l2-2h2Z', ROYAL)}${spark(21, 3.6, 1.2)}`,
+  'document-text-outline': `${inked('M6.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z', '#FFFFFF')}${outlined('M13.5 3.5v4h4', PEACH)}${ink('M8 11.5h6M8 14.5h6M8 17.5h3.5', 1.2)}`,
+  'lock-closed-outline': `${ink('M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5', 1.6)}${inked('M6 10.5h12v9H6Z', '#FFFFFF')}${peachDot(12, 15, 1.4)}`,
+  mic: `${inked('M9 4.5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Z', '#FFFFFF')}${ink('M6 10.5a6 6 0 0 0 12 0M12 16.5v3.5M9 20h6', 1.6)}${spark(20.5, 4, 1.2)}`,
+  'alert-circle-outline': `${inked(CIRCLE, '#FFFFFF')}${ink('M12 7.8v5', 2)}<circle cx="12" cy="16" r="1.1" fill="${INK}"/>`,
+  leaf: `${inked('M5 19C5 10 10 5 19 5c0 9-5 14-14 14Z')}${ink('M5 19 13 11', 1.2)}${dot(14.5, 8.5, 0.9, PEACH)}`,
+  'leaf-outline': `${inked('M5 19C5 10 10 5 19 5c0 9-5 14-14 14Z')}${ink('M5 19 13 11', 1.2)}${dot(14.5, 8.5, 0.9, PEACH)}`,
+  thermometer: `${inked('M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z', '#FFFFFF')}<circle cx="12" cy="17.5" r="2" fill="${PEACH}" stroke="${INK}" stroke-width="1.1"/>${ink('M12 15.5V9', 1.6)}`,
+  'calendar-outline': ICON_BODIES.schedule,
+  'calendar-clear': ICON_BODIES.schedule,
+  'location-sharp': ICON_BODIES.location,
+  'home-outline': ICON_BODIES.activityIndoor,
+  'walk-outline': ICON_BODIES.activityOutdoor,
+  'bus-outline': ICON_BODIES.activityTransit,
+  'sunny-outline': ICON_BODIES.clear,
+  'rainy-outline': ICON_BODIES.rain,
+  'snow-outline': ICON_BODIES.snow,
+  'thunderstorm-outline': ICON_BODIES.thunder,
+};
+
+// 손그림 글리프가 있으면 SVG를, 없으면 null. color를 주면 남색 선을 그 색으로 바꾸고, 흰색이면 파란 면도 흐린 흰색으로 바꾼다(파란 바탕 위).
+export function doodleGlyphSvg(name: string, color?: string) {
+  const body = GLYPH_BODIES[name];
+  if (!body) return null;
+  let xml = body;
+  if (color) {
+    const white = /^#?f{3}(f{3})?$/i.test(color) || color.toLowerCase() === 'white';
+    xml = xml.split(INK).join(color);
+    if (white) xml = xml.split(ROYAL).join('rgba(255,255,255,0.45)').split('fill="#FFFFFF"').join('fill="none"');
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`;
+}

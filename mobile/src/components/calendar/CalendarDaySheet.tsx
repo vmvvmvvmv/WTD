@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, {
@@ -102,7 +103,7 @@ function MetricChip({
 }) {
   return (
     <View accessibilityLabel={`${label} ${value}`} accessible style={styles.calendarMetricChip}>
-      {weatherKind ? <WeatherIcon kind={weatherKind} size={18} /> : !!icon && <Ionicons color={tone} name={icon} size={14} />}
+      {weatherKind ? <WeatherIcon kind={weatherKind} size={18} /> : !!icon && <DoodleIcon name={icon} size={18} />}
       <Text numberOfLines={1} style={[styles.calendarMetricChipValue, { color: tone }]}>
         <Text style={styles.calendarMetricChipLabel}>{label} </Text>
         {value}
@@ -144,7 +145,7 @@ function WeatherRiskPill({ index, risk }: { index: number; risk: CalendarWeather
       style={[styles.calendarWeatherRiskPill, { backgroundColor: `${risk.tone}14`, borderColor: `${risk.tone}55`, overflow: 'hidden' }]}
     >
       {!reduceMotion && <Reanimated.View pointerEvents="none" style={[styles.calendarWeatherRiskGlow, { backgroundColor: risk.tone }, glowStyle]} />}
-      {risk.imageKind ? <WeatherIcon kind={risk.imageKind} size={15} /> : <Ionicons color={risk.tone} name={risk.icon} size={13} />}
+      {risk.imageKind ? <WeatherIcon kind={risk.imageKind} size={15} /> : <DoodleIcon color={risk.tone} name={risk.icon} size={13} />}
       <Text style={[styles.calendarWeatherRiskText, { color: risk.tone }]}>{risk.label}</Text>
       {width > 0 && !reduceMotion && (
         <Reanimated.View pointerEvents="none" style={[styles.calendarWeatherRiskSweep, { width: bandWidth }, sweepStyle]} />
@@ -204,7 +205,7 @@ export function CalendarDaySheet({
                 onPress={onAddEvent}
                 style={({ pressed }) => [styles.calendarEmptyAddButton, pressed && styles.pressedFeedback]}
               >
-                <Ionicons color={accentTone} name="add" size={17} />
+                <DoodleIcon name="add" size={17} />
                 <Text style={[styles.calendarEmptyAddText, { color: accentTone }]}>일정 추가</Text>
               </Pressable>
             )}
@@ -315,7 +316,7 @@ export function CalendarDaySheet({
                   onPress={() => onMoveEvent(event, risk.rainFreeSuggestion!)}
                   style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
                 >
-                  <Ionicons color={accentTone} name="time-outline" size={15} />
+                  <DoodleIcon name="time-outline" size={15} />
                   <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>
                     {`${suggestionRangeText(risk.rainFreeSuggestion)}로 옮기기`}
                   </Text>
@@ -330,7 +331,7 @@ export function CalendarDaySheet({
                   style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
                 >
                   <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>{openOutfitIds.includes(event.id) ? '옷차림 접기' : '옷차림 보기'}</Text>
-                  <Ionicons color={accentTone} name={openOutfitIds.includes(event.id) ? 'chevron-up' : 'chevron-down'} size={15} />
+                  <DoodleIcon name={openOutfitIds.includes(event.id) ? 'chevron-up' : 'chevron-down'} size={15} />
                 </Pressable>
               )}
               {outfitEnabled && openOutfitIds.includes(event.id) && (

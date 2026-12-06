@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -109,7 +110,7 @@ export function CalendarDayCell({
       {isRangeAnchor && <View style={[styles.calendarRangeAnchorMark, { backgroundColor: accentTone }]} />}
       {!!weatherRisk && (
         <View style={[styles.calendarDayWeatherRiskBadge, { backgroundColor: `${weatherRisk.tone}18`, borderColor: `${weatherRisk.tone}55` }]}>
-          {weatherRisk.imageKind ? <WeatherIcon kind={weatherRisk.imageKind} size={13} /> : <Ionicons color={weatherRisk.tone} name={weatherRisk.icon} size={11} />}
+          {weatherRisk.imageKind ? <WeatherIcon kind={weatherRisk.imageKind} size={13} /> : <DoodleIcon name={weatherRisk.icon} size={12} />}
         </View>
       )}
       {/* 일정이 없어도 예보가 있는 날은 그날 날씨를 구석에 작게 보여 준다(일정 날씨 배지가 있으면 그쪽이 우선). */}

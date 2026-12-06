@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../../shared/DoodleIcon';
 import { useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
 
@@ -65,7 +65,7 @@ function RepeatDatePicker({
         return (
           <View key={unit.key} style={styles.calendarDateWheelColumn}>
             <Pressable onPress={() => onChangeRepeatEndDate(stepRepeatEndDate(repeatEndDate, unit.key, 1))} style={({ pressed }) => [styles.calendarDateWheelStep, pressed && styles.pressedFeedback]}>
-              <Ionicons color={accentTone} name="chevron-up" size={16} />
+              <DoodleIcon name="chevron-up" size={16} />
             </Pressable>
             <Pressable
               onPress={() => onChangeRepeatEndDate(stepRepeatEndDate(repeatEndDate, unit.key, 1))}
@@ -76,7 +76,7 @@ function RepeatDatePicker({
               <Text adjustsFontSizeToFit numberOfLines={1} style={styles.calendarDateWheelText}>{values[unit.key]}</Text>
             </Pressable>
             <Pressable onPress={() => onChangeRepeatEndDate(stepRepeatEndDate(repeatEndDate, unit.key, -1))} style={({ pressed }) => [styles.calendarDateWheelStep, pressed && styles.pressedFeedback]}>
-              <Ionicons color={accentTone} name="chevron-down" size={16} />
+              <DoodleIcon name="chevron-down" size={16} />
             </Pressable>
           </View>
         );

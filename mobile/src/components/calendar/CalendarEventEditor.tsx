@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -323,7 +323,7 @@ export function CalendarEventEditor({
       <View style={styles.calendarSheetBackdrop}>
         <View style={[styles.calendarEditorHeader, { minHeight: 64 + insets.top, paddingTop: Math.max(12, insets.top) }]}>
           <Pressable accessibilityLabel="일정 입력 닫기" onPress={onClose} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
-            <Ionicons color="#1E2350" name="close" size={32} />
+            <DoodleIcon name="close" size={32} />
           </Pressable>
           <Text style={styles.calendarEditorHeaderTitle}>일정</Text>
           <View style={styles.calendarEditorHeaderButton} />
@@ -352,7 +352,7 @@ export function CalendarEventEditor({
                   onPress={onOpenAi}
                   style={({ pressed }) => [styles.calendarEditorAiButton, { borderColor: accentTone }, pressed && styles.pressedFeedback]}
                 >
-                  <Ionicons color={accentTone} name="sparkles" size={14} />
+                  <DoodleIcon name="sparkles" size={14} />
                   <Text style={[styles.calendarEditorAiText, { color: accentTone }]}>AI로 입력</Text>
                 </Pressable>
               )}
@@ -372,7 +372,7 @@ export function CalendarEventEditor({
             </View>
             <View style={styles.calendarSheetDivider} />
             <View pointerEvents={isRepeatLocked ? 'none' : 'auto'} style={[styles.calendarSheetRow, isRepeatLocked && styles.calendarSheetRowLocked]}>
-              <Ionicons color="#8a94a3" name="repeat-outline" size={20} />
+              <DoodleIcon name="repeat-outline" size={24} />
               <RepeatSelector
                 onChangeRepeatEndDate={onChangeRepeatEndDate}
                 onChangeRepeatMode={onChangeRepeatMode}
@@ -385,7 +385,7 @@ export function CalendarEventEditor({
             </View>
             <View style={styles.calendarSheetDivider} />
             <View style={styles.calendarSheetRow}>
-              <Ionicons color="#8a94a3" name="compass-outline" size={20} />
+              <DoodleIcon name="compass-outline" size={24} />
               <ActivityTypeSelector
                 activityInput={activityInput}
                 onChangeActivityInput={onChangeActivityInput}
@@ -449,7 +449,7 @@ export function CalendarEventEditor({
             )}
             <View style={styles.calendarSheetDivider} />
             <View style={[styles.calendarSheetRow, styles.calendarMemoRow]}>
-              <Ionicons color="#8a94a3" name="document-text-outline" size={20} />
+              <DoodleIcon name="document-text-outline" size={24} />
               <TextInput
                 multiline
                 onChangeText={onChangeMemo}
@@ -494,7 +494,7 @@ export function CalendarEventEditor({
           <View style={styles.calendarMapPickerBackdrop}>
             <View style={[styles.calendarMapPickerHeader, { paddingTop: Math.max(12, insets.top) }]}>
               <Pressable accessibilityLabel="지도 선택 닫기" onPress={() => setIsMapPickerOpen(false)} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
-                <Ionicons color="#1E2350" name="close" size={30} />
+                <DoodleIcon name="close" size={30} />
               </Pressable>
               <View style={styles.calendarMapPickerTitleGroup}>
                 <Text style={styles.calendarEditorHeaderTitle}>지도에서 선택</Text>
@@ -566,7 +566,7 @@ export function CalendarEventEditor({
                 {/* 가운데 고정 핀: 핀 끝이 지도 정가운데에 닿습니다. 지도를 만지는 데 방해되지 않게 터치는 통과시킵니다. */}
                 <View pointerEvents="none" style={styles.calendarMapPickerCenterPin}>
                   <Animated.View style={{ transform: [{ translateY: pinLift.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }}>
-                    <Ionicons color={accentTone} name="location-sharp" size={46} />
+                    <DoodleIcon name="location-sharp" size={46} />
                   </Animated.View>
                   <Animated.View style={[styles.calendarMapPickerPinShadow, { opacity: pinLift.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.15] }) }]} />
                 </View>
