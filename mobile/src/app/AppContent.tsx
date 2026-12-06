@@ -523,6 +523,8 @@ export function AppContent() {
             />
             {showHomeRegionSearch && (
               <HomeRegionSearchPanel
+                onClose={closeHomeRegionPanels}
+                themeColor={topThemeColor}
                 favoriteRegions={favoriteRegions}
                 gpsRegion={gpsRegion}
                 isLoadingStations={isLoadingStations}

@@ -16,6 +16,7 @@ type Props = {
   isLoadingStations: boolean;
   isSearching: boolean;
   onApplyRegion: (region: RegionState, message: string) => void;
+  onClose: () => void;
   onChangeText: (value: string) => void;
   onSelectResult: (result: RegionSearchResult) => void;
   onToggleFavorite: (station: StationDustItem) => void;
@@ -23,6 +24,8 @@ type Props = {
   searchText: string;
   selectedRegion: RegionState;
   suggestions: RegionSearchResult[];
+  // 맨 위 날씨 색. 입력 줄 바탕을 이 색으로 칠해 헤더와 끊김 없이 잇는다.
+  themeColor: string;
 };
 
 // 홈 '지역 검색' 패널: 아무 장소·주소·지역이나 찾고, 고르면 그 근처 측정소를 기준 지역으로 씁니다. 별표는 그 측정소 지역을 즐겨찾기에 넣습니다.
@@ -32,6 +35,7 @@ export function HomeRegionSearchPanel({
   isLoadingStations,
   isSearching,
   onApplyRegion,
+  onClose,
   onChangeText,
   onSelectResult,
   onToggleFavorite,
@@ -39,37 +43,42 @@ export function HomeRegionSearchPanel({
   searchText,
   selectedRegion,
   suggestions,
+  themeColor,
 }: Props) {
   const isGpsSelected = !!gpsRegion && isSameRegion(gpsRegion, selectedRegion);
   const submitSearch = useSubmitTopResult(suggestions, isSearching, searchText, onSelectResult);
   return (
     <Animated.View style={[styles.homeRegionSearchPanel, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
-      <Text style={styles.favoritePickerTitle}>지역 검색</Text>
-      <View style={styles.homeRegionSearchInputRow}>
-        <TextInput
-          autoFocus
-          value={searchText}
-          onChangeText={onChangeText}
-          placeholder="장소, 주소, 지역 이름"
-          placeholderTextColor="#8a94a3"
-          onSubmitEditing={submitSearch}
-          returnKeyType="search"
-          style={styles.homeRegionSearchInput}
-        />
-        {gpsRegion && (
-          <Pressable
-            accessibilityLabel="GPS 기준 지역으로 설정"
-            disabled={isGpsSelected}
-            onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 설정했습니다.`)}
-            style={({ pressed }) => [
-              styles.homeRegionSearchGpsButton,
-              isGpsSelected && styles.homeGpsButtonDisabled,
-              pressed && !isGpsSelected && styles.pressedFeedback,
-            ]}
-          >
-            <Ionicons color={isGpsSelected ? textColors.disabled : accentTone} name="locate" size={20} />
+      <View style={[styles.homeRegionSearchTop, { backgroundColor: themeColor }]}>
+        <Text style={[styles.favoritePickerTitle, { color: 'rgba(255,255,255,0.78)' }]}>지역 검색</Text>
+        <View style={styles.homeRegionSearchTopRow}>
+          <View style={styles.homeRegionSearchInputRow}>
+            <TextInput
+              autoFocus
+              value={searchText}
+              onChangeText={onChangeText}
+              placeholder="장소, 주소, 지역 이름"
+              placeholderTextColor="#8a94a3"
+              onSubmitEditing={submitSearch}
+              returnKeyType="search"
+              style={styles.homeRegionSearchInput}
+            />
+            {gpsRegion && (
+              <Pressable
+                accessibilityLabel={isGpsSelected ? '이미 현재 위치 기준이에요' : '현재 위치 기준으로 설정'}
+                disabled={isGpsSelected}
+                onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 설정했습니다.`)}
+                style={({ pressed }) => [styles.homeRegionSearchGpsButton, pressed && !isGpsSelected && styles.pressedFeedback]}
+              >
+                {/* 이미 현재 위치를 보고 있으면 회색 대신 채운 파란 아이콘으로 '사용 중'을 보여 준다. */}
+                <Ionicons color={accentTone} name={isGpsSelected ? 'locate' : 'locate-outline'} size={21} />
+              </Pressable>
+            )}
+          </View>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={onClose} style={({ pressed }) => pressed && styles.pressedFeedback}>
+            <Text style={styles.homeRegionSearchCancel}>취소</Text>
           </Pressable>
-        )}
+        </View>
       </View>
       {isLoadingStations && (
         <View style={styles.loadingRow}>

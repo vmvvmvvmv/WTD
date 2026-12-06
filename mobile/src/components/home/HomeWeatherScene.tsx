@@ -7,7 +7,8 @@ import { styles } from '../../styles/appStyles';
 import { toNumber } from '../../utils/format';
 import { isThunderWeather } from '../../features/outing/outingIndex';
 import { getWeatherVisualKind, type WeatherVisualKind } from '../../utils/weather';
-import { WEATHER_SCENE_COLORS, type WeatherScene } from '../../theme/weatherTheme';
+import { WEATHER_SCENE_COLORS, weatherScene, type WeatherScene } from '../../theme/weatherTheme';
+import { weatherIconKind } from '../shared/WeatherIcon';
 import { fallTiltDegrees, rainDropCount, snowFlakeCount } from './precipitationMotion';
 
 type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
@@ -500,5 +501,25 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
         <HomeBannerSceneLayer animate={animate} precipitation={precipitation} scene={shown.current} />
       </Animated.View>
     </>
+  );
+}
+
+// 홈 헤더(지역 이름 줄) 뒤에 까는 같은 날씨 효과. 배너보다 흐리게 깔아 글자가 잘 읽히게 하고,
+// 맑은 낮에는 해가 배너에 이미 있으니 헤더에는 아무것도 그리지 않는다. 지금 날씨 기준이다.
+export function HomeHeaderMotion({ label, rainMm, windSpeed }: { label?: string; rainMm?: number; windSpeed?: number }) {
+  const motion = getHomeWeatherMotionKind(label, windSpeed);
+  const night = weatherScene(weatherIconKind(label, windSpeed), new Date().getHours()) === 'night';
+  if (motion === 'clear' && !night) return null;
+  const precipitation = { mm: rainMm, windSpeed };
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.55 }]}>
+      <HomeMotionLayer>
+        {(motion === 'rain' || motion === 'snow') && <HomePrecipitationOverlay conditions={precipitation} kind={motion} />}
+        {motion === 'thunder' && <HomePrecipitationOverlay conditions={precipitation} kind="rain" />}
+        {motion === 'wind' && <HomeWindOverlay />}
+        {motion === 'clear' && <HomeNightSkyOverlay />}
+        {motion === 'cloudy' && <HomeCloudDriftOverlay />}
+      </HomeMotionLayer>
+    </View>
   );
 }
