@@ -12,6 +12,7 @@ def _raw(title, pub, link="https://n.news.naver.com/a/1", original="https://www.
 
 @patch.object(news, "NAVER_SEARCH_CLIENT_ID", "id")
 @patch.object(news, "NAVER_SEARCH_CLIENT_SECRET", "secret")
+@patch.object(news, "_article_image", lambda url: "")
 class WeatherNewsTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -51,3 +52,23 @@ class WeatherNewsTests(TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.json(), first.json())
         self.assertEqual(api_get.call_count, len(news.WEATHER_NEWS_QUERIES))
+
+
+class ArticleImageTests(TestCase):
+    @patch.object(news.requests, "get")
+    def test_reads_og_image_and_keeps_only_https(self, get):
+        page = b'<html><head><meta property="og:image" content="https://img.example.com/a.jpg?x=1&amp;y=2"></head>'
+        get.return_value.__enter__.return_value = Mock(status_code=200, encoding="utf-8", iter_content=Mock(return_value=[page]))
+        self.assertEqual(news._article_image("https://news.example.com/1"), "https://img.example.com/a.jpg?x=1&y=2")
+        page = b'<meta content="http://img.example.com/a.jpg" property="og:image"></head>'
+        get.return_value.__enter__.return_value = Mock(status_code=200, encoding="utf-8", iter_content=Mock(return_value=[page]))
+        self.assertEqual(news._article_image("https://news.example.com/1"), "")
+        page = b'<meta property="og:image" content="https://jtv.co.kr/kakao_logo.jpg"></head>'
+        get.return_value.__enter__.return_value = Mock(status_code=200, encoding="utf-8", iter_content=Mock(return_value=[page]))
+        self.assertEqual(news._article_image("https://news.example.com/1"), "")
+
+    @patch.object(news.requests, "get")
+    def test_does_not_open_local_addresses(self, get):
+        self.assertEqual(news._article_image("http://127.0.0.1/admin"), "")
+        self.assertEqual(news._article_image("http://localhost/x"), "")
+        get.assert_not_called()

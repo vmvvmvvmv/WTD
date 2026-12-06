@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getWeatherNews, type WeatherNewsItem } from '../../api/dustEndpoints';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
+
+const NEWS_REFRESH_MS = 10 * 60 * 1000;
 
 // '3분 전', '2시간 전', 하루가 넘으면 '12월 5일'.
 export function newsTimeLabel(iso: string, now = Date.now()) {
@@ -21,18 +23,23 @@ export function newsTimeLabel(iso: string, now = Date.now()) {
 export function HomeNewsList({ active }: { active: boolean }) {
   const [items, setItems] = useState<WeatherNewsItem[] | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const loadedAt = useRef(0);
   const load = useCallback(() => {
     setStatus('loading');
     getWeatherNews()
       .then((data) => {
+        loadedAt.current = Date.now();
         setItems(data.items ?? []);
         setStatus('idle');
       })
       .catch(() => setStatus('failed'));
   }, []);
+  // 탭을 열 때마다, 마지막으로 받은 지 10분이 지났으면 새로 받는다(서버도 15분마다 새로 모은다).
   useEffect(() => {
-    if (active && items === null && status === 'idle') load();
-  }, [active, items, load, status]);
+    if (active && status !== 'loading' && Date.now() - loadedAt.current > NEWS_REFRESH_MS) load();
+    // status는 일부러 뺐다: 실패한 뒤 저절로 계속 다시 부르지 않게.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, load]);
 
   if (!active) return null;
   if (status === 'loading' && !items) {
@@ -59,11 +66,14 @@ export function HomeNewsList({ active }: { active: boolean }) {
         <Pressable
           accessibilityRole="link"
           key={item.link}
-          onPress={() => Linking.openURL(item.link)}
+          onPress={() => Linking.openURL(item.link).catch(() => undefined)}
           style={({ pressed }) => [local.row, index > 0 && local.divider, pressed && styles.pressedFeedback]}
         >
-          <Text numberOfLines={2} style={local.title}>{item.title}</Text>
-          <Text numberOfLines={1} style={local.meta}>{[item.source, newsTimeLabel(item.publishedAt)].filter(Boolean).join(' · ')}</Text>
+          <View style={local.text}>
+            <Text numberOfLines={2} style={local.title}>{item.title}</Text>
+            <Text numberOfLines={1} style={local.meta}>{[item.source, newsTimeLabel(item.publishedAt)].filter(Boolean).join(' · ')}</Text>
+          </View>
+          {!!item.imageUrl && <Image accessibilityIgnoresInvertColors source={{ uri: item.imageUrl }} style={local.photo} />}
         </Pressable>
       ))}
       <Text style={local.credit}>네이버 뉴스 검색 결과</Text>
@@ -77,6 +87,8 @@ const local = StyleSheet.create({
   message: { alignItems: 'center', flexDirection: 'row', paddingVertical: 14 },
   meta: { color: textColors.muted, fontSize: 11, fontWeight: '600', marginTop: 4 },
   retry: { fontWeight: '700' },
-  row: { paddingVertical: 12 },
+  photo: { backgroundColor: bauhausColors.muted, borderRadius: 6, height: 60, width: 84 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingVertical: 12 },
+  text: { flex: 1 },
   title: { color: textColors.primary, fontSize: 14, fontWeight: '700', lineHeight: 20 },
 });
