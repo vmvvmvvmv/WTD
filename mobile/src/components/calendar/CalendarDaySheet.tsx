@@ -218,7 +218,7 @@ export function CalendarDaySheet({
                 style={({ pressed }) => [styles.calendarEmptyAddButton, pressed && styles.pressedFeedback]}
               >
                 <DoodleIcon name="add" size={17} />
-                <Text style={[styles.calendarEmptyAddText, { color: accentTone }]}>일정 추가</Text>
+                <Text style={[styles.calendarEmptyAddText, { color: accentTone }]}>{COPY.addEvent}</Text>
               </Pressable>
             )}
           </View>

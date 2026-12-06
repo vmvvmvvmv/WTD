@@ -119,12 +119,14 @@ export function FullMapScreen({
         thirdPartyCookiesEnabled
         onLoadStart={() => setMapLoadError('')}
         onError={(event) => {
+          // 오류 코드는 사용자에게 뜻이 없어서 화면엔 할 일만, 코드는 로그로.
           const { code, description } = event.nativeEvent;
-          setMapLoadError(`지도 페이지를 불러오지 못했어요. (${code}: ${description})`);
+          console.warn('map webview error', code, description);
+          setMapLoadError('지도를 불러오지 못했어요.\n인터넷 연결을 확인해 주세요.');
         }}
         onHttpError={(event) => {
-          const { statusCode } = event.nativeEvent;
-          setMapLoadError(`지도 페이지 응답 오류가 있어요. (HTTP ${statusCode})`);
+          console.warn('map webview http error', event.nativeEvent.statusCode);
+          setMapLoadError(`지도를 불러오지 못했어요.\n${COPY.retryLater}`);
         }}
         onMessage={handleMapMessage}
         style={styles.fullMapWebView}

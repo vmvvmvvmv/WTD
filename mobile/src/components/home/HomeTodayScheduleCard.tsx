@@ -9,6 +9,7 @@ import type { buildHomeActivityGuideItems } from '../../features/dashboard/homeA
 import { loadHomeTodayOpen, saveHomeTodayOpen } from '../../storage/appStorage';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { tutorialTarget } from '../shared/TutorialTour';
+import { COPY } from '../../constants/copy';
 
 const LINE_HEIGHT = 44;
 let rememberedOpen: boolean | null = null;
@@ -83,7 +84,7 @@ export function HomeTodayScheduleCard({
   // 접힌 띠에 잠깐씩 보여 줄 문구: 남은 일정마다 "20:00 · test · 맑음 · 16°", 없으면 '오늘 일정 없음'.
   const peekTexts = upcoming.length
     ? upcoming.map((item) => [item.timeLabel.split('~')[0], item.title, item.forecastLabel].filter(Boolean).join(' · '))
-    : ['오늘 일정 없음'];
+    : [COPY.noEventsToday];
   // 쉬는 틈 없이 늘 보인다. 글자가 사라졌다 나타나며 손잡이(˅)만 남는 순간이 '깜빡이는 버튼'처럼 보였다.
   const peekIndex = useRotation(peekTexts.length, !open, false, peekTexts.join('|'));
   const peekText = peekIndex === null ? null : peekTexts[peekIndex % peekTexts.length];
@@ -109,14 +110,14 @@ export function HomeTodayScheduleCard({
           </Pressable>
         ) : (
           <Pressable
-            accessibilityLabel="오늘 일정이 없어요. 일정 추가"
+            accessibilityLabel={`${COPY.noEventsToday}. ${COPY.addEvent}`}
             accessibilityRole="button"
             onPress={onAddToday}
             style={({ pressed }) => [styles.homeTodayLine, pressed && styles.pressedFeedback]}
           >
             <AppActionIcon name="schedule" size={24} />
-            <Text numberOfLines={1} style={styles.homeTodayLineText}>오늘 일정이 없어요</Text>
-            <Text style={[styles.homeTodayAddText, { color: accentTone }]}>+ 일정 추가</Text>
+            <Text numberOfLines={1} style={styles.homeTodayLineText}>{COPY.noEventsToday}</Text>
+            <Text style={[styles.homeTodayAddText, { color: accentTone }]}>{`+ ${COPY.addEvent}`}</Text>
           </Pressable>
         )}
       </Reanimated.View>

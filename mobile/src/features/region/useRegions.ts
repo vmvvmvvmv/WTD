@@ -85,7 +85,10 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
         (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
       const gpsCoords = normalizeLatLng(position.coords.latitude, position.coords.longitude);
       if (!gpsCoords) {
-        setLocationMessage('현재 위치 좌표가 이상해요.\n에뮬레이터 Location에서 Latitude와 Longitude 입력값을 확인해 주세요.');
+        // 에뮬레이터 설정 안내는 개발할 때만. 실제 폰에선 할 수 있는 일을 알려 준다.
+        setLocationMessage(__DEV__
+          ? '현재 위치 좌표가 이상해요.\n에뮬레이터 Location에서 Latitude와 Longitude 입력값을 확인해 주세요.'
+          : '현재 위치를 읽지 못했어요.\n잠시 뒤 다시 시도하거나 지역 검색으로 골라 주세요.');
         return null;
       }
 

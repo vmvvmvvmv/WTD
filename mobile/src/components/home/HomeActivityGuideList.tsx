@@ -13,6 +13,7 @@ import { confirmCalendarEventMove, suggestionRangeText } from '../calendar/confi
 import { confirmCalendarEventRemoval } from '../calendar/confirmCalendarEventRemoval';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon } from '../shared/WeatherIcon';
+import { COPY } from '../../constants/copy';
 
 // 홈 '활동 가이드' 탭: 오늘 일정마다 날씨 판단을 보여 주고, 일정이 없으면 오늘 날씨로 만든 기본 가이드를 보여 줍니다.
 export function HomeActivityGuideList({
@@ -143,16 +144,16 @@ export function HomeActivityGuideList({
           );
         })}
       </View>}
-      {/* 일정이 있든 없든 목록 아래에 같은 '일정 추가하러 가기' 버튼을 둡니다. */}
+      {/* 일정이 있든 없든 목록 아래에 같은 '일정 추가' 버튼을 둡니다(누르면 캘린더로). */}
       <Pressable
-        accessibilityLabel={"일정 추가하러 가기"}
+        accessibilityLabel={`${COPY.addEvent}, 캘린더로 이동`}
         onPress={onOpenCalendar}
         style={({ pressed }) => [styles.activityGuideAddScheduleButton, pressed && styles.pressedFeedback]}
       >
         <View style={styles.activityGuideAddScheduleIcon}>
           <AppActionIcon name="schedule" size={27} />
         </View>
-        <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{"일정 추가하러 가기"}</Text>
+        <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{COPY.addEvent}</Text>
         <DoodleIcon name="chevron-forward" size={16} />
       </Pressable>
     </View>

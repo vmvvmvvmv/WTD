@@ -15,6 +15,9 @@ export const COPY = {
   noGoodTime: '오늘은 밖에 오래 있기 좋은 시간이 없어요',
   // 일정 판정 이름(홈 일정 가이드·캘린더·위젯이 같은 이름을 쓴다)
   riskLabel: { good: '좋음', watch: '확인', adjust: '주의', bad: '나쁨', unknown: '확인 중' },
+  // 일정 없음·추가(홈·캘린더·위젯 공통)
+  noEventsToday: '오늘 일정이 없어요',
+  addEvent: '일정 추가',
   // 예보 없음
   noForecast: '아직 이 시간의 예보가 없어요.\n일정이 가까워지면 다시 확인해 주세요.',
   noForecastShort: '아직 이 시간의 예보가 없어요',

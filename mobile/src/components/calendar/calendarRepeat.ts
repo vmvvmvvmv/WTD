@@ -109,7 +109,22 @@ export const MAX_STORED_EVENTS = 1000;
 
 const byStart = (a: CalendarEvent, b: CalendarEvent) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
 
-// 일정을 더할 때: 날짜순으로 정렬하고, 상한을 넘으면 가장 오래된 일정부터 지운다(새 일정·앞으로의 일정을 지키려고).
-export function withAddedEvents(current: CalendarEvent[], added: CalendarEvent[]) {
-  return [...added, ...current].sort(byStart).slice(-MAX_STORED_EVENTS);
+function localToday() {
+  const now = new Date();
+  return formatDate(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+// 일정을 더할 때: 날짜순으로 정렬하고, 상한을 넘으면 이미 끝난 일정 중 가장 오래된 것부터 지운다.
+// 오늘·앞으로의 일정은 지우지 않는다(지난 일정이 모자라면 상한을 넘겨도 그대로 둔다).
+export function withAddedEvents(current: CalendarEvent[], added: CalendarEvent[], today = localToday()) {
+  const sorted = [...added, ...current].sort(byStart);
+  let extra = sorted.length - MAX_STORED_EVENTS;
+  if (extra <= 0) return sorted;
+  return sorted.filter((event) => {
+    if (extra > 0 && (event.endDate ?? event.date) < today) {
+      extra -= 1;
+      return false;
+    }
+    return true;
+  });
 }

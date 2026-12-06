@@ -10,6 +10,7 @@ import { bauhausColors } from '../../theme/bauhaus';
 import type { CalendarEvent } from '../../types/calendar';
 import { isMultiDayEvent } from './calendarTimelineLayout';
 import { parseDateParts, weekdayLabels } from './calendarUtils';
+import { COPY } from '../../constants/copy';
 
 type Props = {
   events: CalendarEvent[];
@@ -84,11 +85,11 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
                   style={({ pressed }) => [styles.calendarAgendaAddButton, pressed && styles.pressedFeedback]}
                 >
                   <DoodleIcon name="add" size={isToday ? 16 : 20} />
-                  {isToday && <Text style={[styles.calendarAgendaAddText, { color: accentTone }]}>일정 추가</Text>}
+                  {isToday && <Text style={[styles.calendarAgendaAddText, { color: accentTone }]}>{COPY.addEvent}</Text>}
                 </Pressable>
               )}
             </View>
-            {!dayEvents.length && <Text style={styles.calendarAgendaEmptyText}>오늘 일정이 없어요</Text>}
+            {!dayEvents.length && <Text style={styles.calendarAgendaEmptyText}>{COPY.noEventsToday}</Text>}
             {dayEvents.map((event) => {
               const tone = event.sensitive ? bauhausColors.amber : getEventTone(event);
               return (
