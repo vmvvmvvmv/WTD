@@ -75,7 +75,7 @@ const appStyles = StyleSheet.create({
   homeHeroBannerImage: { justifyContent: 'flex-start', paddingTop: 0, paddingBottom: 0 },
   homeHeroBannerBottom: { backgroundColor: '#FFFFFF', borderBottomColor: '#E7EDF5', borderBottomWidth: 1 },
   homeGaugeFeature: { backgroundColor: '#216DC8', overflow: 'hidden', paddingTop: 12 },
-  homeGaugeFeatureImage: { bottom: 0, left: 0, opacity: 0.88, position: 'absolute', right: 0, top: 0 },
+  homeGaugeFeatureImage: { bottom: 0, height: '100%', left: 0, opacity: 0.88, position: 'absolute', right: 0, top: 0, width: '100%' },
   homeFallingWeatherLayer: { height: 260, left: '-40%', position: 'absolute', top: 0, width: '180%' },
   homeWindCloud: { position: 'absolute' },
   homeSunLayer: { left: '14%', position: 'absolute', top: '18%' },

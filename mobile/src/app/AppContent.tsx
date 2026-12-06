@@ -45,7 +45,7 @@ import { useAppNavigationEvents } from './useAppNavigationEvents';
 import { useAppTutorial } from './useAppTutorial';
 import { useToast } from './useToast';
 import { accentTone } from '../theme/appTheme';
-import { WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
+import { SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
 import { weatherIconKind } from '../components/shared/WeatherIcon';
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
@@ -128,7 +128,9 @@ export function AppContent() {
   const currentPm25 = toNumber(currentItem?.pm25Value) ?? toNumber(latestPastItem?.pm25Value);
   const currentO3 = toNumber(currentItem?.o3Value) ?? toNumber(latestPastItem?.o3Value);
   // 홈·캘린더·설정 맨 위(상태 표시줄 자리와 머리)는 지금 날씨 색을 따른다. 아래 카드는 흰색 그대로.
-  const topThemeColor = WEATHER_SCENE_COLORS[weatherScene(weatherIconKind(weather?.label, weather?.windSpeed), new Date().getHours())];
+  const topScene = weatherScene(weatherIconKind(weather?.label, weather?.windSpeed), new Date().getHours());
+  const topThemeColor = WEATHER_SCENE_COLORS[topScene];
+  const topInk = sceneInk(topScene);
   const safeAreaInsets = useSafeAreaInsets();
   const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
@@ -447,8 +449,9 @@ export function AppContent() {
 
   if (activeTab === 'calendar') {
     return (
+      <SceneInkContext.Provider value={topInk}>
       <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={[]}>
-        <StatusBar style="light" />
+        <StatusBar style={topInk.light ? 'dark' : 'light'} />
         {themedStatusArea}
         <ScreenTransition topColor={topThemeColor} transitionKey="calendar">
         <View style={[styles.screen, styles.calendarOnlyScreen]}>
@@ -485,14 +488,16 @@ export function AppContent() {
         {tabBar}
         {bottomToast}
       </SafeAreaView>
+      </SceneInkContext.Provider>
     );
   }
 
   // 홈과 설정 탭
   return (
     // appRoot: 튜토리얼이 강조할 자리를 재는 기준(화면 꼭대기). 탭마다 화면 뿌리가 달라 셋 다 붙인다. TutorialTour의 measureTarget 참고.
+    <SceneInkContext.Provider value={topInk}>
     <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['left', 'right']}>
-      <StatusBar style="light" />
+      <StatusBar style={topInk.light ? 'dark' : 'light'} />
       {themedStatusArea}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -549,9 +554,9 @@ export function AppContent() {
         ) : (
           <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }]}>
             <View>
-              <Text style={[styles.tabPageTitle, { color: '#FFFFFF' }]}>설정</Text>
+              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>설정</Text>
             </View>
-            <DoodleIcon color="#FFFFFF" name="options-outline" size={24} />
+            <DoodleIcon color={topInk.main} name="options-outline" size={24} />
           </View>
         )}
         {activeTab === 'home' && (
@@ -623,5 +628,6 @@ export function AppContent() {
       {bottomToast}
       {tabBar}
     </SafeAreaView>
+    </SceneInkContext.Provider>
   );
 }

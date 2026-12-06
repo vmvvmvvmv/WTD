@@ -9,6 +9,7 @@ import { formatDistanceKm, stationLabel, type RegionSearchResult } from '../../f
 import { isSameRegion } from '../../features/region/regionUtils';
 import { useSubmitTopResult } from '../../features/region/useSubmitTopResult';
 import { accentTone } from '../../theme/appTheme';
+import { useSceneInk } from '../../theme/weatherTheme';
 
 type Props = {
   favoriteRegions: RegionState[];
@@ -46,6 +47,7 @@ export function HomeRegionSearchPanel({
   suggestions,
   themeColor,
 }: Props) {
+  const ink = useSceneInk();
   const isGpsSelected = !!gpsRegion && isSameRegion(gpsRegion, selectedRegion);
   const submitSearch = useSubmitTopResult(suggestions, isSearching, searchText, onSelectResult);
   return (
@@ -53,7 +55,7 @@ export function HomeRegionSearchPanel({
     <View style={{ backgroundColor: themeColor }}>
     <Animated.View style={[styles.homeRegionSearchPanel, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
       <View style={[styles.homeRegionSearchTop, { backgroundColor: themeColor }]}>
-        <Text style={[styles.favoritePickerTitle, { color: 'rgba(255,255,255,0.78)' }]}>지역 검색</Text>
+        <Text style={[styles.favoritePickerTitle, { color: ink.sub }]}>지역 검색</Text>
         <View style={styles.homeRegionSearchTopRow}>
           <View style={styles.homeRegionSearchInputRow}>
             <TextInput

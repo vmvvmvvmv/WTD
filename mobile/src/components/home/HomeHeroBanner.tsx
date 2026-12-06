@@ -19,7 +19,7 @@ import { WeatherIcon, weatherIconKind, type WeatherIconKind } from '../shared/We
 import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
-import { isDustHazy, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
+import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
@@ -218,6 +218,8 @@ export function HomeHeroBanner({
   const weatherMotionKind = getHomeWeatherMotionKind(bannerWeatherLabel, bannerWindSpeed);
   const bannerHour = peekForecast ? Number(peekForecast.hour.slice(0, 2)) : nowHour;
   const weatherBackgroundKind = weatherScene(weatherIconKind(bannerWeatherLabel, bannerWindSpeed), bannerHour);
+  // 배너 글자는 배너 그림을 따른다(예보를 엿보면 머리와 다른 장면일 수 있다).
+  const bannerInk = sceneInk(weatherBackgroundKind);
   // 먼지 효과는 지금 측정값 기준이라 다른 시간을 골라 보면 끈다.
   const bannerHazy = !peekForecast && isDustHazy(currentPm10, currentPm25);
   // 시간별 예보 줄: 칸을 누르면 그 시간을 고릅니다. 줄은 원래대로 맨 왼쪽부터 시작합니다.
@@ -241,6 +243,7 @@ export function HomeHeroBanner({
       <View style={styles.homeHeroBannerImage}>
         <View style={styles.homeHeroBannerBottom}>
           <View ref={tutorialTarget('homeBanner')} style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
+          <SceneInkContext.Provider value={bannerInk}>
             <HomeBannerScene animate={!reduceMotion} precipitation={{ mm: peekForecast ? peekForecast.rainMm : weather?.rainMm, windSpeed: bannerWindSpeed }} scene={{ background: weatherBackgroundKind, hazy: bannerHazy, motion: weatherMotionKind }} />
           <View style={[styles.homeInfoCarouselViewport, { height: infoSlideHeight }]}>
             <ScrollView
@@ -294,10 +297,11 @@ export function HomeHeroBanner({
             </ScrollView>
             <View pointerEvents="none" style={styles.homeInfoCarouselDots}>
               {Array.from({ length: infoSlideCount }, (_, index) => (
-                <View key={`info-dot-${index}`} style={[styles.homeInfoCarouselDot, index === activeInfoSlide && { backgroundColor: '#FFFFFF', width: 15 }]} />
+                <View key={`info-dot-${index}`} style={[styles.homeInfoCarouselDot, { backgroundColor: bannerInk.faint }, index === activeInfoSlide && { backgroundColor: bannerInk.main, width: 15 }]} />
               ))}
             </View>
           </View>
+          </SceneInkContext.Provider>
           </View>
           <View ref={tutorialTarget('homeHourly')} style={styles.homeHeroBannerForecastSection}>
             {hasHourlyForecast ? (

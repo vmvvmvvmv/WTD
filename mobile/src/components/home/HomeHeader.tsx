@@ -16,13 +16,10 @@ import { tutorialTarget } from '../shared/TutorialTour';
 import { accentTone } from '../../theme/appTheme';
 import { useReducedMotion } from 'react-native-reanimated';
 import { HomeHeaderMotion } from './HomeWeatherScene';
+import { useSceneInk } from '../../theme/weatherTheme';
 
-// 날씨 색 머리 위의 글자색. 즐겨찾기 고르기는 흰 카드로 띄워 원래 글자색을 그대로 쓴다.
-const ON_THEME = {
-  card: { backgroundColor: '#FFFFFF', borderRadius: 16, borderTopWidth: 0, paddingHorizontal: 12 },
-  sub: { color: 'rgba(255,255,255,0.78)' },
-  text: { color: '#FFFFFF' },
-} as const;
+// 즐겨찾기 고르기는 흰 카드로 띄워 원래 글자색을 그대로 쓴다. 머리 글자색은 날씨 장면(useSceneInk)을 따른다.
+const THEME_CARD = { backgroundColor: '#FFFFFF', borderRadius: 16, borderTopWidth: 0, paddingHorizontal: 12 } as const;
 
 type PanelAnimation = { opacity: Animated.Value; translateY: Animated.Value };
 
@@ -65,6 +62,10 @@ export function HomeHeader({
 }: Props) {
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
+  const ink = useSceneInk();
+  const ON_THEME = { card: THEME_CARD, sub: { color: ink.sub }, text: { color: ink.main } };
+  // 밝은 바탕(맑음·흐림·눈)에서는 연분홍 오류 글자가 안 보여 짙은 빨강으로 쓴다.
+  const errorTone = ink.light ? '#B42318' : '#FFC9CF';
   const isCompactHeader = width < 340;
   // 지역 이름을 옆으로 밀면 현재 위치·즐겨찾기 지역을 차례로 바꿉니다(왼쪽으로 밀면 다음, 오른쪽이면 이전).
   const swipeRegions = [gpsRegion, ...favoriteRegions].filter((region, index, list): region is RegionState => (
@@ -100,7 +101,7 @@ export function HomeHeader({
         >
           <View style={styles.homeTitleInline}>
             <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact, ON_THEME.text]}>{selectedRegion.city} {selectedRegion.region}</Text>
-            <DoodleIcon color="#FFFFFF" name="chevron-down" size={20} style={styles.homeTitleChevron} />
+            <DoodleIcon color={ink.main} name="chevron-down" size={20} style={styles.homeTitleChevron} />
           </View>
         </Pressable>
         </View>
@@ -109,7 +110,7 @@ export function HomeHeader({
           onPress={onOpenSearch}
           style={({ pressed }) => [styles.regionAddButton, pressed && styles.pressedFeedback]}
         >
-          <DoodleIcon color="#FFFFFF" name="search" size={23} />
+          <DoodleIcon color={ink.main} name="search" size={23} />
           {!isCompactHeader && <Text style={[styles.regionAddText, ON_THEME.text, isSearchOpen && { textDecorationLine: 'underline' }]}>지역 검색</Text>}
         </Pressable>
         {/* 기온을 아직 모르면 "--° 날씨" 같은 빈 칩 대신 아예 숨깁니다. */}
@@ -135,12 +136,12 @@ export function HomeHeader({
           onPress={onRetry}
           style={({ pressed }) => [styles.homeErrorRow, pressed && styles.pressedFeedback]}
         >
-          <DoodleIcon color="#FFC9CF" name="cloud-offline-outline" size={14} />
-          <Text style={[styles.homeErrorText, { color: '#FFC9CF' }]}>{error}</Text>
+          <DoodleIcon color={errorTone} name="cloud-offline-outline" size={14} />
+          <Text style={[styles.homeErrorText, { color: errorTone }]}>{error}</Text>
           <Text style={[styles.homeErrorRetry, ON_THEME.text]}>다시 시도</Text>
         </Pressable>
       ) : (
-        <Text style={[styles.homeBasisText, ON_THEME.sub, currentItem?.source === 'stored_daily_latest' && { color: '#FFE08A' }]}>
+        <Text style={[styles.homeBasisText, ON_THEME.sub, currentItem?.source === 'stored_daily_latest' && { color: ink.light ? '#9A5B00' : '#FFE08A' }]}>
           {formatCurrentBasis(currentItem)}
         </Text>
       )}

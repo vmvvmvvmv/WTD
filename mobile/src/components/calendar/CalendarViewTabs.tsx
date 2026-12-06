@@ -5,6 +5,7 @@ import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpr
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
+import { useSceneInk } from '../../theme/weatherTheme';
 
 type Tab<Key extends string> = { key: Key; label: string };
 
@@ -18,6 +19,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
   value: Key;
 }) {
   const reduceMotion = useReducedMotion();
+  const ink = useSceneInk();
   const layouts = useRef<Partial<Record<Key, { width: number; x: number }>>>({});
   // 밑줄 위치·폭은 화면 스레드(Reanimated)에서 움직여, 탭을 바꿀 때 화면을 다시 그리는 JS 작업과 겹쳐도 끊기지 않게 합니다.
   const indicatorX = useSharedValue(0);
@@ -116,12 +118,12 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
             onPress={() => onChange(tab.key)}
             style={styles.calendarViewTab}
           >
-            <Text style={[styles.calendarViewTabText, themeColor && { color: 'rgba(255,255,255,0.7)' }, isActive && { color: themeColor ? '#FFFFFF' : accentTone }, isActive && isDragging && styles.calendarViewTabTextDragging]}>{tab.label}</Text>
+            <Text style={[styles.calendarViewTabText, themeColor && { color: ink.sub, opacity: isActive ? 1 : 0.8 }, isActive && { color: themeColor ? ink.main : accentTone }, isActive && isDragging && styles.calendarViewTabTextDragging]}>{tab.label}</Text>
           </Pressable>
         );
       })}
       {isMeasured && (
-        <Reanimated.View pointerEvents="none" style={[styles.calendarViewTabIndicator, { backgroundColor: themeColor ? '#FFFFFF' : accentTone }, indicatorStyle, isDragging && styles.calendarViewTabIndicatorDragging]} />
+        <Reanimated.View pointerEvents="none" style={[styles.calendarViewTabIndicator, { backgroundColor: themeColor ? ink.main : accentTone }, indicatorStyle, isDragging && styles.calendarViewTabIndicatorDragging]} />
       )}
     </View>
   );
