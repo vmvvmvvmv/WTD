@@ -2,6 +2,8 @@
 // 그림은 위젯과 같은 밝은 일러스트라 맑음·흐림·눈은 밝은 바탕, 밤·비는 어두운 바탕이다. 글자색은 sceneInk로 고른다.
 import { createContext, useContext } from 'react';
 
+import type { AccentPalette } from './appTheme';
+
 import { WIDGET_TEXT, widgetBackground, type WidgetBackground } from '../widget/widgetSummary';
 
 export type WeatherScene = WidgetBackground;
@@ -16,6 +18,15 @@ export const WEATHER_SCENE_COLORS: Record<WeatherScene, Hex> = {
   night: '#0E2A57',
   rain: '#536E8A',
   snow: '#A9C6E3',
+};
+
+// 장면별 앱 강조색(예전 파랑 자리). 배너 그림의 주된 색을 따른다: 맑음은 주황, 밤은 남색.
+export const SCENE_ACCENT: Record<WeatherScene, AccentPalette> = {
+  clear: { blue: '#F06A4B', blueLine: '#F8CFC3', blueSoft: '#FFF0EB', blueText: '#C2492E' },
+  cloudy: { blue: '#3D8BE0', blueLine: '#C7DDF5', blueSoft: '#EAF3FC', blueText: '#2268B8' },
+  night: { blue: '#2F45B5', blueLine: '#C5CCEE', blueSoft: '#ECEFFB', blueText: '#2A3EA6' },
+  rain: { blue: '#4F6E8F', blueLine: '#CDD8E3', blueSoft: '#EDF1F5', blueText: '#3E5A78' },
+  snow: { blue: '#4C8BD6', blueLine: '#CFE0F2', blueSoft: '#EDF4FB', blueText: '#2F6CB5' },
 };
 
 // 장면 위 글자·선 색. 위젯과 같은 색을 쓴다: 밝은 바탕은 짙은 글자(light: true), 어두운 바탕은 흰 글자.

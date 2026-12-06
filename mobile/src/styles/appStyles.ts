@@ -2,6 +2,8 @@ import { StyleSheet } from 'react-native';
 
 import { bauhausColors, bauhausMediumShadow, bauhausSmallShadow, handDrawnCardShape, handDrawnControlShape, textColors } from '../theme/bauhaus';
 
+import { onAccentChange, recolorStyles } from '../theme/appTheme';
+
 import { calendarStyles } from './calendarStyles';
 
 // 앱 전체 화면과 컴포넌트가 공유하는 스타일입니다.
@@ -360,4 +362,10 @@ const appStyles = StyleSheet.create({
   tabText: { color: '#64748B', fontSize: 11, fontWeight: '900' },
 });
 
-export const styles = { ...appStyles, ...calendarStyles };
+const baseStyles = { ...appStyles, ...calendarStyles };
+
+// 날씨 장면이 바뀌면 강조색(파랑 자리)만 새 색으로 바꾼 스타일로 갈아 끼운다. 가져다 쓰는 쪽은 그릴 때마다 최신 값을 읽는다.
+export let styles = baseStyles;
+onAccentChange(() => {
+  styles = recolorStyles(baseStyles);
+});

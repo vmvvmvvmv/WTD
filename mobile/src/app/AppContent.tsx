@@ -44,8 +44,8 @@ import { useAppMapUrls } from './useAppMapUrls';
 import { useAppNavigationEvents } from './useAppNavigationEvents';
 import { useAppTutorial } from './useAppTutorial';
 import { useToast } from './useToast';
-import { accentTone } from '../theme/appTheme';
-import { SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
+import { accentTone, applyAccentPalette } from '../theme/appTheme';
+import { SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
 import { weatherIconKind } from '../components/shared/WeatherIcon';
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
@@ -131,6 +131,8 @@ export function AppContent() {
   const topScene = weatherScene(weatherIconKind(weather?.label, weather?.windSpeed), new Date().getHours());
   const topThemeColor = WEATHER_SCENE_COLORS[topScene];
   const topInk = sceneInk(topScene);
+  // 강조색(아이콘·탭 바·버튼·링크)을 지금 장면 색으로 맞춘다. 아래 화면들은 이 렌더에서 바뀐 값을 읽는다.
+  applyAccentPalette(SCENE_ACCENT[topScene]);
   const safeAreaInsets = useSafeAreaInsets();
   const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);

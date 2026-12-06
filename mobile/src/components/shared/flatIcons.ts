@@ -1,3 +1,4 @@
+import { recolorText } from '../../theme/appTheme';
 // 앱 아이콘(SVG 문자열, 24x24). 손그림 느낌: 남색 선 + 선에서 살짝 어긋난 파란 면 + 살구색·노랑 포인트 + 반짝이(✦).
 const CLOUD = 'M7 18.5a4.5 4.5 0 0 1-.6-8.96A5.5 5.5 0 0 1 17 8.6a4 4 0 0 1 .5 7.97V16.6c0 1.05-.85 1.9-1.9 1.9Z';
 
@@ -45,7 +46,7 @@ const ICON_BODIES = {
 export type FlatIconName = keyof typeof ICON_BODIES;
 
 export function flatIconSvg(name: FlatIconName) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${ICON_BODIES[name]}</svg>`;
+  return recolorText(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${ICON_BODIES[name]}</svg>`);
 }
 
 export const FLAT_ICON_NAMES = Object.keys(ICON_BODIES) as FlatIconName[];
@@ -117,12 +118,12 @@ export function doodleGlyphSvg(name: string, color?: string, solid = false) {
       .split(ROYAL).join('#FFFFFF')
       .split('@R').join(ROYAL)
       .split(INK).join('#FFFFFF');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`;
+    return recolorText(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`);
   }
   if (color) {
     const white = /^#?f{3}(f{3})?$/i.test(color) || color.toLowerCase() === 'white';
     xml = xml.split(INK).join(color);
     if (white) xml = xml.split(ROYAL).join('rgba(255,255,255,0.45)').split('fill="#FFFFFF"').join('fill="none"');
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`;
+  return recolorText(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`);
 }

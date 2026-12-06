@@ -10,7 +10,7 @@ import { activityForecastLabel, activityWeatherKind } from '../../features/dashb
 import { useCalendarLocationForecasts } from '../../features/calendar/useCalendarLocationForecasts';
 import { loadDeviceId, loadMemoHistory, saveMemoHistory } from '../../storage/appStorage';
 import { styles as appStyles } from '../../styles/appStyles';
-import { accentTone } from '../../theme/appTheme';
+import { accentTone, onAccentChange, recolorStyles } from '../../theme/appTheme';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { semanticColors } from '../../theme/semanticColors';
 import type { CalendarEvent } from '../../types/calendar';
@@ -451,7 +451,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
   );
 }
 
-const local = StyleSheet.create({
+const baseLocal = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   backdrop: { backgroundColor: 'rgba(15, 20, 30, 0.45)', flex: 1 },
   buttonRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
@@ -499,3 +499,9 @@ const local = StyleSheet.create({
   subtitle: { color: textColors.secondary, fontSize: 14, fontWeight: '600', marginTop: 4 },
   title: { color: textColors.heading, fontSize: 18, fontWeight: '900' },
 });
+// 장면 색이 바뀌면 강조색만 바꾼 스타일로 갈아 끼운다.
+let local = baseLocal;
+onAccentChange(() => {
+  local = recolorStyles(baseLocal);
+});
+
