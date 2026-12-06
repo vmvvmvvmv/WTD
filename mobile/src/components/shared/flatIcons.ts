@@ -1,37 +1,45 @@
-// 앱 아이콘(SVG 문자열, 24x24). 홈 배너·위젯 그림과 같은 납작한 스타일:
-// 반투명 바탕 면 하나 + 진한 선이나 면 하나 + 필요하면 강조색 한 점.
-const NAVY = '#2F4F78';
-const BLUE = '#3D7FEA';
-const SUN = '#F59F00';
-const CLOUD_COLOR = '#7FA3D1';
-const STORM_CLOUD = '#5F7799';
-const SNOW = '#8CC0F0';
-
+// 앱 아이콘(SVG 문자열, 24x24). 손그림 느낌: 남색 선 + 선에서 살짝 어긋난 파란 면 + 살구색·노랑 포인트 + 반짝이(✦).
 const CLOUD = 'M7 18.5a4.5 4.5 0 0 1-.6-8.96A5.5 5.5 0 0 1 17 8.6a4 4 0 0 1 .5 7.97V16.6c0 1.05-.85 1.9-1.9 1.9Z';
-const line = (d: string, color = NAVY, width = 2.2) => `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+
+const INK = '#1E2350';
+const ROYAL = '#3E63E6';
+const PEACH = '#F6C3AF';
+const ink = (d: string, width = 1.2) => `<path d="${d}" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+// 파란 면을 왼쪽 아래로 어긋나게 깔고 그 위에 선을 긋는다. fill을 주면 선 안쪽을 그 색으로 덮는다.
+const inked = (d: string, fill = 'none') => `<path d="${d}" fill="${ROYAL}" transform="translate(-0.9 0.9)"/><path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
+const outlined = (d: string, fill = '#FFFFFF') => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
+const spark = (x: number, y: number, r: number) => `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="${INK}"/>`;
+const dot = (x: number, y: number, r: number, fill = '#FFFFFF') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const peachDot = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${PEACH}" stroke="${INK}" stroke-width="1.1"/>`;
+
+const YELLOW = '#FFC94D';
+// 구름: 어긋난 파란 면 위에 fill 색 구름 + 남색 선. tx·ty로 위치를 옮긴다.
+const cloud = (tx: number, ty: number, fill: string, scale = 1) => `<g transform="translate(${tx} ${ty}) scale(${scale})"><path d="${CLOUD}" fill="${ROYAL}" transform="translate(-0.9 0.9)"/><path d="${CLOUD}" fill="${fill}" stroke="${INK}" stroke-width="${1.2 / scale}" stroke-linejoin="round"/></g>`;
+const drop = (x: number, y: number) => `<path d="M${x} ${y}c.8 1.2 1.3 2 1.3 2.7a1.3 1.3 0 0 1-2.6 0c0-.7.5-1.5 1.3-2.7Z" fill="${ROYAL}" stroke="${INK}" stroke-width="1"/>`;
+const snowDot = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#FFFFFF" stroke="${INK}" stroke-width="1"/>`;
 
 const ICON_BODIES = {
-  // 동작 아이콘도 구름 아이콘처럼 하늘색 면(반투명 뒤 + 진한 앞)으로 그린다. 선 아이콘은 쓰지 않는다.
-  search: `<circle cx="10.5" cy="10.5" r="7" fill="${CLOUD_COLOR}" opacity="0.45"/><circle cx="10.5" cy="10.5" r="4.2" fill="#FFFFFF"/><rect x="15" y="13.6" width="3.4" height="8" rx="1.7" fill="${CLOUD_COLOR}" transform="rotate(-45 16.7 17.6)"/>`,
-  location: `<ellipse cx="12" cy="21.3" rx="4.5" ry="1.3" fill="${CLOUD_COLOR}" opacity="0.45"/><path d="M12 21s-6.5-6-6.5-10.7a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21Z" fill="${BLUE}"/><circle cx="12" cy="10.3" r="2.4" fill="#FFFFFF"/>`,
-  schedule: `<rect x="3.5" y="5" width="17" height="15.5" rx="3.5" fill="${CLOUD_COLOR}" opacity="0.45"/><path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V10h-17V8.5A3.5 3.5 0 0 1 7 5Z" fill="${CLOUD_COLOR}"/><rect x="6.9" y="2.8" width="2.4" height="4.6" rx="1.2" fill="${STORM_CLOUD}"/><rect x="14.7" y="2.8" width="2.4" height="4.6" rx="1.2" fill="${STORM_CLOUD}"/><circle cx="8" cy="14.2" r="1.4" fill="${CLOUD_COLOR}"/><circle cx="12" cy="14.2" r="1.4" fill="${CLOUD_COLOR}"/><circle cx="16" cy="14.2" r="1.4" fill="${SUN}"/><circle cx="8" cy="17.6" r="1.4" fill="${CLOUD_COLOR}"/><circle cx="12" cy="17.6" r="1.4" fill="${CLOUD_COLOR}"/>`,
-  delete: `<path d="M6 8.5h12l-.9 10.6a2 2 0 0 1-2 1.9H8.9a2 2 0 0 1-2-1.9Z" fill="${CLOUD_COLOR}" opacity="0.45"/><rect x="3.5" y="5.2" width="17" height="3" rx="1.5" fill="${CLOUD_COLOR}"/><rect x="9.2" y="2.8" width="5.6" height="3" rx="1.5" fill="${CLOUD_COLOR}"/><rect x="9.3" y="11" width="1.8" height="7" rx="0.9" fill="${CLOUD_COLOR}"/><rect x="12.9" y="11" width="1.8" height="7" rx="0.9" fill="${CLOUD_COLOR}"/>`,
-  edit: `<rect x="3.5" y="18.6" width="17" height="2.4" rx="1.2" fill="${CLOUD_COLOR}" opacity="0.45"/><path d="M15.3 3.9a2 2 0 0 1 2.8 0l2 2a2 2 0 0 1 0 2.8L9.6 19.2 4.5 20l.8-5.1Z" fill="${CLOUD_COLOR}"/><path d="M5.3 14.9l3.8 3.8-4.6.8Z" fill="${SUN}"/>`,
-  favorite: `<circle cx="12" cy="12.5" r="9" fill="${SUN}" opacity="0.2"/><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.9l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85Z" fill="${SUN}"/>`,
-  map: `<path d="M3.5 6.6 9 4.5v13.1l-5.5 2.1Z" fill="${CLOUD_COLOR}" opacity="0.45"/><path d="M9 4.5l6 2v13.1l-6-2Z" fill="${CLOUD_COLOR}"/><path d="M15 6.5l5.5-2.1v13.1L15 19.6Z" fill="${CLOUD_COLOR}" opacity="0.45"/><circle cx="12" cy="11" r="2.3" fill="${SUN}"/>`,
-  notification: `<path d="M12 3.2A5.8 5.8 0 0 0 6.2 9v3.7L4.6 15.6a1 1 0 0 0 .9 1.4h13a1 1 0 0 0 .9-1.4l-1.6-2.9V9A5.8 5.8 0 0 0 12 3.2Z" fill="${CLOUD_COLOR}"/><path d="M9.5 18.5a2.5 2.5 0 0 0 5 0Z" fill="${CLOUD_COLOR}" opacity="0.45"/><circle cx="18" cy="5" r="2.5" fill="${SUN}"/>`,
-  outfit: `<path d="M8.5 3.8l-5.3 3.1a1 1 0 0 0-.4 1.3l1.7 3.4 2.5-1.1V19a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5v-8.5l2.5 1.1 1.7-3.4a1 1 0 0 0-.4-1.3l-5.3-3.1a3.5 3.5 0 0 1-7 0Z" fill="${CLOUD_COLOR}"/><path d="M8.5 3.8a3.5 3.5 0 0 0 7 0Z" fill="${CLOUD_COLOR}" opacity="0.45"/>`,
-  activityOutdoor: `<ellipse cx="12" cy="21.2" rx="7.5" ry="1.5" fill="${CLOUD_COLOR}" opacity="0.45"/><circle cx="13.3" cy="4.6" r="2.6" fill="${CLOUD_COLOR}"/><path d="M12.6 9.2 11 14.6l2.7 2.6v3.4M11 14.6l-2.5 5.6M12.4 10.6 9.4 12.9M12.4 10.6l2.5 2 2.6.4" stroke="${CLOUD_COLOR}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
-  activityIndoor: `<path d="M5 11v7.5A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2V11Z" fill="${CLOUD_COLOR}" opacity="0.45"/><path d="M3.2 11.2 12 4l8.8 7.2a1 1 0 0 1-.64 1.8H3.84a1 1 0 0 1-.64-1.8Z" fill="${CLOUD_COLOR}"/><rect x="10" y="14.5" width="4" height="6" rx="1.2" fill="${SUN}"/>`,
-  activityTransit: `<path d="M8 3.5h8a3 3 0 0 1 3 3V17a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17V6.5a3 3 0 0 1 3-3Z" fill="${CLOUD_COLOR}" opacity="0.45"/><rect x="7.3" y="6.2" width="9.4" height="5" rx="1.2" fill="${CLOUD_COLOR}"/><rect x="6.8" y="18" width="2.6" height="3" rx="1.3" fill="${CLOUD_COLOR}"/><rect x="14.6" y="18" width="2.6" height="3" rx="1.3" fill="${CLOUD_COLOR}"/><circle cx="8.7" cy="14.6" r="1.3" fill="${SUN}"/><circle cx="15.3" cy="14.6" r="1.3" fill="${SUN}"/>`,
-  // 날씨
-  clear: `<circle cx="12" cy="12" r="9" fill="${SUN}" opacity="0.3"/><circle cx="12" cy="12" r="5.6" fill="${SUN}"/>`,
-  partlyCloudy: `<circle cx="9" cy="8.5" r="6.5" fill="${SUN}" opacity="0.3"/><circle cx="9" cy="8.5" r="4.2" fill="${SUN}"/><path d="${CLOUD}" fill="${CLOUD_COLOR}" transform="translate(2.5 2.5)"/>`,
-  cloudy: `<path d="${CLOUD}" fill="${CLOUD_COLOR}" opacity="0.45" transform="translate(-2 -3)"/><path d="${CLOUD}" fill="${CLOUD_COLOR}" transform="translate(1.5 1)"/>`,
-  rain: `<path d="${CLOUD}" fill="${CLOUD_COLOR}" transform="translate(0 -4)"/>${line('M8 17.5l-1.2 3M12.5 17.5l-1.2 3M17 17.5l-1.2 3', BLUE, 2)}`,
-  snow: `<path d="${CLOUD}" fill="${CLOUD_COLOR}" transform="translate(0 -4)"/><circle cx="8" cy="19" r="1.5" fill="${SNOW}"/><circle cx="12.5" cy="21" r="1.5" fill="${SNOW}"/><circle cx="17" cy="19" r="1.5" fill="${SNOW}"/>`,
-  thunder: `<path d="${CLOUD}" fill="${STORM_CLOUD}" transform="translate(0 -4)"/><path d="M13 14.5l-3 4.5h3l-1.5 4 4.5-6h-3l1.5-2.5Z" fill="${SUN}"/>`,
-  wind: `${line('M3 9h10.5a3 3 0 1 0-3-3', CLOUD_COLOR)}${line('M3 13.5h15a3 3 0 1 1-3 3', STORM_CLOUD)}${line('M3 18h6', CLOUD_COLOR)}`,
+  search: `<circle cx="9.1" cy="10.9" r="6" fill="${ROYAL}"/><circle cx="10" cy="10" r="6" fill="none" stroke="${INK}" stroke-width="1.2"/>${ink('M7.2 8.4a3.4 3.4 0 0 1 2.6-1.8', 1.1).replace(INK, '#FFFFFF')}${ink('M14.6 14.6l5 5', 3)}<path d="M15.2 15.2l4.2 4.2" stroke="${PEACH}" stroke-width="1.2" stroke-linecap="round"/>${spark(20, 4, 1.4)}${spark(3.2, 3.5, 0.9)}`,
+  location: `<ellipse cx="12" cy="21.3" rx="4.2" ry="1.1" fill="${PEACH}"/>${inked('M12 20.5s-6-5.4-6-10a6 6 0 0 1 12 0c0 4.6-6 10-6 10Z')}${outlined('M14.2 10.4a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z')}${spark(19.8, 4, 1.3)}`,
+  schedule: `${inked('M5 6.5h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z')}${ink('M3 10.5h17')}${ink('M7.5 4.4v3.6M15.5 4.4v3.6')}${dot(6.9, 13.6, 0.95)}${dot(10.4, 13.6, 0.95)}${dot(13.9, 13.6, 0.95)}${dot(6.9, 17, 0.95)}${dot(10.4, 17, 0.95)}${peachDot(17.6, 17.6, 2.6)}${spark(21.2, 3.6, 1.4)}`,
+  delete: `${outlined('M6 8h12l-1 11.3a1.6 1.6 0 0 1-1.6 1.4H8.6A1.6 1.6 0 0 1 7 19.3Z')}${ink('M10 11v6.5M14 11v6.5', 1.1)}${inked('M4 5.8h16v2.4H4Z')}${ink('M9.5 5.8V4.3h5v1.5', 1.1)}${spark(20.6, 3.2, 1.2)}${ink('M2.6 20.6c.9-.9 1.8-.2 2.5-1.1', 1)}`,
+  edit: `${inked('M5 16 15.5 5.5l3 3L8 19Z')}${outlined('M15.5 5.5 17 4a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2l-1.5 1.5Z', PEACH)}${outlined('M5 16l3 3-3.8.8Z')}${ink('M14 7l3 3', 1)}${ink('M10.5 21.5c1.4-.8 2.8-.8 4.2 0s2.8.8 4.2 0', 1)}`,
+  favorite: `${inked('M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6L12 16.5l-5 2.6 1-5.6-4-4 5.6-.8Z')}${dot(10.3, 9.8, 0.9, PEACH)}${spark(20.6, 4, 1.4)}${spark(4, 19, 1)}`,
+  map: `${outlined('M3 6.6l5.5-2.1V18L3 20.1Z')}${inked('M8.5 4.5l6 2.1V20l-6-2Z')}${outlined('M14.5 6.6l6-2.1V18l-6 2.1Z')}${peachDot(17.5, 10, 1.8)}${ink('M17.5 11.8v2.2', 1)}${spark(21.6, 2.8, 1.2)}`,
+  notification: `<path d="M12 4a5.5 5.5 0 0 0-5.5 5.5v3.5L5 16h14l-1.5-3V9.5A5.5 5.5 0 0 0 12 4Z" fill="${ROYAL}" transform="translate(-0.9 0.9)"/>${outlined('M12 4a5.5 5.5 0 0 0-5.5 5.5v3.5L5 16h14l-1.5-3V9.5A5.5 5.5 0 0 0 12 4Z')}${peachDot(12, 18.4, 1.6)}${ink('M12 2.5V4', 1.1)}${ink('M19.6 6.4c.8.8 1.2 1.9 1.2 3.1M4.4 6.4c-.8.8-1.2 1.9-1.2 3.1', 1)}`,
+  outfit: `${inked('M8.5 4.5 4 7l1.8 3.5 2-.8v9.8h8.4V9.7l2 .8L20 7l-4.5-2.5c-.6 1.6-1.9 2.3-3.5 2.3s-2.9-.7-3.5-2.3Z')}<path d="M8.9 5.1c.7 1.3 1.8 1.9 3.1 1.9s2.4-.6 3.1-1.9" stroke="${PEACH}" stroke-width="1.6" stroke-linecap="round" fill="none"/>${ink('M13.4 12.4h2.2', 1)}${spark(20.6, 3.4, 1.3)}${ink('M2.8 19.4c.8-.8 1.6-.2 2.2-1', 1)}`,
+  // 산책: 걷는 사람 대신 운동화(작은 칸에서도 모양이 또렷하다).
+  activityOutdoor: `${inked('M3 17.5V12c0-1 .7-1.8 1.7-1.8h2.1c.6 0 1 .3 1.3.8.8 1.3 2.1 2 3.6 2h1.6c3.4 0 6.3 1.4 7.4 3.3.2.4.3.8.3 1.2v1H3Z')}${outlined('M3 12c0-1 .7-1.8 1.7-1.8h1.6V15H3Z', PEACH)}${outlined('M3 17.5h18.3v1.1c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1Z')}${ink('M9.6 12.6l1.2-1.4M11.8 13.1l1.1-1.4', 1).replace(new RegExp(INK, 'g'), '#FFFFFF')}${ink('M.8 9.6h1.6M.6 12.4h1.4', 1)}${spark(20, 7.6, 1.4)}`,
+  activityIndoor: `${inked('M6 10.5h12V20H6Z')}${outlined('M4.6 10.4 12 4.3l7.4 6.1Z', PEACH)}${ink('M3.4 11.2 12 4l8.6 7.2', 1.3)}${outlined('M10.3 14.6h3.4V20h-3.4Z')}${spark(20.6, 3.8, 1.3)}${ink('M1.8 20.4h2.6M19.6 20.4c.9 0 1.4-.6 2.4-.6', 1)}`,
+  activityTransit: `${inked('M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2Z')}${outlined('M7 6.4h10a1 1 0 0 1 1 1v3.6H6V7.4a1 1 0 0 1 1-1Z')}${peachDot(7.6, 14, 1)}${peachDot(16.4, 14, 1)}<rect x="6" y="17" width="3" height="3" rx="1" fill="${INK}"/><rect x="15" y="17" width="3" height="3" rx="1" fill="${INK}"/>${ink('M1.2 9h1.6M.8 12h2', 1)}${spark(21.8, 2.8, 1.2)}`,
+  // 날씨: 같은 손그림 스타일. 구름은 흰 면 + 어긋난 파란 면, 해·번개는 노랑.
+  clear: `<circle cx="11.1" cy="12.9" r="4.6" fill="${PEACH}"/><circle cx="12" cy="12" r="4.6" fill="${YELLOW}" stroke="${INK}" stroke-width="1.2"/>${ink('M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M5.8 18.2l1.4-1.4M16.8 7.2l1.4-1.4', 1.2)}${spark(21, 3.4, 1.2)}`,
+  partlyCloudy: `<circle cx="8.4" cy="8.4" r="3.8" fill="${YELLOW}" stroke="${INK}" stroke-width="1.2"/>${ink('M8.4 2.4v1.4M2.4 8.4h1.4M4.2 4.2l1 1M12.6 4.2l-1 1', 1.1)}${cloud(2.6, 3, '#FFFFFF')}${spark(21.2, 4, 1.2)}`,
+  cloudy: `${cloud(-0.6, -3.2, ROYAL, 0.8)}${cloud(1.6, 1.2, '#FFFFFF')}${spark(3.2, 19.5, 1)}`,
+  rain: `${cloud(0, -4, '#FFFFFF')}${drop(8, 16.6)}${drop(12.5, 18)}${drop(17, 16.6)}`,
+  snow: `${cloud(0, -4, '#FFFFFF')}${snowDot(8, 18)}${snowDot(12.5, 20.2)}${snowDot(17, 18)}${spark(21.4, 21, 1)}`,
+  thunder: `${cloud(0, -4, ROYAL)}${outlined('M13 14.2l-3.2 4.6h3l-1.4 4 4.8-6.2h-3l1.6-2.4Z', YELLOW)}`,
+  wind: `${ink('M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8', 1.4)}<path d="M3 13.5h15a2.8 2.8 0 1 1-2.8 2.8" stroke="${ROYAL}" stroke-width="2" stroke-linecap="round" fill="none"/>${ink('M3 13.5h15a2.8 2.8 0 1 1-2.8 2.8', 1.1)}${ink('M3 18h5', 1.4)}${spark(20.6, 5, 1.3)}`,
 } as const;
 
 export type FlatIconName = keyof typeof ICON_BODIES;
