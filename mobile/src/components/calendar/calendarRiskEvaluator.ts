@@ -371,12 +371,6 @@ export function rainFreeSuggestionText({ date, endTime, offsetHours, reason = 'r
   return `${Math.abs(offsetHours)}시간 ${offsetHours < 0 ? '앞당기면' : '미루면'} ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요 (${endTime ? `${time}~${endTime}` : time})`;
 }
 
-function rainSummaryText(probability: number | undefined, timeRange: string) {
-  return typeof probability === 'number'
-    ? `강수 확률 ${Math.round(probability)}% ${timeRange} 예상`
-    : `${timeRange} 비 예상`;
-}
-
 function matchingRiskPoints(event: CalendarEvent, points: WeatherPoint[], predicate: (point: WeatherPoint) => boolean) {
   const eventPoints = points.filter((item) => isPointInEventRange(item.date, item.label, event));
   if (eventPoints.length > 0) return eventPoints.filter(predicate);
@@ -407,14 +401,12 @@ function rainSummaryForEvent(event: CalendarEvent, points: WeatherPoint[], midTe
     const timeRange = pointsTimeRange(rainyPoints, event) ?? '일정 시간대';
     return {
       probability: maxProbability,
-      text: rainSummaryText(maxProbability, timeRange),
       timeRange,
     };
   }
   if (typeof midTermWeather?.rainProbability === 'number' && midTermWeather.rainProbability >= 60) {
     return {
       probability: midTermWeather.rainProbability,
-      text: `강수 확률 ${Math.round(midTermWeather.rainProbability)}% 일정 시간대 예상`,
       timeRange: '일정 시간대',
     };
   }
@@ -578,7 +570,8 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
   const heatNote = highTemperature
     ? COPY.heat
     : undefined;
-  const rainNote = rainSummary ? `${rainSummary.text}. ${COPY.rain}` : undefined;
+  // 비 시간·확률은 카드의 예보 줄에 이미 있어서 조언엔 챙길 것만 쓴다.
+  const rainNote = rainSummary ? COPY.rain : undefined;
   // '괜찮아요'라고 하면서 옮기라고 하지 않게, 조정·나쁨일 때만 찾습니다.
   const rainFreeSuggestion = (level === 'adjust' || level === 'bad') ? findRainFreeSuggestion(event, weatherPoints, normalizeDustPoints(context.dustItems), dustLimit, context.now ?? new Date()) : undefined;
   const rainFreeNote = rainFreeSuggestion ? rainFreeSuggestionText(rainFreeSuggestion) : undefined;
