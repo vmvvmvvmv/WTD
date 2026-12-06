@@ -12,7 +12,7 @@ const appStyles = StyleSheet.create({
   screenTransition: { flex: 1 },
   screenTransitionScroll: { flex: 1 },
   screen: { flexGrow: 1, paddingHorizontal: 18, paddingBottom: 30, paddingTop: 16 },
-  edgeToEdgeScreen: { paddingHorizontal: 0 },
+  edgeToEdgeScreen: { paddingHorizontal: 0, paddingTop: 0 }, // 머리가 맨 위 날씨 색 줄에 바로 붙게 위 여백 없음
   calendarOnlyScreen: { paddingBottom: 0, paddingHorizontal: 0, paddingTop: 0 },
   pressedFeedback: { opacity: 0.72, transform: [{ scale: 0.98 }] },
   title: { color: bauhausColors.foreground, flexShrink: 1, fontSize: 28, fontWeight: '900' },
