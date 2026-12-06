@@ -24,7 +24,7 @@ export const WEATHER_SCENE_COLORS: Record<WeatherScene, Hex> = {
 export const SCENE_ACCENT: Record<WeatherScene, AccentPalette> = {
   clear: { blue: '#F06A4B', blueLine: '#F8CFC3', blueSoft: '#FFF0EB', blueText: '#C2492E' },
   cloudy: { blue: '#3D8BE0', blueLine: '#C7DDF5', blueSoft: '#EAF3FC', blueText: '#2268B8' },
-  night: { blue: '#2F45B5', blueLine: '#C5CCEE', blueSoft: '#ECEFFB', blueText: '#2A3EA6' },
+  night: { blue: '#2B4A80', blueLine: '#C9D2E3', blueSoft: '#EEF1F7', blueText: '#1F3B6E' },
   rain: { blue: '#4F6E8F', blueLine: '#CDD8E3', blueSoft: '#EDF1F5', blueText: '#3E5A78' },
   snow: { blue: '#4C8BD6', blueLine: '#CFE0F2', blueSoft: '#EDF4FB', blueText: '#2F6CB5' },
 };

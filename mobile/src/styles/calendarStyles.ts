@@ -3,6 +3,9 @@ import { StyleSheet } from 'react-native';
 import { bauhausColors, bauhausMediumShadow, textColors } from '../theme/bauhaus';
 
 // 캘린더 화면(보기들·날짜 시트·일정 입력) 스타일. appStyles의 styles에 합쳐져 같은 이름으로 씁니다.
+// 토요일은 날씨 테마와 상관없이 늘 파랑. 강조색 바꿈(recolor)이 찾는 값(#3553D1)과 일부러 한 끗 다르게 둔다.
+const SATURDAY_BLUE = '#3454D1';
+
 export const calendarStyles = StyleSheet.create({
   calendarPanel: { backgroundColor: 'rgba(255,255,255,0.72)', flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' },
   calendarFullStage: { bottom: 0, left: 0, minHeight: 0, position: 'absolute', right: 0, top: 0 },
@@ -65,7 +68,7 @@ export const calendarStyles = StyleSheet.create({
   calendarHolidayText: { color: '#E05263' },
   calendarDayHolidayBox: { alignItems: 'center', left: 0, paddingHorizontal: 1, position: 'absolute', right: 0, top: 28 },
   calendarDayHolidayName: { color: '#E05263', fontSize: 10, fontWeight: '700', lineHeight: 13, textAlign: 'center' },
-  calendarWeekTextSaturday: { color: bauhausColors.blueText },
+  calendarWeekTextSaturday: { color: SATURDAY_BLUE },
   calendarWeekText: { color: textColors.muted, flex: 1, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   calendarGrid: { borderColor: '#dfe5ec', flex: 1, minHeight: 0 },
   calendarGridWeekRow: { flex: 1, flexDirection: 'row' },
@@ -120,7 +123,7 @@ export const calendarStyles = StyleSheet.create({
   calendarDatePickerWeekRow: { flexDirection: 'row', marginBottom: 2 },
   calendarDatePickerWeekText: { color: textColors.muted, flex: 1, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   calendarDatePickerSunday: { color: '#E05263' },
-  calendarDatePickerSaturday: { color: bauhausColors.blueText },
+  calendarDatePickerSaturday: { color: SATURDAY_BLUE },
   calendarDatePickerGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   // 100/7%를 그대로 쓰면 픽셀 반올림으로 7칸 합이 폭을 넘어 한 줄에 6칸만 들어가(요일이 어긋남) 조금 줄입니다.
   calendarDatePickerCell: { alignItems: 'center', height: 42, justifyContent: 'center', width: '14.28%' },
