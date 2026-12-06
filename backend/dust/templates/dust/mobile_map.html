@@ -94,7 +94,7 @@
       }
       .picker-search-number {
         align-items: center;
-        background: #3d7fea;
+        background: var(--picker-accent, #3d7fea);
         border-radius: 11px;
         color: #ffffff;
         display: flex;
@@ -315,6 +315,9 @@
       const naverMapClientId = {{ client_id_js|safe }};
       let mapMode = '{{ initial_mode }}';
       const pickerMode = {{ picker_mode_js|safe }};
+      // 앱이 지금 장면의 강조색을 넘기면 검색 번호 표시를 그 색으로 칠한다(#RRGGBB만 받음).
+      const pickerAccent = new URLSearchParams(window.location.search).get('accent') || '';
+      if (/^#[0-9a-fA-F]{6}$/.test(pickerAccent)) document.documentElement.style.setProperty('--picker-accent', pickerAccent);
       const viewMode = {{ view_mode_js|safe }};
       const basicMode = {{ basic_mode_js|safe }};
       const initialLat = {{ initial_lat_js|safe }};

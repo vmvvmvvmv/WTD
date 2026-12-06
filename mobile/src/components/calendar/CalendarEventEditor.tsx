@@ -171,7 +171,8 @@ export function CalendarEventEditor({
     }
   }, [onChangeRepeatEndDate, repeatEndDate, startDate]);
 
-  const mapPickerSource = mapPickerUrl ? `${mapPickerUrl}${mapPickerUrl.includes('?') ? '&' : '?'}picker=1` : '';
+  // accent: 지도 안 검색 번호 표시를 지금 장면 강조색으로.
+  const mapPickerSource = mapPickerUrl ? `${mapPickerUrl}${mapPickerUrl.includes('?') ? '&' : '?'}picker=1&accent=${encodeURIComponent(accentTone)}` : '';
 
   useEffect(() => {
     if (!isMapPickerOpen || !isMapPickerSearchOpen) return;
