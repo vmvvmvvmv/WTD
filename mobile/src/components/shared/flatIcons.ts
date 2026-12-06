@@ -106,10 +106,19 @@ const GLYPH_BODIES: Record<string, string> = {
 };
 
 // 손그림 글리프가 있으면 SVG를, 없으면 null. color를 주면 남색 선을 그 색으로 바꾸고, 흰색이면 파란 면도 흐린 흰색으로 바꾼다(파란 바탕 위).
-export function doodleGlyphSvg(name: string, color?: string) {
+// solid: 파란 바탕 위 '선택됨' 표시용. 어긋난 면 없이 흰 면 + 파란 점으로 또렷하게 그린다.
+export function doodleGlyphSvg(name: string, color?: string, solid = false) {
   const body = GLYPH_BODIES[name];
   if (!body) return null;
   let xml = body;
+  if (solid) {
+    xml = xml.split(' transform="translate(-0.9 0.9)"').join('')
+      .split('fill="#FFFFFF"').join('fill="@R"')
+      .split(ROYAL).join('#FFFFFF')
+      .split('@R').join(ROYAL)
+      .split(INK).join('#FFFFFF');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`;
+  }
   if (color) {
     const white = /^#?f{3}(f{3})?$/i.test(color) || color.toLowerCase() === 'white';
     xml = xml.split(INK).join(color);
