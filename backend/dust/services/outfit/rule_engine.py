@@ -139,7 +139,7 @@ def build_rule_result(snapshot: dict, *, activity_type: str, sensitivity: str, o
     if weather_condition == "snow":
         summary = f"눈길이 미끄러울 수 있어요. {_with_josa(main_outer, '과', '와')} 방수 신발이 좋아요."
     elif weather_condition == "rain":
-        summary = f"우산 챙기셨나요? {main_outer}도 잘 맞아요."
+        summary = f"비 예보가 있어요. 우산을 챙기고 {_with_josa(main_outer, '을', '를')} 입으면 좋아요."
     elif weather_condition == "showers":
         window = rain_window_label(snapshot)
         summary = f"{window} 소나기 예보가 있어요. 우산을 챙기면 좋아요." if window else "잠깐 비 예보가 있어요. 우산을 챙기면 좋아요."

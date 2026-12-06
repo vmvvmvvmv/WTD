@@ -104,7 +104,7 @@ def _schedule_tip(request: OutfitRequest, rule_result: dict) -> dict | None:
     elif is_cold:
         message = "나갈 때 생각보다 추울 수 있어요. 보온용품을 챙기면 좋아요."
     elif condition == "rain":
-        message = "우산 챙기셨나요? 방수 겉옷도 있으면 좋아요."
+        message = "비 예보가 있어요. 우산과 방수 겉옷을 챙기면 좋아요."
     elif condition == "showers":
         window = rain_window_label(rule_result["weather_snapshot"])
         message = f"{window}에 비 예보가 있어요. 우산을 챙기면 좋아요." if window else "잠깐 비 예보가 있어요. 우산을 챙기면 좋아요."
