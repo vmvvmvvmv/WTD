@@ -183,7 +183,7 @@ export function useDashboardData({
       void weatherLoadPromise;
       if (!cachedDashboard && !isStale()) {
         // 응답이 왔지만 실패한 경우와 서버에 닿지 못한 경우를 구분해 안내합니다.
-        setError(caught instanceof ApiHttpError ? `데이터를 불러오지 못했어요. ${COPY.retryLater}` : `서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.`);
+        setError(caught instanceof ApiHttpError ? `데이터를 불러오지 못했어요.\n${COPY.retryLater}` : `서버에 연결할 수 없어요.\n인터넷 연결을 확인해 주세요.`);
       }
     } finally {
       // 이전 지역 요청이 새 지역의 로딩 표시를 먼저 끄지 않도록 합니다.

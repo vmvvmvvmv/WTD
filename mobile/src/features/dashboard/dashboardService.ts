@@ -57,7 +57,7 @@ export async function fetchDashboardWeather(region: RegionState, todayDateLabel:
   }
   const station = findStationForWeather(stations, region);
   const coordinates = normalizeLatLng(station?.lat, station?.lng);
-  if (!coordinates) throw new Error('이 지역의 날씨 측정소를 못 찾았어요. 다른 지역을 골라 주세요.');
+  if (!coordinates) throw new Error('이 지역의 날씨 측정소를 못 찾았어요.\n다른 지역을 골라 주세요.');
   const weather = await loadStoredWeather(coordinates.lat, coordinates.lng, todayDateLabel);
   // 저장해 둔 오래된 목록은 좌표용으로만 쓰고 넘기지 않습니다(지도 등에서 옛 측정값이 보이지 않게).
   return { ...weather, stations: knownStations.length ? knownStations : fetchedStations };

@@ -45,7 +45,7 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
   const outdoor: DefaultActivityGuide = best
     ? { caution: false, detail: `${best.time}가 가장 좋아요${best.details ? ` · ${best.details}` : ''}`, icon: 'activityOutdoor', key: 'outdoor', title: '산책·야외 활동' }
     : rainRange
-      ? { caution: true, detail: `${rainRange} 비 예보가 있어요. 그 시간은 피해서 나가면 좋아요.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
+      ? { caution: true, detail: `${rainRange} 비 예보가 있어요.\n그 시간은 피해서 나가면 좋아요.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
       : badDust
         ? { caution: true, detail: COPY.dust, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
         : { caution: true, detail: `${COPY.noGoodTime}.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' };
@@ -53,7 +53,7 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
   const indoor: DefaultActivityGuide = badDust || rainRange
     ? { caution: false, detail: `${badDust ? '미세먼지' : '비'} 때문에 실내 운동·카페처럼 안에서 보내기 좋은 날이에요.`, icon: 'activityIndoor', key: 'indoor', title: '실내 활동 추천' }
     : cleanAir
-      ? { caution: false, detail: '공기가 맑아요. 창문을 열어 환기하기 좋아요.', icon: 'activityIndoor', key: 'indoor', title: '환기하기 좋은 날' }
+      ? { caution: false, detail: '공기가 맑아요.\n창문을 열어 환기하기 좋아요.', icon: 'activityIndoor', key: 'indoor', title: '환기하기 좋은 날' }
       : { caution: false, detail: '환기는 10분 정도 짧게 해 주세요.', icon: 'activityIndoor', key: 'indoor', title: '실내 활동' };
 
   return [outdoor, indoor];

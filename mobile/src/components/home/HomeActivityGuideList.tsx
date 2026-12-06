@@ -57,7 +57,7 @@ export function HomeActivityGuideList({
               </View>
               <View style={styles.activityGuideTextGroup}>
                 <Text numberOfLines={1} style={styles.activityGuideRowTitle}>{guide.title}</Text>
-                <Text numberOfLines={2} style={styles.activityGuideRowDesc}>{guide.detail}</Text>
+                <Text numberOfLines={3} style={styles.activityGuideRowDesc}>{guide.detail}</Text>
               </View>
             </View>
           ))}
@@ -105,7 +105,7 @@ export function HomeActivityGuideList({
                       {item.forecastLabel}
                     </Text>
                   )}
-                  <Text numberOfLines={2} style={[styles.activityGuideRowDesc, completed && styles.activityGuideMetaCompleted]}>{completed ? '완료한 일정이에요.' : item.advice}</Text>
+                  <Text numberOfLines={3} style={[styles.activityGuideRowDesc, completed && styles.activityGuideMetaCompleted]}>{completed ? '완료한 일정이에요.' : item.advice}</Text>
                   {!completed && !!item.moveSuggestion && !!onMoveCalendarEvent && (
                     <Pressable
                       accessibilityLabel={`${item.title} 일정을 ${suggestionRangeText(item.moveSuggestion)}로 옮기기`}

@@ -174,7 +174,7 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
   const body = pm10 !== null && pm10 > 80
-    ? `미세먼지 ${pm10}㎍/m³예요. 마스크를 챙기면 좋아요.`
+    ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.`
     : COPY.fine;
   return withTemperature(body, risk);
 }
@@ -216,7 +216,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
 }) {
   if (date.getTime() <= Date.now()) return null;
   const hasPermission = await ensureNotificationPermission();
-  if (!hasPermission) throw new Error('알림 권한이 꺼져 있어요. 휴대폰 설정에서 알림을 켜 주세요.');
+  if (!hasPermission) throw new Error('알림 권한이 꺼져 있어요.\n휴대폰 설정에서 알림을 켜 주세요.');
   const Notifications = await import('expo-notifications');
   return Notifications.scheduleNotificationAsync({
     content: {

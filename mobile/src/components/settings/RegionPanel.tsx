@@ -254,7 +254,7 @@ export function RegionPanel({
                     </Text>
                     <Text style={styles.notificationRegionChoiceHint}>
                       {region
-                        ? '이 지역으로 고정해요. 다른 곳에서 앱을 켜도 바뀌지 않아요.'
+                        ? '이 지역으로 고정해요.\n다른 곳에서 앱을 켜도 바뀌지 않아요.'
                         : `앱을 켠 곳을 알림 지역으로 써요${followRegion ? ` (지금 ${followRegion.region})` : ''}.`}
                     </Text>
                   </View>

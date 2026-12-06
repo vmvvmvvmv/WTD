@@ -13,7 +13,7 @@ let askedThisRun = false;
 export function askExactAlarmIfNeeded() {
   if (askedThisRun || canScheduleExactAlarms()) return;
   askedThisRun = true;
-  Alert.alert('알림 시간 맞추기', "일정 알림을 정한 시간에 받으려면 '알람 및 리마인더'를 허용해 주세요. 허용하지 않으면 조금 늦게 올 수 있어요.", [
+  Alert.alert('알림 시간 맞추기', "일정 알림을 정한 시간에 받으려면 '알람 및 리마인더'를 허용해 주세요.\n허용하지 않으면 조금 늦게 올 수 있어요.", [
     { style: 'cancel', text: '나중에' },
     { onPress: () => ExactAlarm?.openSettings(), text: '허용하기' },
   ]);

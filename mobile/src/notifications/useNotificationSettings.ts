@@ -44,7 +44,7 @@ export function useNotificationSettings(
 
   const updateSetting = (key: keyof NotificationSettings, value: boolean | number) => {
     if (key === 'enabled' && value && IS_EXPO_GO) {
-      notify('Expo Go에서는 알림을 사용할 수 없어요. 개발 빌드에서 확인해 주세요.');
+      notify('Expo Go에서는 알림을 사용할 수 없어요.\n개발 빌드에서 확인해 주세요.');
       return;
     }
     const nextSettings = { ...settings, [key]: value } as NotificationSettings;

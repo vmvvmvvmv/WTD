@@ -112,7 +112,7 @@ export function useMapSearch(
     const station = findStationForRegion(gpsRegion);
     const coords = normalizeLatLng(station?.lat, station?.lng);
     if (!station || !coords) {
-      setMapSearchMessage('현재 위치 근처 측정소를 못 찾았어요. 지역 이름으로 찾아보세요.');
+      setMapSearchMessage('현재 위치 근처 측정소를 못 찾았어요.\n지역 이름으로 찾아보세요.');
       return;
     }
     Keyboard.dismiss();

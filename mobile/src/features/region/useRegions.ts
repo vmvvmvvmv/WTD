@@ -70,13 +70,13 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       if (silent && !currentPermission.granted) return null;
       const permission = currentPermission.granted ? currentPermission : await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
-        setLocationMessage('위치 권한이 없어서 기본 지역으로 보여 드려요. 설정에서 위치 권한을 켜 주세요.');
+        setLocationMessage('위치 권한이 없어서 기본 지역으로 보여 드려요.\n설정에서 위치 권한을 켜 주세요.');
         return null;
       }
 
       setLocationMessage('현재 위치를 찾고 있어요.');
       if (!(await Location.hasServicesEnabledAsync())) {
-        setLocationMessage('위치 서비스가 꺼져 있어서 기본 지역으로 보여 드려요. 휴대폰 위치를 켜 주세요.');
+        setLocationMessage('위치 서비스가 꺼져 있어서 기본 지역으로 보여 드려요.\n휴대폰 위치를 켜 주세요.');
         return null;
       }
 
@@ -85,14 +85,14 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
         (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
       const gpsCoords = normalizeLatLng(position.coords.latitude, position.coords.longitude);
       if (!gpsCoords) {
-        setLocationMessage('현재 위치 좌표가 이상해요. 에뮬레이터 Location에서 Latitude와 Longitude 입력값을 확인해 주세요.');
+        setLocationMessage('현재 위치 좌표가 이상해요.\n에뮬레이터 Location에서 Latitude와 Longitude 입력값을 확인해 주세요.');
         return null;
       }
 
       setLocationMessage('가까운 측정소를 찾고 있어요.');
       const nearest = nearestStation(await ensureMapStations(), gpsCoords.lat, gpsCoords.lng);
       if (!nearest) {
-        setLocationMessage('가까운 측정소를 못 찾았어요. 지역 검색으로 골라 주세요.');
+        setLocationMessage('가까운 측정소를 못 찾았어요.\n지역 검색으로 골라 주세요.');
         return null;
       }
 
@@ -105,7 +105,7 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       setGpsRegion((previous) => (previous && isSameRegion(previous, region) ? previous : region));
       return region;
     } catch (caught) {
-      setLocationMessage(caught instanceof Error ? caught.message : '현재 위치를 못 찾았어요. 위치 권한과 위치 서비스를 확인해 주세요.');
+      setLocationMessage(caught instanceof Error ? caught.message : '현재 위치를 못 찾았어요.\n위치 권한과 위치 서비스를 확인해 주세요.');
       return null;
     } finally {
       if (!silent) setIsLocating(false);
