@@ -98,20 +98,20 @@ def _schedule_tip(request: OutfitRequest, rule_result: dict) -> dict | None:
     feels_min = rule_result["weather_snapshot"].get("feels_min")
     is_cold = feels_min is not None and feels_min <= 4
     if condition == "snow":
-        message = "눈길이 미끄러울 수 있어요. 따뜻하게 입고 조심히 이동하세요."
+        message = "눈길이 미끄러울 수 있어요. 따뜻하게 입고 천천히 다니면 좋아요."
     elif is_cold and condition == "rain":
         message = "춥고 비도 올 수 있어요. 따뜻한 방수 겉옷이 좋겠어요."
     elif is_cold:
-        message = "나갈 때 생각보다 추울 수 있어요. 보온용품을 챙기세요."
+        message = "나갈 때 생각보다 추울 수 있어요. 보온용품을 챙기면 좋아요."
     elif condition == "rain":
         message = "우산 챙기셨나요? 방수 겉옷도 있으면 좋아요."
     elif condition == "showers":
         window = rain_window_label(rule_result["weather_snapshot"])
-        message = f"{window}에 비 예보가 있어요. 우산을 챙기세요." if window else "잠깐 비 예보가 있어요. 우산을 챙기세요."
+        message = f"{window}에 비 예보가 있어요. 우산을 챙기면 좋아요." if window else "잠깐 비 예보가 있어요. 우산을 챙기면 좋아요."
     elif condition == "strong_wind":
         message = "바람이 강해요. 바람막이가 있으면 좋겠어요."
     elif rule_result["occasion"] in {"running", "sport"}:
-        message = "운동할 때는 가볍게, 전후에는 겉옷을 챙기세요."
+        message = "운동할 때는 가볍게, 전후에는 겉옷을 챙기면 좋아요."
         if rule_result["outfit"]["outer"]:
             items.append(rule_result["outfit"]["outer"][0])
     elif items:

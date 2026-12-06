@@ -130,25 +130,25 @@ def build_rule_result(snapshot: dict, *, activity_type: str, sensitivity: str, o
 
     must_have = _must_have(snapshot, weather_condition, resolved_activity)
     temp_range = snapshot.get("temp_range")
-    layering_tip = "겉옷은 벗고 입기 쉬운 걸로 챙기세요." if temp_range is not None and temp_range >= 8 else ""
+    layering_tip = "겉옷은 벗고 입기 쉬운 걸로 챙기면 좋아요." if temp_range is not None and temp_range >= 8 else ""
     if resolved_activity == "transit":
         layering_tip = "대중교통 안에서는 벗기 쉬운 겉옷이 편해요."
     main_outer = band["outer"][0] if band["outer"] else band["top"][0]
     required_labels = [item["label"] for item in must_have if item["level"] == "required"]
     summary = f"{main_outer} 차림이 좋아요."
     if weather_condition == "snow":
-        summary = f"눈길 조심하세요. {_with_josa(main_outer, '과', '와')} 방수 신발이 좋아요."
+        summary = f"눈길이 미끄러울 수 있어요. {_with_josa(main_outer, '과', '와')} 방수 신발이 좋아요."
     elif weather_condition == "rain":
         summary = f"우산 챙기셨나요? {main_outer}도 잘 맞아요."
     elif weather_condition == "showers":
         window = rain_window_label(snapshot)
-        summary = f"{window} 소나기 예보, 우산 챙기세요." if window else "잠깐 비 예보가 있어요. 우산 챙기세요."
+        summary = f"{window} 소나기 예보가 있어요. 우산을 챙기면 좋아요." if window else "잠깐 비 예보가 있어요. 우산을 챙기면 좋아요."
     elif weather_condition == "strong_wind":
         summary = f"강한 바람에는 {main_outer} 차림이 좋아요."
     elif occasion in {"running", "sport"} and band["outer"]:
-        summary = f"운동할 때는 {band['top'][0]}, 전후에는 {band['outer'][0]}도 챙기세요."
+        summary = f"운동할 때는 {band['top'][0]}, 전후에는 {band['outer'][0]}도 챙기면 좋아요."
     if required_labels and weather_condition == "normal":
-        summary = f"{main_outer}에 {'·'.join(required_labels)}도 챙기세요."
+        summary = f"{main_outer}에 {'·'.join(required_labels)}도 챙기면 좋아요."
     outfit_note = f"{_with_josa(band['top'][0], '과', '와')} {band['bottom'][0]}"
     outfit_note += f", {_with_josa(band['outer'][0], '을', '를')} 추천해요." if band["outer"] else " 조합을 추천해요."
     return {

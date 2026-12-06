@@ -45,7 +45,7 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
   const outdoor: DefaultActivityGuide = best
     ? { caution: false, detail: `${best.time}가 가장 좋아요${best.details ? ` · ${best.details}` : ''}`, icon: 'activityOutdoor', key: 'outdoor', title: '산책·야외 활동' }
     : rainRange
-      ? { caution: true, detail: `${rainRange} 비 예보가 있어요. 그 시간은 피해서 나가세요.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
+      ? { caution: true, detail: `${rainRange} 비 예보가 있어요. 그 시간은 피해서 나가면 좋아요.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
       : badDust
         ? { caution: true, detail: COPY.dust, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
         : { caution: true, detail: `${COPY.noGoodTime}.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' };

@@ -39,7 +39,7 @@ test('비 오는 날은 첫 비 시간대를 알리고 실내 활동을 권한�
     todayDateLabel: today,
     weatherItems: [hour(13), hour(15, { label: '비', rain_probability: 80 }), hour(16, { label: '비' }), hour(20, { label: '비' }), hour(9, { label: '비' })],
   });
-  assert.equal(guides[0].detail, '15~17시 비 예보가 있어요. 그 시간은 피해서 나가세요.');
+  assert.equal(guides[0].detail, '15~17시 비 예보가 있어요. 그 시간은 피해서 나가면 좋아요.');
   assert.equal(guides[1].title, '실내 활동 추천');
   assert.equal(guides.length, 2);
 });

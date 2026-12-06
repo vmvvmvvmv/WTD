@@ -174,7 +174,7 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
   const body = pm10 !== null && pm10 > 80
-    ? `미세먼지 ${pm10}㎍/m³예요. 마스크를 챙기세요.`
+    ? `미세먼지 ${pm10}㎍/m³예요. 마스크를 챙기면 좋아요.`
     : COPY.fine;
   return withTemperature(body, risk);
 }

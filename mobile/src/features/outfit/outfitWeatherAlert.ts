@@ -22,13 +22,13 @@ export function buildOutfitWeatherAlert(result: OutfitRecommendation): OutfitWea
   const condition = result.weather_condition ?? snapshot.weather_condition;
   const window = formatRainWindow(snapshot.rain_start, snapshot.rain_end);
   if (condition === 'snow') {
-    return { detail: window ? `${window} 눈 예보가 있어요. 미끄러운 길에 주의하세요.` : '눈 예보가 있어요. 미끄러운 길에 주의하세요.', kind: 'snow', title: '눈 주의' };
+    return { detail: window ? `${window} 눈 예보가 있어요. 길이 미끄러울 수 있어요.` : '눈 예보가 있어요. 길이 미끄러울 수 있어요.', kind: 'snow', title: '눈 주의' };
   }
   if (condition === 'rain') {
-    return { detail: window ? `${window} 비 예보가 있어요. 우산과 방수 겉옷을 챙기세요.` : '비 예보가 있어요. 우산과 방수 겉옷을 챙기세요.', kind: 'rain', title: '비 주의' };
+    return { detail: window ? `${window} 비 예보가 있어요. 우산과 방수 겉옷을 챙기면 좋아요.` : '비 예보가 있어요. 우산과 방수 겉옷을 챙기면 좋아요.', kind: 'rain', title: '비 주의' };
   }
   if (condition === 'showers') {
-    return { detail: window ? `${window} 잠깐 비 예보가 있어요. 우산을 챙기세요.` : '잠깐 비 예보가 있어요. 우산을 챙기세요.', kind: 'rain', title: '소나기 주의' };
+    return { detail: window ? `${window} 잠깐 비 예보가 있어요. 우산을 챙기면 좋아요.` : '잠깐 비 예보가 있어요. 우산을 챙기면 좋아요.', kind: 'rain', title: '소나기 주의' };
   }
   if (condition === 'strong_wind') {
     const wind = typeof snapshot.wind_max === 'number' ? `바람이 강해요(최대 ${Math.round(snapshot.wind_max)}m/s).` : '바람이 강해요.';

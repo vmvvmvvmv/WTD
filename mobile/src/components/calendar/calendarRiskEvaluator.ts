@@ -575,7 +575,7 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
     ? `${windTimeRange ? `${windTimeRange} ` : ''}${COPY.wind}`
     : undefined;
   const activityNote = event.activityType === 'transit' ? '출발 전에 이동 시간을 확인해 주세요.' : '';
-  const sensitiveNote = event.sensitive ? '대기질에 민감하다면 조금 더 조심하세요.' : '';
+  const sensitiveNote = event.sensitive ? '대기질에 민감하다면 조금 더 조심하면 좋아요.' : '';
   const desc = level === 'unknown'
     ? buildAdviceLines([COPY.noForecast])
     : level === 'good'

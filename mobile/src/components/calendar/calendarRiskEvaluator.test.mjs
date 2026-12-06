@@ -38,7 +38,7 @@ test('uses the worst weather inside the event window and summarizes rain timing'
   assert.equal(result.rainProbability, 80);
   assert.equal(result.rainMm, 4);
   assert.equal(result.rainTimeRange, '11:00~12:00');
-  assert.match(result.desc, /우산을 챙기세요/);
+  assert.match(result.desc, /우산을 챙기면 좋아요/);
 });
 
 test('does not reuse a far-away observation or current weather for a later schedule today', () => {

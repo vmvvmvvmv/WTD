@@ -354,7 +354,7 @@ export function CalendarEventEditor({
               <TextInput
                 multiline
                 onChangeText={onChangeTitle}
-                placeholder="일정을 입력하세요."
+                placeholder="일정을 입력해 주세요."
                 placeholderTextColor="#8a94a3"
                 style={styles.calendarSheetTitleInput}
                 value={title}

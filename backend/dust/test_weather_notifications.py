@@ -32,12 +32,12 @@ class WeatherMorningMessageTests(SimpleTestCase):
                   point(13, wind_speed=9.4), point(14, temperature=19.0, wind_speed=8.2)]
         title, body = build_weather_morning_message('강남구', points, [])
         self.assertEqual(title, '오늘 강남구 날씨')
-        self.assertEqual(body, '비 8~10시 · 강한 바람 13~15시\n기온 12~19°\n우산·바람막이 챙기세요')
+        self.assertEqual(body, '비 8~10시 · 강한 바람 13~15시\n기온 12~19°\n우산·바람막이 챙기면 좋아요')
 
     def test_snow_and_freezing_are_reported_separately(self):
         points = [point(7, temperature=-3.0), point(8, label='눈', pty='3', temperature=-1.0), point(14, temperature=4.0)]
         _, body = build_weather_morning_message('강남구', points, [])
-        self.assertEqual(body, '눈 8~9시\n기온 -3~4°\n두꺼운 겉옷 챙기세요\n길이 미끄러울 수 있어요')
+        self.assertEqual(body, '눈 8~9시\n기온 -3~4°\n두꺼운 겉옷 챙기면 좋아요\n길이 미끄러울 수 있어요')
 
     def test_every_event_gets_its_weather_line(self):
         points = [point(9), point(15, label='비', rain_probability=80), point(16)]
@@ -58,7 +58,7 @@ class WeatherMorningMessageTests(SimpleTestCase):
 
     def test_big_range_and_heat(self):
         _, body = build_weather_morning_message('강남구', [point(7, temperature=19.0), point(14, temperature=31.0)], [])
-        self.assertEqual(body, '비·눈 예보 없음\n기온 19~31°\n겉옷·물·양산 챙기세요')
+        self.assertEqual(body, '비·눈 예보 없음\n기온 19~31°\n겉옷·물·양산 챙기면 좋아요')
 
     def test_thunder_tells_to_stay_inside(self):
         _, body = build_weather_morning_message('강남구', [point(15, label='천둥번개')], [])

@@ -215,7 +215,7 @@ def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasure
         ("물·양산", high is not None and high >= HIGH_TEMPERATURE_THRESHOLD),
     ) if needed]
     if bring:
-        lines.append(f"{'·'.join(bring)} 챙기세요")
+        lines.append(f"{'·'.join(bring)} 챙기면 좋아요")
     if thunder:
         lines.append("천둥·번개 때는 실내에 머무세요")
     if snow:
@@ -492,7 +492,7 @@ def send_weather_soon_notifications(now: datetime | None = None, dry_run: bool =
         title = f"{region} 날씨 알림"
         body = " · ".join(f"{hour}시쯤 {phrase}" for hour, _kind, phrase in sorted(fresh))
         if any(kind in {"rain", "snow"} for _hour_value, kind, _phrase in fresh):
-            body += ". 우산을 챙기세요."
+            body += ". 우산을 챙기면 좋아요."
         else:
             body += "."
         if dry_run:
