@@ -40,7 +40,7 @@ class EventWeatherChangeTests(TestCase):
         self.assertEqual(self.sent, [])
         self.run_with(points(10, rainy={15}), at(9, 16))
         self.assertEqual(len(self.sent), 1)
-        self.assertEqual(self.sent[0][0], "☔ 일정 날씨가 바뀌었어요 · 대신동")
+        self.assertEqual(self.sent[0][0], "☔ 대신동 일정에 비 예보")
         self.assertIn("내일 14:00 일정에 비 예보가 새로 생겼어요", self.sent[0][1])
         self.run_with(points(10, rainy={15}), at(9, 17))
         self.assertEqual(len(self.sent), 1)

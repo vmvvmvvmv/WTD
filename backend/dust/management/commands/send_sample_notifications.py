@@ -33,7 +33,7 @@ def sample_messages(region: str) -> list[tuple[str, str]]:
         build_weather_morning_message(region, points, [{"time": "09:00", "endTime": "10:00"}, {"time": "14:00"}, {"time": "18:00"}]),
         (f"{weather_emoji(early)} 06:00 일정 날씨 · {region}", early_body),
         (f"☔ {region} 날씨 알림", "14시쯤 비가 올 수도 있어요. 우산을 챙기면 좋아요."),
-        (f"☔ 일정 날씨가 바뀌었어요 · {region}", "내일 14:00 일정에 비 예보가 새로 생겼어요\n우산을 챙기면 좋아요."),
+        (f"☔ {region} 일정에 비 예보", "내일 14:00 일정에 비 예보가 새로 생겼어요\n우산을 챙기면 좋아요."),
         build_weekly_message(region, [(at(9), "비"), (at(14), None), (at(18), "눈")]),
         (f"😷 {region} 미세먼지 나쁨", "지금 미세먼지가 '나쁨'이에요. 마스크를 챙기면 좋아요."),
         build_warning_message(region, SimpleNamespace(kind="강풍", level="주의보")),

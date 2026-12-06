@@ -126,7 +126,9 @@ def send_event_weather_change_notifications(now: datetime | None = None, dry_run
         today = local_now.date()
         lines = [f"{_day_word(start.date(), today)} {start:%H:%M} 일정에 {hazard} 예보가 새로 생겼어요" for start, hazard in sorted(changes)[:3]]
         body = "\n".join(lines) + ("\n우산을 챙기면 좋아요." if any(hazard == "비" for _start, hazard in changes) else "\n길이 미끄러울 수 있어요.")
-        title = f"{'❄️' if all(hazard == '눈' for _start, hazard in changes) else '☔'} 일정 날씨가 바뀌었어요 · {device.region}"
+        hazards = "·".join(dict.fromkeys(hazard for _start, hazard in sorted(changes)))
+        # 알림창에서 잘리지 않게 짧게. 무엇이 바뀌었는지는 본문에.
+        title = f"{'❄️' if hazards == '눈' else '☔'} {device.region} 일정에 {hazards} 예보"
         if dry_run:
             write(f"[dry-run] {title} - {body}")
             sent += 1
