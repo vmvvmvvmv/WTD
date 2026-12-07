@@ -14,7 +14,7 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 
 // 자동은 지금 날씨에 따라 앱 화면 윗부분 색처럼 바뀐다. 나머지는 고정.
 const THEMES: { label: string; value: WidgetMonthTheme }[] = [
-  { label: '자동', value: 'weather' }, { label: '흰색', value: 'light' }, { label: '검은색', value: 'dark' }, { label: '맑음', value: 'clear' },
+  { label: '날씨에 따라 자동 변환', value: 'weather' }, { label: '흰색', value: 'light' }, { label: '검은색', value: 'dark' }, { label: '맑음', value: 'clear' },
   { label: '흐림', value: 'cloudy' }, { label: '비', value: 'rain' }, { label: '눈', value: 'snow' }, { label: '밤', value: 'night' },
 ];
 const SWATCH = 28;
