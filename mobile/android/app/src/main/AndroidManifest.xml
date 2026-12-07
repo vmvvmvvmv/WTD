@@ -37,35 +37,35 @@
         <data android:scheme="weathertodo"/>
       </intent-filter>
     </activity>
-    <receiver android:name=".widget.TodayWidget" android:exported="false" android:label="4×2">
+    <receiver android:name=".widget.TodayWidget" android:exported="false" android:label="날씨·일정">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
         <action android:name="com.xkvk11.DusthealthAIMobile.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_todaywidget"/>
     </receiver>
-    <receiver android:name=".widget.TodaySmallWidget" android:exported="false" android:label="2×2">
+    <receiver android:name=".widget.TodaySmallWidget" android:exported="false" android:label="오늘 날씨">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
         <action android:name="com.xkvk11.DusthealthAIMobile.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_todaysmallwidget"/>
     </receiver>
-    <receiver android:name=".widget.TodayLineWidget" android:exported="false" android:label="4×1">
+    <receiver android:name=".widget.TodayLineWidget" android:exported="false" android:label="한 줄 날씨">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
         <action android:name="com.xkvk11.DusthealthAIMobile.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_todaylinewidget"/>
     </receiver>
-    <receiver android:name=".widget.TodayTallWidget" android:exported="false" android:label="2×3">
+    <receiver android:name=".widget.TodayTallWidget" android:exported="false" android:label="날씨·일정 세로">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
         <action android:name="com.xkvk11.DusthealthAIMobile.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_todaytallwidget"/>
     </receiver>
-    <receiver android:name=".widget.TodayMonthWidget" android:exported="false" android:label="4×4">
+    <receiver android:name=".widget.TodayMonthWidget" android:exported="false" android:label="월간 달력">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
         <action android:name="com.xkvk11.DusthealthAIMobile.WIDGET_CLICK"/>

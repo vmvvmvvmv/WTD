@@ -62,7 +62,7 @@
           "widgets": [
             {
               "name": "TodayWidget",
-              "label": "4×2",
+              "label": "날씨·일정",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
@@ -73,7 +73,7 @@
             },
             {
               "name": "TodaySmallWidget",
-              "label": "2×2",
+              "label": "오늘 날씨",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -84,7 +84,7 @@
             },
             {
               "name": "TodayLineWidget",
-              "label": "4×1",
+              "label": "한 줄 날씨",
               "minWidth": "250dp",
               "minHeight": "40dp",
               "targetCellWidth": 4,
@@ -95,7 +95,7 @@
             },
             {
               "name": "TodayTallWidget",
-              "label": "2×3",
+              "label": "날씨·일정 세로",
               "minWidth": "110dp",
               "minHeight": "180dp",
               "targetCellWidth": 2,
@@ -106,7 +106,7 @@
             },
             {
               "name": "TodayMonthWidget",
-              "label": "4×4",
+              "label": "월간 달력",
               "minWidth": "250dp",
               "minHeight": "250dp",
               "targetCellWidth": 4,
