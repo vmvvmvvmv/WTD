@@ -6,8 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { loadWidgetMonthPrefs, saveWidgetMonthPrefs, type WidgetMonthPrefs } from '../../storage/appStorage';
 import { styles } from '../../styles/appStyles';
-import { accentTone } from '../../theme/appTheme';
-import { textColors } from '../../theme/bauhaus';
+import { accentSoftTone, accentTone } from '../../theme/appTheme';
 import { refreshWidget } from '../../widget/refreshWidget';
 import { renderTodayWidget, WIDGET_LAYOUTS } from '../../widget/TodayWidget';
 import { loadWidgetDataQuick, type WidgetData } from '../../widget/widgetData';
@@ -53,14 +52,16 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
       {open && <StatusBar style="dark" />}
       <Modal animationType="slide" onRequestClose={onClose} visible={modalVisible}>
         <View style={{ backgroundColor: '#FFFFFF', flex: 1 }}>
-          <View style={{ alignItems: 'center', flexDirection: 'row', minHeight: 56 + insets.top, paddingHorizontal: 8, paddingTop: insets.top }}>
-            <Pressable accessibilityLabel="위젯 설정 닫기" accessibilityRole="button" onPress={onClose} style={({ pressed }) => [{ padding: 10 }, pressed && styles.pressedFeedback]}>
-              <DoodleIcon name="chevron-back" size={26} />
+          {/* 머리줄은 일정 입력 화면과 같게(✕, 가운데 제목). */}
+          <View style={[styles.calendarEditorHeader, { minHeight: 64 + insets.top, paddingTop: Math.max(12, insets.top) }]}>
+            <Pressable accessibilityLabel="위젯 설정 닫기" accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
+              <DoodleIcon name="close" size={32} />
             </Pressable>
-            <Text style={{ color: textColors.primary, fontSize: 19, fontWeight: '700', marginLeft: 4 }}>위젯 설정</Text>
+            <Text style={styles.calendarEditorHeaderTitle}>위젯 설정</Text>
+            <View style={styles.calendarEditorHeaderButton} />
           </View>
-          {/* 투명도가 보이도록 회색 판 위에 미리보기를 올린다. */}
-          <View style={{ alignItems: 'center', backgroundColor: '#C9CFD8', height: MONTH.height * previewScale + 40, justifyContent: 'center' }}>
+          {/* 투명도가 보이도록 앱 강조색의 옅은 판 위에 미리보기를 올린다. */}
+          <View style={{ alignItems: 'center', backgroundColor: accentSoftTone, height: MONTH.height * previewScale + 40, justifyContent: 'center' }}>
             {preview && (
               <View style={{ transform: [{ scale: previewScale }] }}>
                 <WidgetPreview height={MONTH.height} renderWidget={() => renderTodayWidget(preview, MONTH, 'TodayMonthWidget')} width={MONTH.width} />
@@ -69,27 +70,31 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
           </View>
           {prefs && (
             <View style={{ paddingHorizontal: 20 }}>
-              <Text style={{ color: textColors.secondary, fontSize: 13, fontWeight: '600', marginTop: 20 }}>배경 색상</Text>
-              {THEMES.map((theme) => {
-                const selected = prefs.theme === theme.value;
-                return (
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                    key={theme.value}
-                    onPress={() => change({ theme: theme.value })}
-                    style={({ pressed }) => [{ alignItems: 'center', borderBottomColor: LINE, borderBottomWidth: 1, flexDirection: 'row', minHeight: 56 }, pressed && styles.pressedFeedback]}
-                  >
-                    <Text style={{ color: textColors.primary, flex: 1, fontSize: 17, fontWeight: '600' }}>{theme.label}</Text>
-                    <View style={{ alignItems: 'center', borderColor: selected ? accentTone : '#B8C0CC', borderRadius: 12, borderWidth: 2, height: 24, justifyContent: 'center', width: 24 }}>
-                      {selected && <View style={{ backgroundColor: accentTone, borderRadius: 6, height: 12, width: 12 }} />}
-                    </View>
-                  </Pressable>
-                );
-              })}
-              <Text style={{ color: textColors.secondary, fontSize: 13, fontWeight: '600', marginTop: 20 }}>배경 투명도</Text>
-              <View style={{ alignItems: 'center', flexDirection: 'row', minHeight: 56 }}>
-                <Text style={{ color: textColors.primary, fontSize: 17, fontWeight: '600', width: 56 }}>{`${prefs.opacity}%`}</Text>
+              {/* 고르기는 설정의 '체감 성향'처럼 밑줄 탭으로. */}
+              <View style={styles.outfitSensitivitySection}>
+                <Text style={styles.outfitSensitivityLabel}>배경 색상</Text>
+                <View style={styles.outfitSensitivityOptions}>
+                  {THEMES.map((theme) => {
+                    const selected = prefs.theme === theme.value;
+                    return (
+                      <Pressable
+                        accessibilityLabel={`배경 색상 ${theme.label}`}
+                        accessibilityState={{ selected }}
+                        key={theme.value}
+                        onPress={() => change({ theme: theme.value })}
+                        style={({ pressed }) => [styles.outfitSensitivityButton, selected && styles.outfitSensitivityButtonSelected, selected && { borderBottomColor: accentTone }, pressed && styles.pressedFeedback]}
+                      >
+                        <Text style={[styles.outfitSensitivityButtonText, selected && { color: accentTone }]}>{theme.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+              <View style={styles.outfitSensitivitySection}>
+                <Text style={styles.outfitSensitivityLabel}>배경 투명도</Text>
+              </View>
+              <View style={{ alignItems: 'center', flexDirection: 'row', minHeight: 48 }}>
+                <Text style={{ color: accentTone, fontSize: 15, fontWeight: '900', width: 52 }}>{`${prefs.opacity}%`}</Text>
                 <PercentSlider onChange={(opacity, done) => change({ opacity }, done)} value={prefs.opacity} />
               </View>
             </View>
