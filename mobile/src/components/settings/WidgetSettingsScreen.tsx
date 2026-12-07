@@ -44,11 +44,16 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
     return () => clearTimeout(timer);
   }, [open]);
 
-  const change = (next: Partial<WidgetMonthPrefs>, save = true) => {
-    if (!prefs) return;
-    const merged = { ...prefs, ...next };
-    setPrefs(merged);
-    if (save) void saveWidgetMonthPrefs(merged).then(() => refreshWidget());
+  // 고르는 동안은 미리보기만 바꾸고, '확인'을 눌러야 저장해 홈 화면 위젯에 반영한다. ✕·뒤로 가기는 바꾼 것을 버린다.
+  const change = (next: Partial<WidgetMonthPrefs>) => {
+    if (prefs) setPrefs({ ...prefs, ...next });
+  };
+  const confirm = async () => {
+    if (prefs) {
+      await saveWidgetMonthPrefs(prefs);
+      void refreshWidget();
+    }
+    onClose();
   };
 
   // 투명도 막대가 화면 맨 아래(시스템 제스처 영역)로 밀려 끌리지 않던 문제: 미리보기를 남은 높이에 맞춰 줄인다.
@@ -74,7 +79,9 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
               <DoodleIcon name="close" size={32} />
             </Pressable>
             <Text style={styles.calendarEditorHeaderTitle}>위젯 설정</Text>
-            <View style={styles.calendarEditorHeaderButton} />
+            <Pressable accessibilityLabel="위젯 설정 저장" accessibilityRole="button" disabled={!prefs} onPress={() => { void confirm(); }} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
+              <Text style={{ color: accentTone, fontSize: 17, fontWeight: '900' }}>확인</Text>
+            </Pressable>
           </View>
           {/* 투명도가 보이도록 앱 강조색의 옅은 판 위에 미리보기를 올린다. */}
           <View style={{ alignItems: 'center', backgroundColor: accentSoftTone, height: MONTH.height * previewScale + 40, justifyContent: 'center' }}>
@@ -119,7 +126,7 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
               </View>
               <View style={{ alignItems: 'center', flexDirection: 'row', minHeight: 48 }}>
                 <Text style={{ color: accentTone, fontSize: 15, fontWeight: '900', width: 52 }}>{`${prefs.opacity}%`}</Text>
-                <PercentSlider onChange={(opacity, done) => change({ opacity }, done)} value={prefs.opacity} />
+                <PercentSlider onChange={(opacity) => change({ opacity })} value={prefs.opacity} />
               </View>
             </ScrollView>
           )}
@@ -129,7 +136,7 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
   );
 }
 
-// 0~100%를 5% 단위로 끄는 막대. 끄는 동안은 화면만 바꾸고, 손을 떼면 저장한다(done).
+// 0~100%를 5% 단위로 끄는 막대. done은 손을 뗐을 때 true(지금은 저장을 '확인'에서 해 쓰지 않는다).
 function PercentSlider({ onChange, value }: { onChange: (value: number, done: boolean) => void; value: number }) {
   const [width, setWidth] = useState(0);
   const latest = useRef({ onChange, width });
