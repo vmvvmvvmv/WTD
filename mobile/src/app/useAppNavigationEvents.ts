@@ -15,11 +15,10 @@ export function useAppNavigationEvents(
 ) {
   // 홈 화면 위젯 링크:
   // weathertodo://calendar → 캘린더 탭, ?date=2026-12-08 → 그 날짜 창까지, ?add=today → 오늘 일정 입력 창.
-  // weathertodo://settings?widget=month → 설정 탭의 위젯 등록(달력 위젯 색·투명도).
+  // weathertodo://settings?widget=month → 달력 위젯의 '위젯 설정' 화면(배경 색상·투명도).
   useEffect(() => {
     const openCalendar = (url: string | null) => {
       if (url?.startsWith('weathertodo://settings')) {
-        setActiveTab('account');
         links.openWidgetSettings?.();
         return;
       }

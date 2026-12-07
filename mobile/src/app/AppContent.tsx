@@ -16,6 +16,7 @@ import type { RegionSearchResult } from '../features/region/regionPlaceSearch';
 import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
+import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScreen';
 import { BottomToast } from '../components/shared/BottomToast';
 import { LocationGate } from '../components/shared/LocationGate';
 import { CalendarTip, TutorialTour, tutorialTarget, WelcomeSheet } from '../components/shared/TutorialTour';
@@ -57,8 +58,8 @@ export function AppContent() {
   // 홈 '오늘 일정' 카드의 추가 버튼으로 캘린더를 열면, 오늘 창과 일정 추가 메뉴를 펼친 채로 엽니다.
   const [calendarAddToday, setCalendarAddToday] = useState(false);
   const [calendarOpenDate, setCalendarOpenDate] = useState<string | null>(null);
-  // 달력 위젯의 설정 버튼을 누를 때마다 늘려 설정 탭의 위젯 등록으로 스크롤한다.
-  const [widgetShelfFocus, setWidgetShelfFocus] = useState(0);
+  // 달력 위젯의 ⚙로 열리는 '위젯 설정' 화면.
+  const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false);
   const [tabBarTop, setTabBarTop] = useState<number>();
   const [showFavoritePicker, setShowFavoritePicker] = useState(false);
   const [showHomeRegionSearch, setShowHomeRegionSearch] = useState(false);
@@ -74,7 +75,7 @@ export function AppContent() {
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
     openCalendarAdd: () => setCalendarAddToday(true),
     openCalendarDate: setCalendarOpenDate,
-    openWidgetSettings: () => setWidgetShelfFocus((count) => count + 1),
+    openWidgetSettings: () => setWidgetSettingsOpen(true),
   });
 
   const todayDateLabel = useTodayLabel();
@@ -176,8 +177,6 @@ export function AppContent() {
   });
   // 스크롤 제어와 탭 이동 감지를 위한 ref입니다.
   const mainScrollRef = useRef<ScrollView>(null);
-  // 스크롤 안쪽 내용 뷰. 그 안의 칸 위치를 재서 스크롤할 때 쓴다.
-  const mainScrollInnerRef = useRef<View>(null);
   const previousTabRef = useRef<TabKey>(activeTab);
 
   // 홈의 즐겨찾기/지역 검색 패널 등장 애니메이션 값입니다.
@@ -409,6 +408,8 @@ export function AppContent() {
   const bottomToast = (
     <>
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
+      {/* 홈 화면에서 위젯 ⚙로 들어왔으니 닫으면 앱을 뒤로 보내 홈 화면으로 돌아간다(카카오 위젯 설정처럼). */}
+      <WidgetSettingsScreen onClose={() => { setWidgetSettingsOpen(false); BackHandler.exitApp(); }} open={widgetSettingsOpen} />
       {activeTab === 'home' && tutorialMode === 'welcome' && (
         <WelcomeSheet onLater={skipTutorialForNow} onStart={() => setTutorialMode('tour')} />
       )}
@@ -531,7 +532,6 @@ export function AppContent() {
       <ScrollView
         key={activeTab}
         ref={mainScrollRef}
-        innerViewRef={mainScrollInnerRef as React.RefObject<View>}
         style={styles.screenTransitionScroll}
         contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen]}
         keyboardShouldPersistTaps="handled"
@@ -628,13 +628,6 @@ export function AppContent() {
 
         {activeTab === 'account' && (
           <RegionPanel
-            widgetShelf={{
-              focusKey: widgetShelfFocus,
-              scrollTo: (view) => {
-                const inner = mainScrollInnerRef.current;
-                if (inner) view.measureLayout(inner, (_x, y) => mainScrollRef.current?.scrollTo({ animated: true, y: Math.max(0, y - 12) }), () => undefined);
-              },
-            }}
             favoriteRegions={favoriteRegions}
             gpsRegion={gpsRegion}
             isLocating={isLocating}

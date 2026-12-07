@@ -76,12 +76,26 @@ const unreadableKeys = new Set<string>();
 async function safeGet(key: string) {
   if (SECURE_KEYS.has(key) || !FileSystem.documentDirectory) return SecureStore.getItemAsync(key).catch(() => null);
   const path = storageFilePath(key);
-  try {
-    if ((await FileSystem.getInfoAsync(path)).exists) return await FileSystem.readAsStringAsync(path);
-    // 바꿔 끼우는 도중(옛 파일 삭제 후, 새 파일 이동 전)에 꺼졌다면 임시 파일이 최신 값입니다.
-    if ((await FileSystem.getInfoAsync(`${path}.tmp`)).exists) return await FileSystem.readAsStringAsync(`${path}.tmp`);
-  } catch (caught) {
-    console.warn(`저장된 값을 읽지 못했습니다: ${key}`, caught);
+  // 이 앱에서 같은 키를 쓰는 중이면 끝난 뒤에 읽는다.
+  await writeQueues.get(key);
+  // 바꿔 끼우는 도중(옛 파일 삭제 → 임시 파일 이동)이면 임시 파일이 최신 값이다. 원래 파일 → 임시 파일 사이에 이동이 끝나면
+  // 둘 다 안 보이므로 원래 파일을 한 번 더 보고, 읽다가 실패하면 잠깐 뒤 다시 본다
+  // (앱이 일정을 다시 저장하는 순간 위젯 미리보기가 읽으면 일정이 비어 보였다).
+  let failure: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 40));
+    failure = null;
+    for (const file of [path, `${path}.tmp`, path]) {
+      try {
+        if ((await FileSystem.getInfoAsync(file)).exists) return await FileSystem.readAsStringAsync(file);
+      } catch (caught) {
+        failure = caught;
+      }
+    }
+    if (!failure) break;
+  }
+  if (failure) {
+    console.warn(`저장된 값을 읽지 못했습니다: ${key}`, failure);
     unreadableKeys.add(key);
     return null;
   }
@@ -186,7 +200,6 @@ export function saveHolidayCache(holidays: Record<string, string>) {
 }
 
 export type WidgetMonthPrefs = { offset: number; opacity: number; theme: 'light' | 'dark' };
-export const WIDGET_OPACITIES = [0, 25, 50, 75];
 
 // 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·밝게·불투명).
 export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
@@ -198,7 +211,8 @@ export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
   }
   return {
     offset: Number.isInteger(raw.offset) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
-    opacity: WIDGET_OPACITIES.includes(raw.opacity as number) ? raw.opacity as number : 0,
+    // 투명도는 0~100%, 5% 단위.
+    opacity: Number.isInteger(raw.opacity) && (raw.opacity as number) >= 0 && (raw.opacity as number) <= 100 && (raw.opacity as number) % 5 === 0 ? raw.opacity as number : 0,
     theme: raw.theme === 'dark' ? 'dark' : 'light',
   };
 }

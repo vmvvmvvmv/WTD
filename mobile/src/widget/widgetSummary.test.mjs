@@ -70,10 +70,12 @@ test('month widget: two events per day, +N, umbrella only for outdoor events on 
 test('month widget: offset moves the month and holidays are attached', async () => {
   const { buildWidgetMonth } = await import('./widgetSummary.ts');
   const events = [{ activityType: 'indoor', date: '2027-01-02', endDate: '2027-01-02', id: 'x', time: '09:00', title: 'x' }];
-  const month = buildWidgetMonth(events, {}, new Date(2026, 11, 7), { holidays: { '2027-01-01': '새해' }, offset: 1 });
+  const month = buildWidgetMonth(events, {}, new Date(2026, 11, 7), { holidays: { '2026-12-25': '기독탄신일', '2027-01-01': '1월1일' }, offset: 1 });
   assert.equal(month.title, '2027년 1월');
   assert.equal(month.today, '2026-12-07');
-  assert.equal(month.cells.find((cell) => cell?.date === '2027-01-01').holiday, '새해');
+  assert.equal(month.cells.find((cell) => cell?.date === '2027-01-01').holiday, '1월1일');
   assert.equal(month.cells.find((cell) => cell?.date === '2027-01-02').events[0].title, 'x');
   assert.equal(buildWidgetMonth([], {}, new Date(2026, 0, 15), { offset: -1 }).title, '2025년 12월');
+  // 앱 달력처럼 칸에 맞는 짧은 이름을 쓴다.
+  assert.equal(buildWidgetMonth([], {}, new Date(2026, 11, 7), { holidays: { '2026-12-25': '기독탄신일' } }).cells.find((cell) => cell?.date === '2026-12-25').holiday, '성탄절');
 });

@@ -2,6 +2,7 @@ import type { CalendarRiskResult } from '../components/calendar/calendarRiskEval
 import type { WeatherIconKind } from '../components/shared/WeatherIcon';
 import type { WidgetIconName } from './widgetIcons';
 import type { CalendarEvent } from '../types/calendar';
+import { shortHolidayName } from '../features/calendar/holidayData';
 import { buildMonthCells, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
 
 // 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
@@ -105,7 +106,7 @@ export function buildWidgetMonth(
         title: event.title,
         tone: eventTone(event),
       })),
-      holiday: holidays[cell.date],
+      holiday: holidays[cell.date] && shortHolidayName(holidays[cell.date]),
       more: Math.max(0, dayEvents.length - MONTH_EVENTS_PER_DAY),
       weather,
     };

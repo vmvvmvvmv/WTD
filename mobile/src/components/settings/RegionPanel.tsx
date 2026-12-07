@@ -41,7 +41,6 @@ export function RegionPanel({
   onUpdateOutfitSetting,
   onUseCurrentLocation,
   selectedRegion,
-  widgetShelf,
 }: {
   favoriteRegions: RegionState[];
   gpsRegion: RegionState | null;
@@ -65,8 +64,6 @@ export function RegionPanel({
   onUpdateOutfitSetting: <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => void;
   onUseCurrentLocation: () => void;
   selectedRegion: RegionState;
-  // 달력 위젯의 설정 버튼으로 왔을 때 위젯 등록으로 스크롤하는 데 쓴다.
-  widgetShelf?: { focusKey: number; scrollTo: (view: View) => void };
 }) {
   const favoritePageSize = 5;
   const [isPickingNotificationRegion, setIsPickingNotificationRegion] = useState(false);
@@ -375,7 +372,7 @@ export function RegionPanel({
         )}
       </View>
 
-      <WidgetShelf focusKey={widgetShelf?.focusKey} scrollTo={widgetShelf?.scrollTo} />
+      <WidgetShelf />
 
       <View style={styles.settingsSection}>
         <View style={styles.settingsSectionHeader}>
