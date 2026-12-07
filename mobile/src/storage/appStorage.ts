@@ -1,6 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
-import { Appearance } from 'react-native';
 
 import { parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
 import {
@@ -205,7 +204,7 @@ export const WIDGET_MONTH_THEMES = ['weather', 'light', 'dark', 'clear', 'cloudy
 export type WidgetMonthTheme = (typeof WIDGET_MONTH_THEMES)[number];
 export type WidgetMonthPrefs = { offset: number; opacity: number; theme: WidgetMonthTheme };
 
-// 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·흰색(다크 모드면 검은색)·불투명).
+// 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·밝게·불투명).
 export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
   let raw: Partial<WidgetMonthPrefs> = {};
   try {
@@ -217,8 +216,7 @@ export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
     offset: Number.isInteger(raw.offset) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
     // 투명도는 0~100%, 5% 단위.
     opacity: Number.isInteger(raw.opacity) && (raw.opacity as number) >= 0 && (raw.opacity as number) <= 100 && (raw.opacity as number) % 5 === 0 ? raw.opacity as number : 0,
-    // 아직 고른 적 없으면 폰이 다크 모드일 때 검은색, 아니면 흰색.
-    theme: WIDGET_MONTH_THEMES.includes(raw.theme as WidgetMonthTheme) ? raw.theme as WidgetMonthTheme : Appearance.getColorScheme() === 'dark' ? 'dark' : 'light',
+    theme: WIDGET_MONTH_THEMES.includes(raw.theme as WidgetMonthTheme) ? raw.theme as WidgetMonthTheme : 'light',
   };
 }
 

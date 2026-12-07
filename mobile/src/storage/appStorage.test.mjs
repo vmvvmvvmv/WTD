@@ -21,11 +21,8 @@ export async function getItemAsync(key) { return store.has(key) ? store.get(key)
 export async function setItemAsync(key, value) { if (value.length > 2048) throw new Error('too large'); store.set(key, value); }
 export async function deleteItemAsync(key) { store.delete(key); }
 `;
-// 폰 다크 모드 여부(Appearance)도 가짜로. 테스트에서 globalThis.__colorScheme으로 바꾼다.
-const fakeReactNative = `export const Appearance = { getColorScheme: () => globalThis.__colorScheme ?? null };`;
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === 'react-native') return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(fakeReactNative)}` };
     if (specifier === 'expo-file-system/legacy') return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(fakeFileSystem)}` };
     if (specifier === 'expo-secure-store') return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(fakeSecureStore)}` };
     try {
@@ -99,14 +96,4 @@ test('푸시 토큰은 계속 SecureStore에 둔다', async () => {
   await storage.saveNotificationToken('ExponentPushToken[test]');
   assert.equal(globalThis.__secure.get('dust.notification-token'), 'ExponentPushToken[test]');
   assert.equal([...globalThis.__files.keys()].some((key) => key.includes('notification-token')), false);
-});
-
-test('month widget prefs default to white, or black when the phone is in dark mode', async () => {
-  globalThis.__colorScheme = 'light';
-  assert.equal((await storage.loadWidgetMonthPrefs()).theme, 'light');
-  globalThis.__colorScheme = 'dark';
-  assert.equal((await storage.loadWidgetMonthPrefs()).theme, 'dark');
-  await storage.saveWidgetMonthPrefs({ offset: 0, opacity: 0, theme: 'rain' });
-  assert.equal((await storage.loadWidgetMonthPrefs()).theme, 'rain');
-  globalThis.__colorScheme = undefined;
 });
