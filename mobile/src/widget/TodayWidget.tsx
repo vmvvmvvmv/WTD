@@ -175,28 +175,67 @@ function TallLayout({ data, text }: { data: WidgetData; text: Palette }) {
 }
 
 type Hex = `#${string}`;
-const MONTH = { accent: '#2F5BB0', line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D' } as const;
+type Rgba = `rgba(${number}, ${number}, ${number}, ${number})`;
+// 달력 위젯 색. 설정에서 밝게·어둡게와 바탕 투명도를 고른다.
+const MONTH_THEMES = {
+  dark: { accent: '#4F7FD8', bg: [28, 32, 38], line: '#3A414B', main: '#F1F3F6', saturday: '#7FA8F0', sub: '#9AA3AE', sunday: '#FF6B6E' },
+  light: { accent: '#2F5BB0', bg: [255, 255, 255], line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D' },
+} as const;
+const HOLIDAY_TONE = '#E5484D';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const dayColor = (column: number) => (column === 0 ? MONTH.sunday : column === 6 ? MONTH.saturday : MONTH.main);
 const iconColor = { accent: '#F5B547', main: '#5A7FB5' };
+export const WIDGET_SETTINGS_URI = 'weathertodo://settings?widget=month';
+export const CALENDAR_ADD_URI = `${CALENDAR_URI}?add=today`;
+// 달 넘기기는 앱을 열지 않고 위젯 작업(widgetTaskHandler)이 받아 다시 그린다.
+export const MONTH_ACTIONS = { next: 'MONTH_NEXT', prev: 'MONTH_PREV', today: 'MONTH_TODAY' } as const;
 
-// 4×4: 흰 바탕 한 달 달력. 위 '2026년 12월'과 지금 기온, 날짜마다 날씨 그림과 일정 두 개(+N). 날짜를 누르면 앱 캘린더의 그 날로.
+const svgIcon = (body: string, color: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const GEAR = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
+const PLUS = '<path d="M12 5v14M5 12h14"/>';
+const CHEVRON_LEFT = '<path d="M15 18l-6-6 6-6"/>';
+const CHEVRON_RIGHT = '<path d="M9 18l6-6-6-6"/>';
+
+// 누르기 쉬운 머리줄 아이콘(그림은 작게, 누르는 칸은 넉넉하게).
+function HeadButton({ action, color, icon, uri }: { action?: string; color: string; icon: string; uri?: string }) {
+  return (
+    <FlexWidget
+      clickAction={uri ? 'OPEN_URI' : action}
+      clickActionData={uri ? { uri } : undefined}
+      style={{ alignItems: 'center', height: 28, justifyContent: 'center', width: 26 }}
+    >
+      <SvgWidget style={{ height: 16, width: 16 }} svg={svgIcon(icon, color)} />
+    </FlexWidget>
+  );
+}
+
+// 4×4: 한 달 달력(카카오 캘린더 위젯처럼). 위에 ‹ 2026년 12월 ›, 지금 기온, 오늘·설정·+ 버튼.
+// 날짜마다 공휴일·날씨 그림·일정 두 개(+N). 날짜를 누르면 앱 캘린더의 그 날로.
 function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; height?: number; text: Palette; width?: number }) {
   const month = data.month;
   if (!month) return null;
+  const theme = MONTH_THEMES[month.theme];
+  const [r, g, b] = theme.bg;
+  const background = `rgba(${r}, ${g}, ${b}, ${(100 - month.opacity) / 100})` as Rgba;
+  const dayColor = (column: number) => (column === 0 ? theme.sunday : column === 6 ? theme.saturday : theme.main);
   // RemoteViews에선 flex 칸 너비가 내용에 따라 달라져 요일과 어긋난다. 칸 너비를 숫자로 고정한다.
   const cellWidth = Math.floor((width - 20) / 7);
   const weeks = Array.from({ length: month.cells.length / 7 }, (_, row) => month.cells.slice(row * 7, row * 7 + 7));
-  // 줄 높이도 고정한다(바깥 여백 20, 제목 줄 약 28, 요일 줄 약 16).
-  const rowHeight = Math.floor((height - 20 - 28 - 16) / weeks.length);
+  // 줄 높이도 고정한다(바깥 여백 20, 머리줄 약 32, 요일 줄 약 16).
+  const rowHeight = Math.floor((height - 20 - 32 - 16) / weeks.length);
   return (
-    <FlexWidget style={{ backgroundColor: '#FFFFFF', borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
-      <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={{ alignItems: 'center', flexDirection: 'row', paddingBottom: 6, paddingHorizontal: 4, width: 'match_parent' }}>
-        <TextWidget style={{ color: MONTH.main, fontSize: 15, fontWeight: '700' }} text={month.title} />
+    <FlexWidget style={{ backgroundColor: background, borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
+      <FlexWidget style={{ alignItems: 'center', flexDirection: 'row', height: 32, paddingBottom: 4, width: 'match_parent' }}>
+        <HeadButton action={MONTH_ACTIONS.prev} color={theme.main} icon={CHEVRON_LEFT} />
+        <TextWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={{ color: theme.main, fontSize: 15, fontWeight: '700' }} text={month.title} />
+        <HeadButton action={MONTH_ACTIONS.next} color={theme.main} icon={CHEVRON_RIGHT} />
         <FlexWidget style={{ flex: 1 }} />
-        <Icon color={iconColor} name={data.weatherIcon === 'night' ? 'clear' : data.weatherIcon} size={18} />
-        <TextWidget style={{ color: MONTH.main, fontSize: 13, fontWeight: '700', marginLeft: 3 }} text={tempText(data)} />
-        <TextWidget maxLines={1} style={{ color: MONTH.sub, fontSize: 11, fontWeight: '600', marginLeft: 4 }} text={data.regionLabel} truncate="END" />
+        <Icon color={iconColor} name={data.weatherIcon === 'night' ? 'clear' : data.weatherIcon} size={16} />
+        <TextWidget style={{ color: theme.main, fontSize: 12, fontWeight: '700', marginLeft: 2, marginRight: 6 }} text={tempText(data)} />
+        <FlexWidget clickAction={MONTH_ACTIONS.today} style={{ height: 28, justifyContent: 'center', paddingHorizontal: 4 }}>
+          <TextWidget style={{ color: theme.main, fontSize: 12, fontWeight: '700' }} text="오늘" />
+        </FlexWidget>
+        <HeadButton color={theme.main} icon={GEAR} uri={WIDGET_SETTINGS_URI} />
+        <HeadButton color={theme.main} icon={PLUS} uri={CALENDAR_ADD_URI} />
       </FlexWidget>
       <FlexWidget style={{ flexDirection: 'row', paddingBottom: 3, width: 'match_parent' }}>
         {WEEKDAYS.map((label, column) => (
@@ -206,7 +245,7 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
         ))}
       </FlexWidget>
       {weeks.map((week, row) => (
-        <FlexWidget key={`w${row}`} style={{ borderTopColor: MONTH.line, borderTopWidth: 1, flexDirection: 'row', height: rowHeight, width: 'match_parent' }}>
+        <FlexWidget key={`w${row}`} style={{ borderTopColor: theme.line, borderTopWidth: 1, flexDirection: 'row', height: rowHeight, width: 'match_parent' }}>
           {week.map((cell, column) => (cell
             ? (
               <FlexWidget
@@ -218,19 +257,26 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
                 <FlexWidget style={{ alignItems: 'center', flexDirection: 'row', width: 'match_parent' }}>
                   {cell.date === month.today
                     ? (
-                      <FlexWidget style={{ alignItems: 'center', backgroundColor: MONTH.accent, borderRadius: 8, height: 16, justifyContent: 'center', width: 16 }}>
+                      <FlexWidget style={{ alignItems: 'center', backgroundColor: theme.accent, borderRadius: 8, height: 16, justifyContent: 'center', width: 16 }}>
                         <TextWidget style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }} text={String(cell.day)} />
                       </FlexWidget>
                     )
-                    : <TextWidget style={{ color: dayColor(column), fontSize: 10, fontWeight: '600', marginLeft: 3 }} text={String(cell.day)} />}
+                    : <TextWidget style={{ color: cell.holiday ? theme.sunday : dayColor(column), fontSize: 10, fontWeight: '600', marginLeft: 3 }} text={String(cell.day)} />}
                   {cell.weather ? <FlexWidget style={{ marginLeft: 2 }}><Icon color={iconColor} name={cell.weather} size={12} /></FlexWidget> : null}
                 </FlexWidget>
+                {cell.holiday
+                  ? (
+                    <FlexWidget style={{ backgroundColor: HOLIDAY_TONE, borderRadius: 3, marginTop: 1, paddingHorizontal: 2, width: 'match_parent' }}>
+                      <TextWidget maxLines={1} style={{ color: '#FFFFFF', fontSize: 8, fontWeight: '700' }} text={cell.holiday} truncate="END" />
+                    </FlexWidget>
+                  )
+                  : null}
                 {cell.events.map((event, index) => (
                   <FlexWidget key={`e${index}`} style={{ backgroundColor: event.tone as Hex, borderRadius: 3, marginTop: 1, paddingHorizontal: 2, width: 'match_parent' }}>
                     <TextWidget maxLines={1} style={{ color: '#FFFFFF', fontSize: 8, fontWeight: '700' }} text={`${event.rainy ? '☂' : ''}${event.title}`} truncate="END" />
                   </FlexWidget>
                 ))}
-                {cell.more > 0 ? <TextWidget style={{ color: MONTH.sub, fontSize: 8, fontWeight: '700', marginLeft: 2 }} text={`+${cell.more}`} /> : null}
+                {cell.more > 0 ? <TextWidget style={{ color: theme.sub, fontSize: 8, fontWeight: '700', marginLeft: 2 }} text={`+${cell.more}`} /> : null}
               </FlexWidget>
             )
             : <FlexWidget key={`b${row}-${column}`} style={{ width: cellWidth }} />))}
@@ -246,7 +292,7 @@ export const WIDGET_LAYOUTS = {
   TodaySmallWidget: { Layout: SmallLayout, height: 228, label: '2×2', width: 175 },
   TodayLineWidget: { Layout: LineLayout, height: 102, label: '4×1', width: 368 },
   TodayTallWidget: { Layout: TallLayout, height: 354, label: '2×3', width: 175 },
-  // plain: 날씨 그림 없이 흰 바탕.
+  // plain: 날씨 그림 없이 단색 바탕(밝게·어둡게, 투명도는 설정에서).
   TodayMonthWidget: { Layout: MonthLayout, height: 480, label: '4×4', plain: true, width: 368 },
 } as const;
 export type WidgetName = keyof typeof WIDGET_LAYOUTS;

@@ -264,19 +264,21 @@ export function CalendarPanel({
     return () => clearTimeout(openSheet);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openDate]);
-  // 홈 '오늘 일정'에서 추가를 눌러 왔으면 화면이 자리 잡은 뒤 오늘 창을 열고, 이어서 오늘 날짜로 일정 입력 창을 엽니다.
-  // 캘린더 화면은 탭을 열 때마다 새로 만들어지므로 처음 한 번만 봅니다.
+  // 홈 '오늘 일정'이나 달력 위젯의 +로 왔으면 화면이 자리 잡은 뒤 오늘 창을 열고, 이어서 오늘 날짜로 일정 입력 창을 엽니다.
+  // 캘린더 탭이 이미 열려 있어도 동작하게 값이 켜질 때마다 본다. 다 연 뒤에 끈다(먼저 끄면 예약이 취소된다).
   useEffect(() => {
     if (!openAddForToday) return;
-    onOpenedAddForToday?.();
     const openSheet = setTimeout(() => selectDate(todayDateLabel), 450);
-    const openMenu = setTimeout(() => draft.openEditor(todayDateLabel), 750);
+    const openMenu = setTimeout(() => {
+      draft.openEditor(todayDateLabel);
+      onOpenedAddForToday?.();
+    }, 750);
     return () => {
       clearTimeout(openSheet);
       clearTimeout(openMenu);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [openAddForToday]);
 
   const saveEvent = () => {
     draft.saveEvent({

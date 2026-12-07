@@ -1,14 +1,28 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 
+import { loadWidgetMonthPrefs, saveWidgetMonthPrefs } from '../storage/appStorage';
 import { refreshWidget } from './refreshWidget';
-import { isWidgetName, renderTodayWidget, WIDGET_NAME } from './TodayWidget';
-import { loadWidgetData } from './widgetData';
+import { isWidgetName, MONTH_ACTIONS, renderTodayWidget, WIDGET_NAME } from './TodayWidget';
+import { loadWidgetData, loadWidgetDataQuick } from './widgetData';
 
-// 위젯을 추가·갱신·크기 변경할 때 안드로이드가 호출합니다. 클릭(앱 열기·+ 버튼)은 라이브러리가 직접 처리합니다.
-export async function widgetTaskHandler({ renderWidget, widgetAction, widgetInfo }: WidgetTaskHandlerProps) {
-  if (widgetAction === 'WIDGET_DELETED' || widgetAction === 'WIDGET_CLICK') return;
+const MONTH_STEP: Record<string, number | undefined> = { [MONTH_ACTIONS.next]: 1, [MONTH_ACTIONS.prev]: -1, [MONTH_ACTIONS.today]: 0 };
+
+// 위젯을 추가·갱신·크기 변경할 때 안드로이드가 호출합니다. 앱을 여는 클릭(날짜·설정·+)은 라이브러리가 직접 처리하고,
+// 달력 위젯의 ‹ › 오늘만 여기로 옵니다.
+export async function widgetTaskHandler({ clickAction, renderWidget, widgetAction, widgetInfo }: WidgetTaskHandlerProps) {
+  if (widgetAction === 'WIDGET_DELETED') return;
+  const name = isWidgetName(widgetInfo.widgetName) ? widgetInfo.widgetName : WIDGET_NAME;
+  if (widgetAction === 'WIDGET_CLICK') {
+    const step = clickAction ? MONTH_STEP[clickAction] : undefined;
+    if (step === undefined) return;
+    const prefs = await loadWidgetMonthPrefs();
+    await saveWidgetMonthPrefs({ ...prefs, offset: step === 0 ? 0 : prefs.offset + step });
+    // 누른 위젯만 바로 다시 그린다(날씨는 저장된 값). 다른 달력 위젯은 다음 갱신 때 같은 달로 맞춰진다.
+    renderWidget(renderTodayWidget(await loadWidgetDataQuick().catch(() => null), widgetInfo, name));
+    return;
+  }
   const data = await loadWidgetData().catch(() => null);
-  renderWidget(renderTodayWidget(data, widgetInfo, isWidgetName(widgetInfo.widgetName) ? widgetInfo.widgetName : WIDGET_NAME));
+  renderWidget(renderTodayWidget(data, widgetInfo, name));
   // 막 올린 위젯은 런처가 크기를 늦게 알려 줘 첫 그림이 비어 보일 수 있다(눌러야 보이던 문제). 잠깐 뒤 크기를 다시 읽어 한 번 더 그린다.
   if (widgetAction === 'WIDGET_ADDED') {
     await new Promise((resolve) => setTimeout(resolve, 1500));

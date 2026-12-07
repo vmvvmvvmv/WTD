@@ -1,11 +1,13 @@
-import { getOptionalCurrentDust } from '../api/dustEndpoints';
+import { getHolidays, getOptionalCurrentDust } from '../api/dustEndpoints';
 import { evaluateCalendarEventRisk } from '../components/calendar/calendarRiskEvaluator';
 import { isDateInEventRange } from '../components/calendar/calendarUtils';
 import { dailyWeatherByDate } from '../components/calendar/calendarWeatherRisk';
-import { weatherIconKind } from '../components/shared/WeatherIcon';
+import { weatherIconKind, type WeatherIconKind } from '../components/shared/WeatherIcon';
 import { getAirQualityMeta } from '../features/airQuality/airQualityGrade';
+import { parseHolidayCache, parseHolidayItems, replaceHolidayYear } from '../features/calendar/holidayData';
 import { fetchDashboardWeather } from '../features/dashboard/dashboardService';
-import { loadStoredAppState } from '../storage/appStorage';
+import { loadHolidayCache, loadStoredAppState, loadWidgetMonthPrefs, loadWidgetSnapshot, saveHolidayCache, saveWidgetSnapshot, type WidgetMonthPrefs } from '../storage/appStorage';
+import type { CalendarEvent } from '../types/calendar';
 import type { CurrentDustItem } from '../types/dust';
 import { toIsoDate } from '../utils/date';
 import { toNumber } from '../utils/format';
@@ -14,8 +16,8 @@ import { buildWidgetMonth, pickNextEvent, shortRegionLabel, widgetBackground, wi
 
 export type WidgetData = {
   background: WidgetBackground;
-  // 4×4 달력 위젯용 이번 달. 날씨 그림은 예보가 있는 날(약 10일)만.
-  month?: { cells: WidgetMonthCell[]; title: string; today: string };
+  // 4×4 달력 위젯용 한 달(설정에서 고른 달·색·투명도 포함). 날씨 그림은 예보가 있는 날(약 10일)만.
+  month?: WidgetMonthPrefs & { cells: WidgetMonthCell[]; title: string; today: string };
   dustLabel: string;
   nextEvent?: { riskIcon: WidgetIconName; riskLine: string; suggestionLine: string; time: string; title: string };
   regionLabel: string;
@@ -23,6 +25,37 @@ export type WidgetData = {
   weatherIcon: WidgetIconName;
   weatherLabel: string;
 };
+
+type DailyWeather = Record<string, { kind: WeatherIconKind } | undefined>;
+
+// 보여 줄 해의 공휴일이 저장돼 있지 않으면 서버에 한 번 묻는다. 안 되면 있는 것만 쓴다.
+async function holidaysFor(year: number) {
+  const cached = parseHolidayCache(await loadHolidayCache());
+  if (Object.keys(cached).some((date) => date.startsWith(`${year}-`))) return cached;
+  try {
+    const fresh = parseHolidayItems((await getHolidays(year)).items);
+    if (!Object.keys(fresh).length) return cached;
+    const next = replaceHolidayYear(cached, year, fresh);
+    void saveHolidayCache(next);
+    return next;
+  } catch {
+    return cached;
+  }
+}
+
+async function buildMonth(events: CalendarEvent[], daily: DailyWeather, now: Date): Promise<WidgetData['month']> {
+  const prefs = await loadWidgetMonthPrefs();
+  const holidays = await holidaysFor(new Date(now.getFullYear(), now.getMonth() + prefs.offset, 1).getFullYear());
+  return { ...buildWidgetMonth(events, daily, now, { holidays, offset: prefs.offset }), ...prefs };
+}
+
+// 달력 위젯의 달 넘기기처럼 바로 다시 그려야 할 때: 날씨는 마지막으로 받은 값을 쓰고 일정·설정만 새로 읽는다.
+export async function loadWidgetDataQuick(): Promise<WidgetData | null> {
+  const snapshot = await loadWidgetSnapshot() as { base?: Omit<WidgetData, 'month'>; daily?: DailyWeather } | null;
+  if (!snapshot?.base || !snapshot.daily) return loadWidgetData();
+  const state = await loadStoredAppState();
+  return { ...snapshot.base, month: await buildMonth(state.calendarEvents, snapshot.daily, new Date()) };
+}
 
 // 위젯 갱신 때마다 실행됩니다. 일부 요청이 실패해도 나머지는 보여 주려고 항목별로 따로 받습니다.
 export async function loadWidgetData(): Promise<WidgetData | null> {
@@ -51,16 +84,15 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherItems: weatherData?.hourlyItems,
   });
   const kind = weatherIconKind(weather?.label, weather?.windSpeed);
-  const month = buildWidgetMonth(state.calendarEvents, dailyWeatherByDate({
+  const daily: DailyWeather = dailyWeatherByDate({
     todayDateLabel: today,
     weatherHourlyItems: weatherData?.hourlyItems,
     weatherMidTermItems: weatherData?.midTermItems,
-  }), now);
+  });
   const background = widgetBackground(kind, now.getHours());
-  return {
+  const base: Omit<WidgetData, 'month'> = {
     background,
     dustLabel: getAirQualityMeta('pm10', dustValue).label,
-    month,
     nextEvent: event && risk ? {
       riskIcon: widgetRiskIcon(risk),
       riskLine: widgetRiskLine(risk),
@@ -73,5 +105,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherIcon: widgetWeatherIcon(kind, background),
     weatherLabel: weather?.label ?? '',
   };
+  void saveWidgetSnapshot({ base, daily });
+  return { ...base, month: await buildMonth(state.calendarEvents, daily, now) };
 }
 

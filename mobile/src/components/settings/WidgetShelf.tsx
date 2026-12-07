@@ -3,7 +3,10 @@ import { Animated, BackHandler, Platform, Pressable, Text, View } from 'react-na
 import { getWidgetInfo, requestPinWidget, WidgetPreview } from 'react-native-android-widget';
 
 import { styles } from '../../styles/appStyles';
+import { loadWidgetMonthPrefs, saveWidgetMonthPrefs, WIDGET_OPACITIES, type WidgetMonthPrefs } from '../../storage/appStorage';
 import { accentTone } from '../../theme/appTheme';
+import { textColors } from '../../theme/bauhaus';
+import { refreshWidget } from '../../widget/refreshWidget';
 import { renderTodayWidget, WIDGET_LAYOUTS, type WidgetName } from '../../widget/TodayWidget';
 import { loadWidgetData, type WidgetData } from '../../widget/widgetData';
 import { DoodleIcon } from '../shared/DoodleIcon';
@@ -32,7 +35,9 @@ async function waitForNewWidget(widgetName: WidgetName, before: number, isCancel
 }
 
 // 설정 '홈 화면 위젯 등록': 크기를 고르면 그 위젯 하나를 지금 날씨로 크게 보여 주고, 추가를 누르면 런처의 추가 창을 띄운다.
-export function WidgetShelf() {
+export function WidgetShelf({ focusKey = 0, scrollTo }: { focusKey?: number; scrollTo?: (view: View) => void }) {
+  const rootRef = useRef<View>(null);
+  const [prefs, setPrefs] = useState<WidgetMonthPrefs | null>(null);
   const [data, setData] = useState<WidgetData | null>(null);
   const [selected, setSelected] = useState<WidgetName>('TodayWidget');
   const [message, setMessage] = useState('');
@@ -51,6 +56,28 @@ export function WidgetShelf() {
       Animated.spring(tabIndex, { friction: 9, tension: 90, toValue: TAB_ORDER.indexOf(selected), useNativeDriver: true }),
     ]).start();
   }, [appear, selected, tabIndex]);
+
+  // 달력 위젯의 설정 버튼으로 왔으면 4×4를 골라 두고 이 칸으로 스크롤한다(탭 화면이 그려진 뒤).
+  useEffect(() => {
+    if (!focusKey) return;
+    setSelected('TodayMonthWidget');
+    const timer = setTimeout(() => { if (rootRef.current) scrollTo?.(rootRef.current); }, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
+
+  useEffect(() => {
+    loadWidgetMonthPrefs().then(setPrefs).catch(() => undefined);
+  }, []);
+
+  // 바탕색·투명도를 바꾸면 미리보기와 홈 화면 위젯을 함께 바꾼다. 보고 있는 달은 그대로 둔다.
+  const changePrefs = (change: Partial<WidgetMonthPrefs>) => {
+    if (!prefs) return;
+    const next = { ...prefs, ...change };
+    setPrefs(next);
+    setData((current) => (current?.month ? { ...current, month: { ...current.month, ...change } } : current));
+    void saveWidgetMonthPrefs(next).then(() => refreshWidget());
+  };
 
   useEffect(() => {
     let alive = true;
@@ -71,7 +98,7 @@ export function WidgetShelf() {
   };
 
   return (
-    <View style={styles.settingsSection}>
+    <View ref={rootRef} style={styles.settingsSection}>
       <View style={styles.settingsSectionHeader}>
         <View style={styles.settingsSectionIcon}>
           <DoodleIcon name="sparkles" size={24} />
@@ -125,6 +152,22 @@ export function WidgetShelf() {
           <WidgetPreview height={height} key={selected} showBorder={selected === 'TodayMonthWidget'} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
         </Animated.View>
       </View>
+      {selected === 'TodayMonthWidget' && prefs && (
+        <View style={{ marginTop: 8 }}>
+          <OptionRow
+            label="바탕"
+            onSelect={(theme) => changePrefs({ theme })}
+            options={[{ label: '밝게', value: 'light' }, { label: '어둡게', value: 'dark' }] as const}
+            value={prefs.theme}
+          />
+          <OptionRow
+            label="투명도"
+            onSelect={(opacity) => changePrefs({ opacity })}
+            options={WIDGET_OPACITIES.map((value) => ({ label: `${value}%`, value }))}
+            value={prefs.opacity}
+          />
+        </View>
+      )}
       <Pressable
         accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
         accessibilityRole="button"
@@ -134,6 +177,35 @@ export function WidgetShelf() {
         <Text style={{ color: accentTone, fontSize: 15, fontWeight: '700' }}>홈 화면에 추가 ›</Text>
       </Pressable>
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
+    </View>
+  );
+}
+
+// 이름 + 글자 선택지 한 줄(상자 없이 고른 것만 강조색).
+function OptionRow<T extends string | number>({ label, onSelect, options, value }: {
+  label: string;
+  onSelect: (value: T) => void;
+  options: readonly { label: string; value: T }[];
+  value: T;
+}) {
+  return (
+    <View style={{ alignItems: 'center', flexDirection: 'row', minHeight: 40 }}>
+      <Text style={{ color: textColors.secondary, fontSize: 14, fontWeight: '600', width: 64 }}>{label}</Text>
+      {options.map((option) => {
+        const isSelected = option.value === value;
+        return (
+          <Pressable
+            accessibilityLabel={`${label} ${option.label}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            key={String(option.value)}
+            onPress={() => onSelect(option.value)}
+            style={({ pressed }) => [{ paddingHorizontal: 10, paddingVertical: 8 }, pressed && styles.pressedFeedback]}
+          >
+            <Text style={{ color: isSelected ? accentTone : textColors.secondary, fontSize: 14, fontWeight: isSelected ? '700' : '500' }}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

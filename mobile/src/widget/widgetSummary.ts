@@ -74,6 +74,7 @@ export type WidgetMonthCell = {
   date: string;
   day: number;
   events: { rainy: boolean; title: string; tone: string }[];
+  holiday?: string;
   more: number;
   weather?: WidgetIconName;
 } | null;
@@ -81,10 +82,17 @@ export type WidgetMonthCell = {
 const MONTH_EVENTS_PER_DAY = 2;
 const WET: WidgetIconName[] = ['rain', 'snow', 'thunder'];
 
-// 이번 달 칸: 날짜마다 일정 두 개까지(나머지는 +N)와 그날 날씨 그림. 비·눈 오는 날의 실외 일정엔 우산 표시.
-export function buildWidgetMonth(events: CalendarEvent[], daily: Record<string, { kind: WeatherIconKind } | undefined>, now: Date) {
+// 달력 칸: 날짜마다 공휴일 이름, 일정 두 개까지(나머지는 +N), 그날 날씨 그림. 비·눈 오는 날의 실외 일정엔 우산 표시.
+// offset: 이번 달에서 몇 달 앞(+)·뒤(-)를 보여 줄지.
+export function buildWidgetMonth(
+  events: CalendarEvent[],
+  daily: Record<string, { kind: WeatherIconKind } | undefined>,
+  now: Date,
+  { holidays = {}, offset = 0 }: { holidays?: Record<string, string>; offset?: number } = {},
+) {
+  const shown = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const sorted = [...events].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-  const cells: WidgetMonthCell[] = buildMonthCells(now.getFullYear(), now.getMonth()).map((cell) => {
+  const cells: WidgetMonthCell[] = buildMonthCells(shown.getFullYear(), shown.getMonth()).map((cell) => {
     if (!cell) return null;
     const dayWeather = daily[cell.date];
     const weather = dayWeather ? widgetWeatherIcon(dayWeather.kind, 'clear') : undefined;
@@ -97,10 +105,11 @@ export function buildWidgetMonth(events: CalendarEvent[], daily: Record<string, 
         title: event.title,
         tone: eventTone(event),
       })),
+      holiday: holidays[cell.date],
       more: Math.max(0, dayEvents.length - MONTH_EVENTS_PER_DAY),
       weather,
     };
   });
-  return { cells, title: monthLabel(now.getFullYear(), now.getMonth()), today: formatDate(now.getFullYear(), now.getMonth(), now.getDate()) };
+  return { cells, title: monthLabel(shown.getFullYear(), shown.getMonth()), today: formatDate(now.getFullYear(), now.getMonth(), now.getDate()) };
 }
 

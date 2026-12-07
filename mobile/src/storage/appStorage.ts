@@ -21,6 +21,8 @@ import {
   OUTFIT_SETTINGS_STORAGE_KEY,
   SELECTED_REGION_STORAGE_KEY,
   TUTORIAL_SEEN_STORAGE_KEY,
+  WIDGET_MONTH_STORAGE_KEY,
+  WIDGET_SNAPSHOT_STORAGE_KEY,
 } from '../constants/dust';
 import type { CalendarEvent } from '../types/calendar';
 import type { StationDustItem } from '../types/dust';
@@ -181,6 +183,40 @@ export async function loadHolidayCache(): Promise<unknown> {
 
 export function saveHolidayCache(holidays: Record<string, string>) {
   return saveString(HOLIDAYS_STORAGE_KEY, JSON.stringify(holidays));
+}
+
+export type WidgetMonthPrefs = { offset: number; opacity: number; theme: 'light' | 'dark' };
+export const WIDGET_OPACITIES = [0, 25, 50, 75];
+
+// 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·밝게·불투명).
+export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
+  let raw: Partial<WidgetMonthPrefs> = {};
+  try {
+    raw = JSON.parse((await safeGet(WIDGET_MONTH_STORAGE_KEY)) ?? '{}') ?? {};
+  } catch {
+    // 기본값을 쓴다.
+  }
+  return {
+    offset: Number.isInteger(raw.offset) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
+    opacity: WIDGET_OPACITIES.includes(raw.opacity as number) ? raw.opacity as number : 0,
+    theme: raw.theme === 'dark' ? 'dark' : 'light',
+  };
+}
+
+export function saveWidgetMonthPrefs(prefs: WidgetMonthPrefs) {
+  return saveJson(WIDGET_MONTH_STORAGE_KEY, prefs);
+}
+
+export async function loadWidgetSnapshot(): Promise<unknown> {
+  try {
+    return JSON.parse((await safeGet(WIDGET_SNAPSHOT_STORAGE_KEY)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function saveWidgetSnapshot(snapshot: unknown) {
+  return saveJson(WIDGET_SNAPSHOT_STORAGE_KEY, snapshot);
 }
 
 function saveJson(key: string, value: unknown) {

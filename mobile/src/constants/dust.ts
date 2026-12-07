@@ -25,6 +25,9 @@ export const HOME_TODAY_OPEN_STORAGE_KEY = 'dust.home-today-open';
 // 새 일정 알림 기본값(몇 시간 전, 'none'이면 알림 없음).
 export const CALENDAR_DEFAULT_LEAD_STORAGE_KEY = 'dust.calendar-default-lead';
 export const HOLIDAYS_STORAGE_KEY = 'dust.holidays';
+// 4×4 달력 위젯: 보고 있는 달(이번 달에서 몇 달 떨어졌는지)·바탕색·투명도, 마지막으로 받은 날씨(달 넘길 때 다시 안 받으려고).
+export const WIDGET_MONTH_STORAGE_KEY = 'dust.widget-month';
+export const WIDGET_SNAPSHOT_STORAGE_KEY = 'dust.widget-snapshot';
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   enabled: true,
