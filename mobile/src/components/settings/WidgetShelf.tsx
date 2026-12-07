@@ -112,27 +112,29 @@ export function WidgetShelf() {
           )}
         </View>
       </View>
-      <View pointerEvents="none" style={{ alignItems: 'center', height: PREVIEW_AREA, justifyContent: 'center', marginTop: 10 }}>
-        <Animated.View
-          style={{
-            opacity: appear,
-            transform: [
-              { translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
-              { scale: appear.interpolate({ inputRange: [0, 1], outputRange: [previewScale(selected) * 0.92, previewScale(selected)] }) },
-            ],
-          }}
+      {/* 위젯 그림을 누르면 홈 화면에 추가한다. 누르는 자리는 줄여 보이는 크기만큼만. */}
+      <View style={{ alignItems: 'center', height: PREVIEW_AREA, justifyContent: 'center', marginVertical: 10 }}>
+        <Pressable
+          accessibilityHint="눌러서 홈 화면에 추가해요"
+          accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
+          accessibilityRole="button"
+          onPress={() => { add(); }}
+          style={({ pressed }) => [{ alignItems: 'center', height: height * previewScale(selected), justifyContent: 'center', width: width * previewScale(selected) }, pressed && styles.pressedFeedback]}
         >
-          <WidgetPreview height={height} key={selected} showBorder={selected === 'TodayMonthWidget'} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
-        </Animated.View>
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              opacity: appear,
+              transform: [
+                { translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
+                { scale: appear.interpolate({ inputRange: [0, 1], outputRange: [previewScale(selected) * 0.92, previewScale(selected)] }) },
+              ],
+            }}
+          >
+            <WidgetPreview height={height} key={selected} showBorder={selected === 'TodayMonthWidget'} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
+          </Animated.View>
+        </Pressable>
       </View>
-      <Pressable
-        accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
-        accessibilityRole="button"
-        onPress={() => { add(); }}
-        style={({ pressed }) => [{ alignSelf: 'flex-end', paddingVertical: 8 }, pressed && styles.pressedFeedback]}
-      >
-        <Text style={{ color: accentTone, fontSize: 15, fontWeight: '700' }}>홈 화면에 추가 ›</Text>
-      </Pressable>
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
     </View>
   );
