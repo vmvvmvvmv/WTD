@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, BackHandler, Image, Platform, Pressable, Text, View } from 'react-native';
 import { getWidgetInfo, requestPinWidget, WidgetPreview } from 'react-native-android-widget';
 
 import { styles } from '../../styles/appStyles';
@@ -18,6 +18,9 @@ const PREVIEW_SCALE = 0.6;
 // 칸 높이는 2×3 기준으로 고정하고, 더 큰 위젯(4×4)은 그 높이에 맞게 더 줄인다.
 const PREVIEW_AREA = WIDGET_LAYOUTS.TodayTallWidget.height * PREVIEW_SCALE;
 const previewScale = (name: WidgetName) => Math.min(PREVIEW_SCALE, PREVIEW_AREA / WIDGET_LAYOUTS[name].height);
+
+// 4×4는 내 일정·색이 그대로 보이면 내 홈 화면과 똑같아 보여서, 갤럭시 위젯 목록과 같은 예시 그림(흰색·예시 일정)을 보여 준다.
+const MONTH_SAMPLE = require('../../../assets/widget-preview-month.png');
 
 const WAIT_FOR_PIN_MS = 60_000;
 const POLL_MS = 700;
@@ -133,7 +136,9 @@ export function WidgetShelf() {
               ],
             }}
           >
-            <WidgetPreview height={height} key={selected} showBorder={selected === 'TodayMonthWidget'} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
+            {selected === 'TodayMonthWidget'
+              ? <Image source={MONTH_SAMPLE} style={{ borderColor: '#DDE3EC', borderRadius: 22, borderWidth: 2, height, width }} />
+              : <WidgetPreview height={height} key={selected} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />}
           </Animated.View>
         </Pressable>
       </View>
@@ -142,7 +147,6 @@ export function WidgetShelf() {
         onClose={() => setMonthSettingsOpen(false)}
         onConfirmed={(prefs) => {
           setMonthSettingsOpen(false);
-          setData((current) => (current?.month ? { ...current, month: { ...current.month, ...prefs } } : current));
           // 설정 창이 닫힌 뒤에 런처 추가 창을 띄운다(겹치면 안 뜰 수 있다).
           setTimeout(() => { void add('TodayMonthWidget'); }, 350);
         }}
