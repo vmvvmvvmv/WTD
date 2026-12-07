@@ -8,12 +8,17 @@ import { loadWidgetMonthPrefs, saveWidgetMonthPrefs, type WidgetMonthPrefs } fro
 import { styles } from '../../styles/appStyles';
 import { accentSoftTone, accentTone } from '../../theme/appTheme';
 import { refreshWidget } from '../../widget/refreshWidget';
-import { renderTodayWidget, WIDGET_LAYOUTS } from '../../widget/TodayWidget';
+import { monthPalette, renderTodayWidget, WIDGET_LAYOUTS } from '../../widget/TodayWidget';
 import { loadWidgetDataQuick, type WidgetData } from '../../widget/widgetData';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 const MONTH = WIDGET_LAYOUTS.TodayMonthWidget;
-const THEMES: { label: string; value: WidgetMonthPrefs['theme'] }[] = [{ label: '흰색', value: 'light' }, { label: '검은색', value: 'dark' }];
+// 자동은 지금 날씨에 따라 앱 화면 윗부분 색처럼 바뀐다. 나머지는 고정.
+const THEMES: { label: string; value: WidgetMonthPrefs['theme'] }[] = [
+  { label: '자동', value: 'weather' }, { label: '흰색', value: 'light' }, { label: '검은색', value: 'dark' }, { label: '맑음', value: 'clear' },
+  { label: '흐림', value: 'cloudy' }, { label: '비', value: 'rain' }, { label: '눈', value: 'snow' }, { label: '밤', value: 'night' },
+];
+const SWATCH = 34;
 const LINE = '#E7EDF5';
 
 // 달력 위젯의 ⚙로 여는 '위젯 설정'(카카오 캘린더 위젯 설정처럼): 위에 큰 미리보기, 아래에 배경 색상과 배경 투명도.
@@ -70,20 +75,27 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
           </View>
           {prefs && (
             <View style={{ paddingHorizontal: 20 }}>
-              {/* 고르기는 설정의 '체감 성향'처럼 밑줄 탭으로. */}
+              {/* 색 견본 두 줄(4개씩). 고른 것은 강조색 테두리와 굵은 글자. */}
               <View style={styles.outfitSensitivitySection}>
                 <Text style={styles.outfitSensitivityLabel}>배경 색상</Text>
-                <View style={styles.outfitSensitivityOptions}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
                   {THEMES.map((theme) => {
                     const selected = prefs.theme === theme.value;
+                    const palette = monthPalette(theme.value, data?.background ?? 'cloudy');
                     return (
                       <Pressable
                         accessibilityLabel={`배경 색상 ${theme.label}`}
+                        accessibilityRole="button"
                         accessibilityState={{ selected }}
                         key={theme.value}
                         onPress={() => change({ theme: theme.value })}
-                        style={({ pressed }) => [styles.outfitSensitivityButton, selected && styles.outfitSensitivityButtonSelected, selected && { borderBottomColor: accentTone }, pressed && styles.pressedFeedback]}
+                        style={({ pressed }) => [{ alignItems: 'center', gap: 5, width: '25%' }, pressed && styles.pressedFeedback]}
                       >
+                        <View style={{ alignItems: 'center', borderColor: selected ? accentTone : 'transparent', borderRadius: (SWATCH + 8) / 2, borderWidth: 2, height: SWATCH + 8, justifyContent: 'center', width: SWATCH + 8 }}>
+                          <View style={{ alignItems: 'center', backgroundColor: palette.bg, borderColor: LINE, borderRadius: SWATCH / 2, borderWidth: 1, height: SWATCH, justifyContent: 'center', width: SWATCH }}>
+                            {theme.value === 'weather' && <DoodleIcon color={palette.main} name="sync" noSpark size={16} />}
+                          </View>
+                        </View>
                         <Text style={[styles.outfitSensitivityButtonText, selected && { color: accentTone }]}>{theme.label}</Text>
                       </Pressable>
                     );

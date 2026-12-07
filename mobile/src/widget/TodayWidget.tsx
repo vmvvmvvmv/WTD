@@ -3,6 +3,8 @@ import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from 'r
 import type { WidgetData } from './widgetData';
 import { widgetIconSvg, type WidgetIconName } from './widgetIcons';
 import { WIDGET_TEXT, type WidgetBackground } from './widgetSummary';
+import type { WidgetMonthTheme } from '../storage/appStorage';
+import { WEATHER_SCENE_COLORS } from '../theme/weatherTheme';
 import { COPY } from '../constants/copy';
 
 export const WIDGET_NAME = 'TodayWidget' as const;
@@ -176,14 +178,28 @@ function TallLayout({ data, text }: { data: WidgetData; text: Palette }) {
 
 type Hex = `#${string}`;
 type Rgba = `rgba(${number}, ${number}, ${number}, ${number})`;
-// 달력 위젯 색. 설정에서 밝게·어둡게와 바탕 투명도를 고른다.
-const MONTH_THEMES = {
-  dark: { accent: '#4F7FD8', bg: [28, 32, 38], line: '#3A414B', main: '#F1F3F6', saturday: '#7FA8F0', sub: '#9AA3AE', sunday: '#FF6B6E' },
-  light: { accent: '#2F5BB0', bg: [255, 255, 255], line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D' },
-} as const;
+// 달력 위젯 색. 설정에서 바탕(흰색·검은색·자동·날씨별 앱 테마 색)과 투명도를 고른다.
+type Color = Hex | Rgba;
+type MonthPalette = { accent: Color; bg: Hex; icon: { accent: string; main: string }; line: Color; main: Color; saturday: Color; sub: Color; sunday: Color; todayText: Color };
+const MONTH_THEMES: Record<'dark' | 'light', MonthPalette> = {
+  dark: { accent: '#4F7FD8', bg: '#1C2026', icon: { accent: '#F5B547', main: '#9DB8E0' }, line: '#3A414B', main: '#F1F3F6', saturday: '#7FA8F0', sub: '#9AA3AE', sunday: '#FF6B6E', todayText: '#FFFFFF' },
+  light: { accent: '#2F5BB0', bg: '#FFFFFF', icon: { accent: '#F5B547', main: '#5A7FB5' }, line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D', todayText: '#FFFFFF' },
+};
+const rgba = (hex: string, alpha: number) => {
+  const value = parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})` as Rgba;
+};
+// 날씨 장면 색 바탕: 글자는 위젯·앱 배너와 같은 색. 색 바탕 위에선 일·토 빨강·파랑이 안 보여 글자색으로 통일한다.
+function scenePalette(scene: WidgetBackground): MonthPalette {
+  const text = WIDGET_TEXT[scene];
+  return { accent: text.main, bg: WEATHER_SCENE_COLORS[scene], icon: { accent: text.accent, main: text.main }, line: rgba(text.main, 0.25), main: text.main, saturday: text.main, sub: text.sub, sunday: text.main, todayText: WEATHER_SCENE_COLORS[scene] };
+}
+export function monthPalette(theme: WidgetMonthTheme, scene: WidgetBackground): MonthPalette {
+  if (theme === 'light' || theme === 'dark') return MONTH_THEMES[theme];
+  return scenePalette(theme === 'weather' ? scene : theme);
+}
 const HOLIDAY_TONE = '#E5484D';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const iconColor = { accent: '#F5B547', main: '#5A7FB5' };
 export const WIDGET_SETTINGS_URI = 'weathertodo://settings?widget=month';
 export const CALENDAR_ADD_URI = `${CALENDAR_URI}?add=today`;
 // 달 넘기기는 앱을 열지 않고 위젯 작업(widgetTaskHandler)이 받아 다시 그린다.
@@ -213,9 +229,9 @@ function HeadButton({ action, color, icon, uri }: { action?: string; color: stri
 function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; height?: number; text: Palette; width?: number }) {
   const month = data.month;
   if (!month) return null;
-  const theme = MONTH_THEMES[month.theme];
-  const [r, g, b] = theme.bg;
-  const background = `rgba(${r}, ${g}, ${b}, ${(100 - month.opacity) / 100})` as Rgba;
+  const theme = monthPalette(month.theme, data.background);
+  const iconColor = theme.icon;
+  const background = rgba(theme.bg, (100 - month.opacity) / 100);
   const dayColor = (column: number) => (column === 0 ? theme.sunday : column === 6 ? theme.saturday : theme.main);
   // RemoteViews에선 flex 칸 너비가 내용에 따라 달라져 요일과 어긋난다. 칸 너비를 숫자로 고정한다.
   const cellWidth = Math.floor((width - 20) / 7);
@@ -258,7 +274,7 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
                   {cell.date === month.today
                     ? (
                       <FlexWidget style={{ alignItems: 'center', backgroundColor: theme.accent, borderRadius: 8, height: 16, justifyContent: 'center', width: 16 }}>
-                        <TextWidget style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }} text={String(cell.day)} />
+                        <TextWidget style={{ color: theme.todayText, fontSize: 10, fontWeight: '700' }} text={String(cell.day)} />
                       </FlexWidget>
                     )
                     : <TextWidget style={{ color: cell.holiday ? theme.sunday : dayColor(column), fontSize: 10, fontWeight: '600', marginLeft: 3 }} text={String(cell.day)} />}

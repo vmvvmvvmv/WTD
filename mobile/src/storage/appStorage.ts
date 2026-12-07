@@ -199,7 +199,10 @@ export function saveHolidayCache(holidays: Record<string, string>) {
   return saveString(HOLIDAYS_STORAGE_KEY, JSON.stringify(holidays));
 }
 
-export type WidgetMonthPrefs = { offset: number; opacity: number; theme: 'light' | 'dark' };
+// 달력 위젯 바탕: 자동(날씨 따라, 앱 화면 윗부분 색), 흰색·검은색, 날씨별 앱 테마 색(맑음·흐림·비·눈·밤) 고정.
+export const WIDGET_MONTH_THEMES = ['weather', 'light', 'dark', 'clear', 'cloudy', 'rain', 'snow', 'night'] as const;
+export type WidgetMonthTheme = (typeof WIDGET_MONTH_THEMES)[number];
+export type WidgetMonthPrefs = { offset: number; opacity: number; theme: WidgetMonthTheme };
 
 // 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·밝게·불투명).
 export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
@@ -213,7 +216,7 @@ export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
     offset: Number.isInteger(raw.offset) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
     // 투명도는 0~100%, 5% 단위.
     opacity: Number.isInteger(raw.opacity) && (raw.opacity as number) >= 0 && (raw.opacity as number) <= 100 && (raw.opacity as number) % 5 === 0 ? raw.opacity as number : 0,
-    theme: raw.theme === 'dark' ? 'dark' : 'light',
+    theme: WIDGET_MONTH_THEMES.includes(raw.theme as WidgetMonthTheme) ? raw.theme as WidgetMonthTheme : 'light',
   };
 }
 
