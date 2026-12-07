@@ -17,6 +17,7 @@ import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
 import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScreen';
+import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { LocationGate } from '../components/shared/LocationGate';
 import { CalendarTip, TutorialTour, tutorialTarget, WelcomeSheet } from '../components/shared/TutorialTour';
@@ -142,6 +143,8 @@ export function AppContent() {
   const topInk = sceneInk(topScene);
   // 강조색(아이콘·탭 바·버튼·링크)을 지금 장면 색으로 맞춘다. 아래 화면들은 이 렌더에서 바뀐 값을 읽는다.
   applyAccentPalette(SCENE_ACCENT[topScene]);
+  // 위젯 목록 미리보기 그림도 지금 날씨로(날씨를 받은 뒤에만).
+  useEffect(() => { if (weather?.label) setWidgetPreviewScene(topScene); }, [topScene, weather?.label]);
   const safeAreaInsets = useSafeAreaInsets();
   const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
