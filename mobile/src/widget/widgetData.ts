@@ -26,6 +26,8 @@ export type WidgetData = {
   temperature?: number;
   weatherIcon: WidgetIconName;
   weatherLabel: string;
+  // 날씨를 받은 시각(HH:MM). 위젯에 '· 14:30'처럼 적어 언제 날씨인지 알 수 있게 한다.
+  weatherTime?: string;
 };
 
 type DailyWeather = Record<string, { kind: WeatherIconKind } | undefined>;
@@ -106,6 +108,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     temperature: weather?.temperature,
     weatherIcon: widgetWeatherIcon(kind, background),
     weatherLabel: weather?.label ?? '',
+    weatherTime: weather?.label ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : undefined,
   };
   const last = await loadWidgetSnapshot().catch(() => null) as { base?: Omit<WidgetData, 'month'>; daily?: DailyWeather; savedAt?: number } | null;
   const kept = keepLastWeather({ base, daily }, { dust: dustValue === undefined, weather: !weather?.label }, last, now.getTime());

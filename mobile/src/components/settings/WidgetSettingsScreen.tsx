@@ -21,8 +21,6 @@ const SWATCH = 28;
 // 미리보기 아래 설정(색 견본 한 줄 + 투명도)이 차지하는 높이(dp). 미리보기는 남은 높이에 맞춰 줄인다.
 const OPTIONS_HEIGHT = 260;
 const LINE = '#E7EDF5';
-// 새로 추가할 때 처음 보여 줄 값: 4×4는 흰색, 작은 위젯은 자동(날씨 따라). 투명도는 0%.
-const addingLook = (widget: WidgetName): WidgetLook => (widget === 'TodayMonthWidget' ? { opacity: 0, theme: 'light' } : DEFAULT_WIDGET_LOOK);
 
 // onConfirmed: 확인을 누르면 저장하지 않고 save를 넘긴다. 부른 쪽이 알맞은 때(홈 화면에 실제로 올라간 뒤 등) 저장한다.
 type Props = { onClose: () => void; onConfirmed?: (save: () => Promise<void>) => void; widget?: WidgetName };
@@ -43,16 +41,16 @@ export function WidgetSettingsScreen({ open, ...props }: Props & { open: boolean
     <>
       {open && <StatusBar style="dark" />}
       <Modal animationType="slide" onRequestClose={props.onClose} visible={modalVisible}>
-        {open && <WidgetSettingsBody adding={!!props.onConfirmed} {...props} />}
+        {open && <WidgetSettingsBody {...props} />}
       </Modal>
     </>
   );
 }
 
 // 위젯 설정(카카오 캘린더 위젯 설정처럼): 위에 큰 미리보기, 아래에 배경 색상과 배경 투명도. 크기마다 따로 저장한다.
-// adding: 새로 추가할 때라 기본값부터 보여 준다. 아니면 지금 저장된 설정. 확인을 누르면 저장하고 onConfirmed(없으면 onClose).
+// 어디서 열든 그 크기에 지금 저장된 설정부터 보여 준다(같은 크기 위젯이 함께 바뀌니 지금 상태가 기준). 처음이면 기본값(작은 위젯 자동, 4×4 흰색).
 // 갤럭시 위젯 목록에서 추가할 때·위젯을 길게 눌러 설정할 때는 위젯 설정 액티비티가 이 화면만 띄운다(widgetConfigurationScreen).
-export function WidgetSettingsBody({ adding = false, onClose, onConfirmed, widget = 'TodayMonthWidget' }: Props & { adding?: boolean }) {
+export function WidgetSettingsBody({ onClose, onConfirmed, widget = 'TodayMonthWidget' }: Props) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const [data, setData] = useState<WidgetData | null>(null);
@@ -62,9 +60,9 @@ export function WidgetSettingsBody({ adding = false, onClose, onConfirmed, widge
 
   useEffect(() => {
     const saved = isMonth ? loadWidgetMonthPrefs() : loadWidgetLooks().then((looks) => looks[widget] ?? DEFAULT_WIDGET_LOOK);
-    saved.then(({ opacity, theme }) => setPrefs(adding ? addingLook(widget) : { opacity, theme })).catch(() => undefined);
+    saved.then(({ opacity, theme }) => setPrefs({ opacity, theme })).catch(() => undefined);
     loadWidgetDataQuick().then(setData).catch(() => undefined);
-  }, [adding, isMonth, widget]);
+  }, [isMonth, widget]);
 
   // 고르는 동안은 미리보기만 바꾸고, '확인'을 눌러야 저장해 홈 화면 위젯에 반영한다. ✕·뒤로 가기는 바꾼 것을 버린다.
   const change = (next: Partial<WidgetLook>) => {
@@ -90,18 +88,17 @@ export function WidgetSettingsBody({ adding = false, onClose, onConfirmed, widge
   const fitHeight = (screenHeight - insets.top - insets.bottom - 64 - 40 - OPTIONS_HEIGHT) / size.height;
   const previewScale = Math.min(1, (screenWidth - 48) / size.width, Math.max(0.4, fitHeight));
   // 위젯 그림은 바탕을 비운 채(투명도 100%) 색이 바뀔 때만 다시 그린다. 투명도는 뒤에 깐 색 판만 바꿔 끄는 동안 바로 따라오게 한다
-  // (매번 위젯 전체를 다시 그리면 버벅였다). 작은 위젯의 날씨 그림(투명도 0%)만은 그림째 그린다.
+  // (매번 위젯 전체를 다시 그리면 버벅였다).
   const theme = prefs?.theme;
-  const sceneImage = !isMonth && theme !== 'light' && theme !== 'dark' && prefs?.opacity === 0;
   const renderPreview = useCallback(
     () => renderTodayWidget(
       !data || !theme ? null
         : isMonth ? (data.month ? { ...data, month: { ...data.month, opacity: 100, theme } } : null)
-          : { ...data, looks: { [widget]: { opacity: sceneImage ? 0 : 100, theme } } },
+          : { ...data, looks: { [widget]: { opacity: 100, theme } } },
       size,
       widget,
     ),
-    [data, isMonth, sceneImage, size, theme, widget],
+    [data, isMonth, size, theme, widget],
   );
   const previewBackground = theme ? rgba(monthPalette(theme, data?.background ?? 'cloudy').bg, (100 - (prefs?.opacity ?? 0)) / 100) : undefined;
   const ready = !!data && !!theme && (!isMonth || !!data.month);

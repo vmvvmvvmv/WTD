@@ -117,7 +117,7 @@ export function buildWidgetMonth(
 
 
 // 날씨·먼지를 못 받았을 때(잠깐 끊김 등) 같은 동네의 마지막 값을 3시간까지 그대로 쓴다. 갱신 한 번 실패로 온도가 '-'로 바뀌던 문제.
-type WidgetWeatherFields = { background: WidgetBackground; dustLabel: string; regionLabel: string; temperature?: number; weatherIcon: WidgetIconName; weatherLabel: string };
+type WidgetWeatherFields = { background: WidgetBackground; dustLabel: string; regionLabel: string; temperature?: number; weatherIcon: WidgetIconName; weatherLabel: string; weatherTime?: string };
 export const KEEP_LAST_WEATHER_MS = 3 * 60 * 60 * 1000;
 export function keepLastWeather<T extends WidgetWeatherFields, D>(
   next: { base: T; daily: D },
@@ -130,6 +130,6 @@ export function keepLastWeather<T extends WidgetWeatherFields, D>(
   const base = { ...next.base };
   if (missing.dust) base.dustLabel = prev.base.dustLabel;
   if (!missing.weather) return { base, daily: next.daily };
-  const { background, temperature, weatherIcon, weatherLabel } = prev.base;
-  return { base: { ...base, background, temperature, weatherIcon, weatherLabel }, daily: prev.daily ?? next.daily };
+  const { background, temperature, weatherIcon, weatherLabel, weatherTime } = prev.base;
+  return { base: { ...base, background, temperature, weatherIcon, weatherLabel, weatherTime }, daily: prev.daily ?? next.daily };
 }

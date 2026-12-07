@@ -85,10 +85,11 @@ test('month widget: offset moves the month and holidays are attached', async () 
 test('날씨를 못 받으면 같은 동네의 3시간 안 마지막 값을 그대로 쓴다', async () => {
   const { keepLastWeather, KEEP_LAST_WEATHER_MS } = await import('./widgetSummary.ts');
   const fresh = { base: { background: 'cloudy', dustLabel: '정보 없음', regionLabel: '대신동', temperature: undefined, weatherIcon: 'cloud', weatherLabel: '' }, daily: {} };
-  const last = { base: { background: 'clear', dustLabel: '좋음', regionLabel: '대신동', temperature: 14, weatherIcon: 'sun', weatherLabel: '맑음' }, daily: { a: 1 }, savedAt: 1000 };
+  const last = { base: { background: 'clear', dustLabel: '좋음', regionLabel: '대신동', temperature: 14, weatherIcon: 'sun', weatherLabel: '맑음', weatherTime: '14:30' }, daily: { a: 1 }, savedAt: 1000 };
   const kept = keepLastWeather(fresh, { dust: true, weather: true }, last, 2000);
   assert.equal(kept.base.temperature, 14);
   assert.equal(kept.base.weatherLabel, '맑음');
+  assert.equal(kept.base.weatherTime, '14:30');
   assert.equal(kept.base.dustLabel, '좋음');
   assert.deepEqual(kept.daily, { a: 1 });
   // 다른 동네거나 3시간이 지났으면 옛 값을 쓰지 않는다.

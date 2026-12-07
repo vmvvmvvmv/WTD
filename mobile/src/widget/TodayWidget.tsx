@@ -13,13 +13,14 @@ export const CALENDAR_URI = 'weathertodo://calendar';
 const RADIUS = 22;
 const PAD = 16;
 
+// 날씨 그림에서 하늘 단색을 뺀 투명 그림(scripts/draw-widget-art.py). 하늘색 판(투명도 적용) 위에 올린다.
 const BACKGROUNDS: Record<WidgetBackground, number> = {
-  clear: require('../../assets/widget/widget-bg-clear.png'),
-  cloudy: require('../../assets/widget/widget-bg-cloudy.png'),
-  night: require('../../assets/widget/widget-bg-night.png'),
-  nightCloudy: require('../../assets/widget/widget-bg-night-cloudy.png'),
-  rain: require('../../assets/widget/widget-bg-rain.png'),
-  snow: require('../../assets/widget/widget-bg-snow.png'),
+  clear: require('../../assets/widget/widget-art-clear.png'),
+  cloudy: require('../../assets/widget/widget-art-cloudy.png'),
+  night: require('../../assets/widget/widget-art-night.png'),
+  nightCloudy: require('../../assets/widget/widget-art-night-cloudy.png'),
+  rain: require('../../assets/widget/widget-art-rain.png'),
+  snow: require('../../assets/widget/widget-art-snow.png'),
 };
 
 function Icon({ color, name, size }: { color: { accent: string; main: string }; name: WidgetIconName; size: number }) {
@@ -38,6 +39,11 @@ function IconRow({ children, color, icon, size }: { children: React.ReactNode; c
 
 type Palette = (typeof WIDGET_TEXT)[WidgetBackground];
 type NextEvent = NonNullable<WidgetData['nextEvent']>;
+
+// 미세먼지 줄 끝에 날씨를 받은 시각을 붙인다(오래된 날씨를 지금 날씨로 착각하지 않게).
+function dustText(data: WidgetData) {
+  return [`미세먼지 ${data.dustLabel}`, data.weatherTime].filter(Boolean).join(' · ');
+}
 
 function tempText(data: WidgetData) {
   return data.temperature === undefined ? '-' : `${Math.round(data.temperature)}°`;
@@ -61,7 +67,7 @@ function PlaceLine({ data, text }: { data: WidgetData; text: Palette }) {
 function DustLine({ data, text }: { data: WidgetData; text: Palette }) {
   return (
     <IconRow color={text} icon="dust" size={16}>
-      <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700' }} text={`미세먼지 ${data.dustLabel}`} />
+      <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700' }} text={dustText(data)} />
     </IconRow>
   );
 }
@@ -135,7 +141,7 @@ function LineLayout({ data, text }: { data: WidgetData; text: Palette }) {
       <TextWidget style={{ color: text.main, fontSize: 26, fontWeight: '700', marginLeft: 6 }} text={tempText(data)} />
       <FlexWidget style={{ flexDirection: 'column', marginLeft: 8 }}>
         <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 11, fontWeight: '700' }} text={data.regionLabel} truncate="END" />
-        <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 11, fontWeight: '700' }} text={`미세먼지 ${data.dustLabel}`} />
+        <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 11, fontWeight: '700' }} text={dustText(data)} />
       </FlexWidget>
       <FlexWidget {...eventClick(event)} style={{ alignItems: 'flex-end', flex: 1, flexDirection: 'column', marginLeft: 8 }}>
         <TextWidget maxLines={1} style={{ color: text.main, fontSize: 13, fontWeight: '700', textAlign: 'right' }} text={event ? `${event.time} ${event.title}` : COPY.noEventsToday} truncate="END" />
@@ -364,13 +370,12 @@ function Widget({ data, height, name, width }: { data: WidgetData | null; height
   const look = data?.looks?.[name] ?? { opacity: 0, theme: 'weather' as const };
   const scene = monthScene(look.theme, background);
   const text = scene ? WIDGET_TEXT[scene] : PLAIN_TEXT[look.theme as 'dark' | 'light'];
-  // shortcut: 그림(ImageWidget)은 투명도를 못 줘서, 날씨 색에 투명도를 주면 그림 대신 같은 색 단색 바탕으로 그린다.
+  // 하늘색(흰색·검은색) 판에 투명도를 주고, 날씨 색이면 그 위에 그림(해·구름 등)을 올린다. 투명도를 줘도 그림은 남는다.
   const plate = scene ? WEATHER_SCENE_COLORS[scene] : MONTH_THEMES[look.theme as 'dark' | 'light'].bg;
   return (
     <OverlapWidget clickAction="OPEN_APP" style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
-      {scene && look.opacity === 0
-        ? <ImageWidget image={BACKGROUNDS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />
-        : <FlexWidget style={{ backgroundColor: rgba(plate, (100 - look.opacity) / 100), borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />}
+      <FlexWidget style={{ backgroundColor: rgba(plate, (100 - look.opacity) / 100), borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
+      {scene ? <ImageWidget image={BACKGROUNDS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" /> : null}
       {data
         ? <Layout data={data} text={text} />
         : (
