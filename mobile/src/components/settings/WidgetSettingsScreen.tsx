@@ -18,9 +18,9 @@ const THEMES: { label: string; value: WidgetMonthPrefs['theme'] }[] = [
   { label: '자동', value: 'weather' }, { label: '흰색', value: 'light' }, { label: '검은색', value: 'dark' }, { label: '맑음', value: 'clear' },
   { label: '흐림', value: 'cloudy' }, { label: '비', value: 'rain' }, { label: '눈', value: 'snow' }, { label: '밤', value: 'night' },
 ];
-const SWATCH = 34;
-// 미리보기 아래 설정(색 견본 두 줄 + 투명도)이 차지하는 높이(dp). 미리보기는 남은 높이에 맞춰 줄인다.
-const OPTIONS_HEIGHT = 320;
+const SWATCH = 28;
+// 미리보기 아래 설정(색 견본 한 줄 + 투명도)이 차지하는 높이(dp). 미리보기는 남은 높이에 맞춰 줄인다.
+const OPTIONS_HEIGHT = 260;
 const LINE = '#E7EDF5';
 
 // 달력 위젯의 ⚙로 여는 '위젯 설정'(카카오 캘린더 위젯 설정처럼): 위에 큰 미리보기, 아래에 배경 색상과 배경 투명도.
@@ -87,18 +87,20 @@ export function WidgetSettingsScreen({ onClose, onConfirmed, open }: { onClose: 
           {/* 투명도가 보이도록 앱 강조색의 옅은 판 위에 미리보기를 올린다. */}
           <View style={{ alignItems: 'center', backgroundColor: accentSoftTone, height: MONTH.height * previewScale + 40, justifyContent: 'center' }}>
             {data?.month && theme && (
-              <View style={{ transform: [{ scale: previewScale }] }}>
-                <View style={{ backgroundColor: previewBackground, borderRadius: 22, bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }} />
+              <View style={{ borderRadius: 22, overflow: 'hidden', transform: [{ scale: previewScale }] }}>
+                <View style={{ backgroundColor: previewBackground, bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }} />
                 <WidgetPreview height={MONTH.height} renderWidget={renderPreview} width={MONTH.width} />
               </View>
             )}
           </View>
           {prefs && (
             <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24, paddingHorizontal: 20 }}>
-              {/* 색 견본 두 줄(4개씩). 고른 것은 강조색 테두리와 굵은 글자. */}
+              {/* 색 견본은 한 줄로 작게(8칸이 두 줄이면 많아 보였다). 이름은 고른 것만 제목 옆에. */}
               <View style={styles.outfitSensitivitySection}>
-                <Text style={styles.outfitSensitivityLabel}>배경 색상</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
+                <Text style={styles.outfitSensitivityLabel}>
+                  배경 색상  <Text style={{ color: accentTone }}>{THEMES.find((item) => item.value === prefs.theme)?.label}</Text>
+                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   {THEMES.map((theme) => {
                     const selected = prefs.theme === theme.value;
                     const palette = monthPalette(theme.value, data?.background ?? 'cloudy');
@@ -109,14 +111,13 @@ export function WidgetSettingsScreen({ onClose, onConfirmed, open }: { onClose: 
                         accessibilityState={{ selected }}
                         key={theme.value}
                         onPress={() => change({ theme: theme.value })}
-                        style={({ pressed }) => [{ alignItems: 'center', gap: 5, width: '25%' }, pressed && styles.pressedFeedback]}
+                        style={({ pressed }) => [{ alignItems: 'center', padding: 4 }, pressed && styles.pressedFeedback]}
                       >
                         <View style={{ alignItems: 'center', borderColor: selected ? accentTone : 'transparent', borderRadius: (SWATCH + 8) / 2, borderWidth: 2, height: SWATCH + 8, justifyContent: 'center', width: SWATCH + 8 }}>
                           <View style={{ alignItems: 'center', backgroundColor: palette.bg, borderColor: LINE, borderRadius: SWATCH / 2, borderWidth: 1, height: SWATCH, justifyContent: 'center', width: SWATCH }}>
-                            {theme.value === 'weather' && <DoodleIcon color={palette.main} name="sync" noSpark size={16} />}
+                            {theme.value === 'weather' && <DoodleIcon color={palette.main} name="sync" noSpark size={14} />}
                           </View>
                         </View>
-                        <Text style={[styles.outfitSensitivityButtonText, selected && { color: accentTone }]}>{theme.label}</Text>
                       </Pressable>
                     );
                   })}
