@@ -174,12 +174,12 @@ function TallLayout({ data, text }: { data: WidgetData; text: Palette }) {
   );
 }
 
-// 위젯 이름 → 배치와 기본 크기(dp, 런처가 크기를 늦게 알려 줄 때 쓴다). 이름은 app.json widgets의 name과 같아야 한다.
+// 위젯 이름 → 배치와 기본 크기(dp). 갤럭시 홈 화면 칸 실측(2×2=175×228, 2×3=175×354). 런처가 크기를 늦게 알려 줄 때·미리보기에 쓴다. 이름은 app.json widgets의 name과 같아야 한다.
 export const WIDGET_LAYOUTS = {
-  TodayWidget: { Layout: WideLayout, height: 160, label: '4×2', width: 320 },
-  TodaySmallWidget: { Layout: SmallLayout, height: 160, label: '2×2', width: 160 },
-  TodayLineWidget: { Layout: LineLayout, height: 70, label: '4×1', width: 320 },
-  TodayTallWidget: { Layout: TallLayout, height: 240, label: '2×3', width: 160 },
+  TodayWidget: { Layout: WideLayout, height: 228, label: '4×2', width: 368 },
+  TodaySmallWidget: { Layout: SmallLayout, height: 228, label: '2×2', width: 175 },
+  TodayLineWidget: { Layout: LineLayout, height: 102, label: '4×1', width: 368 },
+  TodayTallWidget: { Layout: TallLayout, height: 354, label: '2×3', width: 175 },
 } as const;
 export type WidgetName = keyof typeof WIDGET_LAYOUTS;
 export const WIDGET_NAMES = Object.keys(WIDGET_LAYOUTS) as WidgetName[];

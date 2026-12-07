@@ -12,8 +12,8 @@ const PIN_UNSUPPORTED = '이 홈 화면은 앱에서 바로 추가할 수 없어
 // 작은 것부터 큰 것 순서로 보여 준다.
 const TAB_ORDER: WidgetName[] = ['TodaySmallWidget', 'TodayLineWidget', 'TodayWidget', 'TodayTallWidget'];
 // 가장 큰 미리보기(2×3) 높이로 칸을 고정해 크기를 바꿔도 아래 글이 들썩이지 않게 한다.
-// 미리보기는 0.75배로 줄여 보여 준다(위젯 글자 크기는 그대로라 크기를 줄여 그리면 글이 넘친다).
-const PREVIEW_SCALE = 0.75;
+// 미리보기는 0.6배로 줄여 보여 준다(위젯 글자 크기는 그대로라 크기를 줄여 그리면 글이 넘친다).
+const PREVIEW_SCALE = 0.6;
 const PREVIEW_AREA = Math.max(...TAB_ORDER.map((name) => WIDGET_LAYOUTS[name].height)) * PREVIEW_SCALE;
 
 const WAIT_FOR_PIN_MS = 60_000;
