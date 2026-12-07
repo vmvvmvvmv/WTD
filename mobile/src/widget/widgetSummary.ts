@@ -2,6 +2,7 @@ import type { CalendarRiskResult } from '../components/calendar/calendarRiskEval
 import type { WeatherIconKind } from '../components/shared/WeatherIcon';
 import type { WidgetIconName } from './widgetIcons';
 import type { CalendarEvent } from '../types/calendar';
+import { buildMonthCells, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
 
 // 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
 export type WidgetBackground = 'clear' | 'night' | 'cloudy' | 'rain' | 'snow';
@@ -68,3 +69,38 @@ export function widgetSuggestionLine(risk: CalendarRiskResult) {
 export function shortRegionLabel(label: string) {
   return label.trim().split(/\s+/).pop() ?? label;
 }
+
+export type WidgetMonthCell = {
+  date: string;
+  day: number;
+  events: { rainy: boolean; title: string; tone: string }[];
+  more: number;
+  weather?: WidgetIconName;
+} | null;
+
+const MONTH_EVENTS_PER_DAY = 2;
+const WET: WidgetIconName[] = ['rain', 'snow', 'thunder'];
+
+// 이번 달 칸: 날짜마다 일정 두 개까지(나머지는 +N)와 그날 날씨 그림. 비·눈 오는 날의 실외 일정엔 우산 표시.
+export function buildWidgetMonth(events: CalendarEvent[], daily: Record<string, { kind: WeatherIconKind } | undefined>, now: Date) {
+  const sorted = [...events].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  const cells: WidgetMonthCell[] = buildMonthCells(now.getFullYear(), now.getMonth()).map((cell) => {
+    if (!cell) return null;
+    const dayWeather = daily[cell.date];
+    const weather = dayWeather ? widgetWeatherIcon(dayWeather.kind, 'clear') : undefined;
+    const dayEvents = sorted.filter((event) => isDateInEventRange(cell.date, event));
+    return {
+      date: cell.date,
+      day: cell.day,
+      events: dayEvents.slice(0, MONTH_EVENTS_PER_DAY).map((event) => ({
+        rainy: !!weather && WET.includes(weather) && event.activityType === 'outdoor',
+        title: event.title,
+        tone: eventTone(event),
+      })),
+      more: Math.max(0, dayEvents.length - MONTH_EVENTS_PER_DAY),
+      weather,
+    };
+  });
+  return { cells, title: monthLabel(now.getFullYear(), now.getMonth()), today: formatDate(now.getFullYear(), now.getMonth(), now.getDate()) };
+}
+

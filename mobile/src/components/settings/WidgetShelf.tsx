@@ -10,11 +10,13 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 
 const PIN_UNSUPPORTED = '이 홈 화면은 앱에서 바로 추가할 수 없어요.\n홈 화면을 길게 눌러 위젯에서 웨더투두를 골라 주세요.';
 // 작은 것부터 큰 것 순서로 보여 준다.
-const TAB_ORDER: WidgetName[] = ['TodaySmallWidget', 'TodayLineWidget', 'TodayWidget', 'TodayTallWidget'];
+const TAB_ORDER: WidgetName[] = ['TodaySmallWidget', 'TodayLineWidget', 'TodayWidget', 'TodayTallWidget', 'TodayMonthWidget'];
 // 가장 큰 미리보기(2×3) 높이로 칸을 고정해 크기를 바꿔도 아래 글이 들썩이지 않게 한다.
 // 미리보기는 0.6배로 줄여 보여 준다(위젯 글자 크기는 그대로라 크기를 줄여 그리면 글이 넘친다).
 const PREVIEW_SCALE = 0.6;
-const PREVIEW_AREA = Math.max(...TAB_ORDER.map((name) => WIDGET_LAYOUTS[name].height)) * PREVIEW_SCALE;
+// 칸 높이는 2×3 기준으로 고정하고, 더 큰 위젯(4×4)은 그 높이에 맞게 더 줄인다.
+const PREVIEW_AREA = WIDGET_LAYOUTS.TodayTallWidget.height * PREVIEW_SCALE;
+const previewScale = (name: WidgetName) => Math.min(PREVIEW_SCALE, PREVIEW_AREA / WIDGET_LAYOUTS[name].height);
 
 const WAIT_FOR_PIN_MS = 60_000;
 const POLL_MS = 700;
@@ -116,11 +118,11 @@ export function WidgetShelf() {
             opacity: appear,
             transform: [
               { translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
-              { scale: appear.interpolate({ inputRange: [0, 1], outputRange: [PREVIEW_SCALE * 0.92, PREVIEW_SCALE] }) },
+              { scale: appear.interpolate({ inputRange: [0, 1], outputRange: [previewScale(selected) * 0.92, previewScale(selected)] }) },
             ],
           }}
         >
-          <WidgetPreview height={height} key={selected} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
+          <WidgetPreview height={height} key={selected} showBorder={selected === 'TodayMonthWidget'} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
         </Animated.View>
       </View>
       <Pressable

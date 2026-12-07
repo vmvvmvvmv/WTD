@@ -56,6 +56,7 @@ export function AppContent() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   // 홈 '오늘 일정' 카드의 추가 버튼으로 캘린더를 열면, 오늘 창과 일정 추가 메뉴를 펼친 채로 엽니다.
   const [calendarAddToday, setCalendarAddToday] = useState(false);
+  const [calendarOpenDate, setCalendarOpenDate] = useState<string | null>(null);
   const [tabBarTop, setTabBarTop] = useState<number>();
   const [showFavoritePicker, setShowFavoritePicker] = useState(false);
   const [showHomeRegionSearch, setShowHomeRegionSearch] = useState(false);
@@ -68,7 +69,7 @@ export function AppContent() {
     calendarTipSeen, continueTutorialInCalendar, dismissCalendarTip, finishTutorial,
     hydrate: hydrateTutorial, setTutorialMode, skipTutorialForNow, tutorialMode,
   } = useAppTutorial({ notify: setNotificationMessage, switchTab: (tab) => switchTab(tab) });
-  useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage);
+  useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, setCalendarOpenDate);
 
   const todayDateLabel = useTodayLabel();
   const regionTransition = useRegionTransition();
@@ -471,6 +472,8 @@ export function AppContent() {
             <CalendarPanel
               openAddForToday={calendarAddToday}
               onOpenedAddForToday={() => setCalendarAddToday(false)}
+              openDate={calendarOpenDate}
+              onOpenedDate={() => setCalendarOpenDate(null)}
               events={calendarEvents}
               defaultLocation={calendarDefaultLocation}
               eventLocationForecasts={calendarLocationForecasts}

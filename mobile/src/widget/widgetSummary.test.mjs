@@ -50,3 +50,19 @@ test('icons follow weather, night, and the risk reason', () => {
   assert.equal(widgetRiskIcon({ level: 'good', rainProbability: 10 }), 'ok');
   assert.equal(widgetRiskIcon({ level: 'adjust', pm10: 120 }), 'alert');
 });
+
+test('month widget: two events per day, +N, umbrella only for outdoor events on wet days', async () => {
+  const { buildWidgetMonth } = await import('./widgetSummary.ts');
+  const day = (id, date, extra = {}) => ({ activityType: 'indoor', date, endDate: date, id, time: '09:00', title: id, ...extra });
+  const events = [day('a', '2026-12-08', { activityType: 'outdoor' }), day('b', '2026-12-08'), day('c', '2026-12-08'), day('trip', '2026-12-30', { endDate: '2027-01-02' })];
+  const month = buildWidgetMonth(events, { '2026-12-08': { kind: 'rain' } }, new Date(2026, 11, 7, 10));
+  assert.equal(month.title, '2026년 12월');
+  assert.equal(month.today, '2026-12-07');
+  assert.equal(month.cells[0], null); // 12월 1일은 화요일이라 앞 두 칸이 빈다.
+  const eighth = month.cells.find((cell) => cell?.date === '2026-12-08');
+  assert.deepEqual(eighth.events.map((event) => [event.title, event.rainy]), [['a', true], ['b', false]]);
+  assert.equal(eighth.more, 1);
+  assert.equal(eighth.weather, 'rain');
+  assert.equal(month.cells.find((cell) => cell?.date === '2026-12-31').events[0].title, 'trip');
+  assert.equal(month.cells.find((cell) => cell?.date === '2026-12-09').weather, undefined);
+});

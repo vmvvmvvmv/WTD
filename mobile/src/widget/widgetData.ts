@@ -1,6 +1,7 @@
 import { getOptionalCurrentDust } from '../api/dustEndpoints';
 import { evaluateCalendarEventRisk } from '../components/calendar/calendarRiskEvaluator';
 import { isDateInEventRange } from '../components/calendar/calendarUtils';
+import { dailyWeatherByDate } from '../components/calendar/calendarWeatherRisk';
 import { weatherIconKind } from '../components/shared/WeatherIcon';
 import { getAirQualityMeta } from '../features/airQuality/airQualityGrade';
 import { fetchDashboardWeather } from '../features/dashboard/dashboardService';
@@ -9,10 +10,12 @@ import type { CurrentDustItem } from '../types/dust';
 import { toIsoDate } from '../utils/date';
 import { toNumber } from '../utils/format';
 import type { WidgetIconName } from './widgetIcons';
-import { pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskIcon, widgetRiskLine, widgetSuggestionLine, widgetWeatherIcon, type WidgetBackground } from './widgetSummary';
+import { buildWidgetMonth, pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskIcon, widgetRiskLine, widgetSuggestionLine, widgetWeatherIcon, type WidgetBackground, type WidgetMonthCell } from './widgetSummary';
 
 export type WidgetData = {
   background: WidgetBackground;
+  // 4×4 달력 위젯용 이번 달. 날씨 그림은 예보가 있는 날(약 10일)만.
+  month?: { cells: WidgetMonthCell[]; title: string; today: string };
   dustLabel: string;
   nextEvent?: { riskIcon: WidgetIconName; riskLine: string; suggestionLine: string; time: string; title: string };
   regionLabel: string;
@@ -48,10 +51,16 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherItems: weatherData?.hourlyItems,
   });
   const kind = weatherIconKind(weather?.label, weather?.windSpeed);
+  const month = buildWidgetMonth(state.calendarEvents, dailyWeatherByDate({
+    todayDateLabel: today,
+    weatherHourlyItems: weatherData?.hourlyItems,
+    weatherMidTermItems: weatherData?.midTermItems,
+  }), now);
   const background = widgetBackground(kind, now.getHours());
   return {
     background,
     dustLabel: getAirQualityMeta('pm10', dustValue).label,
+    month,
     nextEvent: event && risk ? {
       riskIcon: widgetRiskIcon(risk),
       riskLine: widgetRiskLine(risk),
@@ -65,3 +74,4 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherLabel: weather?.label ?? '',
   };
 }
+

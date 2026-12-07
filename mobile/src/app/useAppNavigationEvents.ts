@@ -7,11 +7,15 @@ import type { TabKey } from '../types/navigation';
 const EXIT_BACK_INTERVAL_MS = 2000;
 
 // 앱 바깥에서 오는 탭 이동: 홈 화면 위젯 링크와 Android 뒤로가기의 마지막 단계.
-export function useAppNavigationEvents(activeTab: TabKey, setActiveTab: (tab: TabKey) => void, notify: (message: string) => void) {
+export function useAppNavigationEvents(activeTab: TabKey, setActiveTab: (tab: TabKey) => void, notify: (message: string) => void, openCalendarDate?: (date: string) => void) {
   // 홈 화면 위젯의 + 버튼(weathertodo://calendar)으로 열리면 캘린더 탭을 보여 줍니다.
+  // 달력 위젯의 날짜(weathertodo://calendar?date=2026-12-08)로 열리면 그 날짜 창까지 엽니다.
   useEffect(() => {
     const openCalendar = (url: string | null) => {
-      if (url?.startsWith('weathertodo://calendar')) setActiveTab('calendar');
+      if (!url?.startsWith('weathertodo://calendar')) return;
+      setActiveTab('calendar');
+      const date = /[?&]date=(\d{4}-\d{2}-\d{2})/.exec(url)?.[1];
+      if (date) openCalendarDate?.(date);
     };
     void Linking.getInitialURL().then(openCalendar);
     const subscription = Linking.addEventListener('url', ({ url }) => openCalendar(url));

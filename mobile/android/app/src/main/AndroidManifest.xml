@@ -65,5 +65,12 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_todaytallwidget"/>
     </receiver>
+    <receiver android:name=".widget.TodayMonthWidget" android:exported="false" android:label="4×4">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+        <action android:name="com.xkvk11.DusthealthAIMobile.WIDGET_CLICK"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_todaymonthwidget"/>
+    </receiver>
   </application>
 </manifest>

@@ -174,12 +174,80 @@ function TallLayout({ data, text }: { data: WidgetData; text: Palette }) {
   );
 }
 
+type Hex = `#${string}`;
+const MONTH = { accent: '#2F5BB0', line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D' } as const;
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const dayColor = (column: number) => (column === 0 ? MONTH.sunday : column === 6 ? MONTH.saturday : MONTH.main);
+const iconColor = { accent: '#F5B547', main: '#5A7FB5' };
+
+// 4×4: 흰 바탕 한 달 달력. 위 '2026년 12월'과 지금 기온, 날짜마다 날씨 그림과 일정 두 개(+N). 날짜를 누르면 앱 캘린더의 그 날로.
+function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; height?: number; text: Palette; width?: number }) {
+  const month = data.month;
+  if (!month) return null;
+  // RemoteViews에선 flex 칸 너비가 내용에 따라 달라져 요일과 어긋난다. 칸 너비를 숫자로 고정한다.
+  const cellWidth = Math.floor((width - 20) / 7);
+  const weeks = Array.from({ length: month.cells.length / 7 }, (_, row) => month.cells.slice(row * 7, row * 7 + 7));
+  // 줄 높이도 고정한다(바깥 여백 20, 제목 줄 약 28, 요일 줄 약 16).
+  const rowHeight = Math.floor((height - 20 - 28 - 16) / weeks.length);
+  return (
+    <FlexWidget style={{ backgroundColor: '#FFFFFF', borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
+      <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={{ alignItems: 'center', flexDirection: 'row', paddingBottom: 6, paddingHorizontal: 4, width: 'match_parent' }}>
+        <TextWidget style={{ color: MONTH.main, fontSize: 15, fontWeight: '700' }} text={month.title} />
+        <FlexWidget style={{ flex: 1 }} />
+        <Icon color={iconColor} name={data.weatherIcon === 'night' ? 'clear' : data.weatherIcon} size={18} />
+        <TextWidget style={{ color: MONTH.main, fontSize: 13, fontWeight: '700', marginLeft: 3 }} text={tempText(data)} />
+        <TextWidget maxLines={1} style={{ color: MONTH.sub, fontSize: 11, fontWeight: '600', marginLeft: 4 }} text={data.regionLabel} truncate="END" />
+      </FlexWidget>
+      <FlexWidget style={{ flexDirection: 'row', paddingBottom: 3, width: 'match_parent' }}>
+        {WEEKDAYS.map((label, column) => (
+          <FlexWidget key={label} style={{ paddingLeft: 4, width: cellWidth }}>
+            <TextWidget style={{ color: dayColor(column), fontSize: 10, fontWeight: '700' }} text={label} />
+          </FlexWidget>
+        ))}
+      </FlexWidget>
+      {weeks.map((week, row) => (
+        <FlexWidget key={`w${row}`} style={{ borderTopColor: MONTH.line, borderTopWidth: 1, flexDirection: 'row', height: rowHeight, width: 'match_parent' }}>
+          {week.map((cell, column) => (cell
+            ? (
+              <FlexWidget
+                clickAction="OPEN_URI"
+                clickActionData={{ uri: `${CALENDAR_URI}?date=${cell.date}` }}
+                key={cell.date}
+                style={{ flexDirection: 'column', height: 'match_parent', paddingHorizontal: 1, paddingTop: 2, width: cellWidth }}
+              >
+                <FlexWidget style={{ alignItems: 'center', flexDirection: 'row', width: 'match_parent' }}>
+                  {cell.date === month.today
+                    ? (
+                      <FlexWidget style={{ alignItems: 'center', backgroundColor: MONTH.accent, borderRadius: 8, height: 16, justifyContent: 'center', width: 16 }}>
+                        <TextWidget style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }} text={String(cell.day)} />
+                      </FlexWidget>
+                    )
+                    : <TextWidget style={{ color: dayColor(column), fontSize: 10, fontWeight: '600', marginLeft: 3 }} text={String(cell.day)} />}
+                  {cell.weather ? <FlexWidget style={{ marginLeft: 2 }}><Icon color={iconColor} name={cell.weather} size={12} /></FlexWidget> : null}
+                </FlexWidget>
+                {cell.events.map((event, index) => (
+                  <FlexWidget key={`e${index}`} style={{ backgroundColor: event.tone as Hex, borderRadius: 3, marginTop: 1, paddingHorizontal: 2, width: 'match_parent' }}>
+                    <TextWidget maxLines={1} style={{ color: '#FFFFFF', fontSize: 8, fontWeight: '700' }} text={`${event.rainy ? '☂' : ''}${event.title}`} truncate="END" />
+                  </FlexWidget>
+                ))}
+                {cell.more > 0 ? <TextWidget style={{ color: MONTH.sub, fontSize: 8, fontWeight: '700', marginLeft: 2 }} text={`+${cell.more}`} /> : null}
+              </FlexWidget>
+            )
+            : <FlexWidget key={`b${row}-${column}`} style={{ width: cellWidth }} />))}
+        </FlexWidget>
+      ))}
+    </FlexWidget>
+  );
+}
+
 // 위젯 이름 → 배치와 기본 크기(dp). 갤럭시 홈 화면 칸 실측(2×2=175×228, 2×3=175×354). 런처가 크기를 늦게 알려 줄 때·미리보기에 쓴다. 이름은 app.json widgets의 name과 같아야 한다.
 export const WIDGET_LAYOUTS = {
   TodayWidget: { Layout: WideLayout, height: 228, label: '4×2', width: 368 },
   TodaySmallWidget: { Layout: SmallLayout, height: 228, label: '2×2', width: 175 },
   TodayLineWidget: { Layout: LineLayout, height: 102, label: '4×1', width: 368 },
   TodayTallWidget: { Layout: TallLayout, height: 354, label: '2×3', width: 175 },
+  // plain: 날씨 그림 없이 흰 바탕.
+  TodayMonthWidget: { Layout: MonthLayout, height: 480, label: '4×4', plain: true, width: 368 },
 } as const;
 export type WidgetName = keyof typeof WIDGET_LAYOUTS;
 export const WIDGET_NAMES = Object.keys(WIDGET_LAYOUTS) as WidgetName[];
@@ -188,7 +256,11 @@ export const WIDGET_NAMES = Object.keys(WIDGET_LAYOUTS) as WidgetName[];
 function Widget({ data, height, name, width }: { data: WidgetData | null; height: number; name: WidgetName; width: number }) {
   const background = data?.background ?? 'cloudy';
   const text = WIDGET_TEXT[background];
-  const { Layout } = WIDGET_LAYOUTS[name];
+  const layout = WIDGET_LAYOUTS[name];
+  const { Layout } = layout;
+  if ('plain' in layout && data?.month) {
+    return <Layout data={data} height={height} text={text} width={width} />;
+  }
   return (
     <OverlapWidget clickAction="OPEN_APP" style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
       <ImageWidget image={BACKGROUNDS[background]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />

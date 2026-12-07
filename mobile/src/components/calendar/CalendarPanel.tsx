@@ -40,6 +40,8 @@ export function CalendarPanel({
   onAddEvents,
   onOpenedAddForToday,
   openAddForToday,
+  openDate,
+  onOpenedDate,
   onRemoveEvent,
   onRemoveFollowingEvents,
   onUpdateEvent,
@@ -64,6 +66,9 @@ export function CalendarPanel({
   // true로 열리면 오늘 날짜 창과 일정 추가 메뉴를 펼친 채로 시작하고 onOpenedAddForToday를 부릅니다.
   onOpenedAddForToday?: () => void;
   openAddForToday?: boolean;
+  // 달력 위젯에서 누른 날짜. 열고 나면 onOpenedDate로 비운다.
+  openDate?: string | null;
+  onOpenedDate?: () => void;
   onAddEvent: (event: CalendarEvent) => void;
   onAddEvents?: (events: CalendarEvent[]) => void;
   onRemoveEvent: (eventId: string) => void;
@@ -247,6 +252,18 @@ export function CalendarPanel({
     setTimeout(() => setIsMemoOpen(true), 300);
   };
 
+  // 달력 위젯의 날짜를 눌러 왔으면 이번 달로 돌아가 그 날짜 창을 연다. 캘린더 탭이 이미 열려 있어도 동작하게 날짜가 바뀔 때마다 본다.
+  useEffect(() => {
+    if (!openDate) return;
+    goToday?.();
+    // 다 연 뒤에 비운다. 먼저 비우면 이 효과가 다시 돌며 예약이 취소된다.
+    const openSheet = setTimeout(() => {
+      selectDate(openDate);
+      onOpenedDate?.();
+    }, 450);
+    return () => clearTimeout(openSheet);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDate]);
   // 홈 '오늘 일정'에서 추가를 눌러 왔으면 화면이 자리 잡은 뒤 오늘 창을 열고, 이어서 오늘 날짜로 일정 입력 창을 엽니다.
   // 캘린더 화면은 탭을 열 때마다 새로 만들어지므로 처음 한 번만 봅니다.
   useEffect(() => {
