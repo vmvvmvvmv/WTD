@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, Text, View } from 'react-native';
-import { requestPinWidget, WidgetPreview } from 'react-native-android-widget';
+import { Animated, BackHandler, Platform, Pressable, Text, View } from 'react-native';
+import { getWidgetInfo, requestPinWidget, WidgetPreview } from 'react-native-android-widget';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
@@ -16,11 +16,26 @@ const TAB_ORDER: WidgetName[] = ['TodaySmallWidget', 'TodayLineWidget', 'TodayWi
 const PREVIEW_SCALE = 0.75;
 const PREVIEW_AREA = Math.max(...TAB_ORDER.map((name) => WIDGET_LAYOUTS[name].height)) * PREVIEW_SCALE;
 
+const WAIT_FOR_PIN_MS = 60_000;
+const POLL_MS = 700;
+
+// 런처 추가 창에서 사용자가 '추가'를 누르면 그 위젯 수가 늘어난다. 늘면 true, 취소하거나 시간이 지나면 false.
+async function waitForNewWidget(widgetName: WidgetName, before: number, isCancelled: () => boolean) {
+  for (let waited = 0; waited < WAIT_FOR_PIN_MS && !isCancelled(); waited += POLL_MS) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    const now = await getWidgetInfo(widgetName).then((list) => list.length).catch(() => before);
+    if (now > before) return true;
+  }
+  return false;
+}
+
 // 설정 '홈 화면 위젯 등록': 크기를 고르면 그 위젯 하나를 지금 날씨로 크게 보여 주고, 추가를 누르면 런처의 추가 창을 띄운다.
 export function WidgetShelf() {
   const [data, setData] = useState<WidgetData | null>(null);
   const [selected, setSelected] = useState<WidgetName>('TodayWidget');
   const [message, setMessage] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
   // 크기를 바꿀 때 미리보기가 살짝 작게·아래에서 떠오르며 나타난다.
   const appear = useRef(new Animated.Value(1)).current;
   // 탭 밑줄이 고른 크기로 미끄러져 간다.
@@ -45,8 +60,12 @@ export function WidgetShelf() {
 
   const { height, label, width } = WIDGET_LAYOUTS[selected];
   const add = async () => {
-    const accepted = await requestPinWidget({ widgetName: selected }).catch(() => false);
+    const widgetName = selected;
+    const before = await getWidgetInfo(widgetName).then((list) => list.length).catch(() => 0);
+    const accepted = await requestPinWidget({ widgetName }).catch(() => false);
     setMessage(accepted ? '' : PIN_UNSUPPORTED);
+    // 홈 화면에 실제로 올라가면 앱을 뒤로 보내 홈 화면을 보여 준다(앱은 꺼지지 않는다).
+    if (accepted && await waitForNewWidget(widgetName, before, () => !mounted.current)) BackHandler.exitApp();
   };
 
   return (
