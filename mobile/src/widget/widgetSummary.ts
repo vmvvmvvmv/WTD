@@ -6,7 +6,7 @@ import { shortHolidayName } from '../features/calendar/holidayData';
 import { buildMonthCells, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
 
 // 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
-export type WidgetBackground = 'clear' | 'night' | 'cloudy' | 'rain' | 'snow';
+export type WidgetBackground = 'clear' | 'night' | 'nightCloudy' | 'cloudy' | 'rain' | 'snow';
 type Hex = `#${string}`;
 
 // accent: 아이콘의 해·달·빗방울 같은 강조색. 배경 그림에 쓴 색에서 골랐다.
@@ -14,6 +14,7 @@ export const WIDGET_TEXT: Record<WidgetBackground, { accent: Hex; main: Hex; sub
   clear: { accent: '#F59F00', main: '#2E4A22', sub: '#466338' },
   cloudy: { accent: '#FFB547', main: '#0C3A6B', sub: '#1E5A96' },
   night: { accent: '#FFE7A3', main: '#FFFFFF', sub: '#B5D4F4' },
+  nightCloudy: { accent: '#B5D4F4', main: '#FFFFFF', sub: '#C9D6E6' },
   rain: { accent: '#9FD3FF', main: '#FFFFFF', sub: '#DCE6F0' },
   snow: { accent: '#4C8BD6', main: '#1D3D5E', sub: '#35587C' },
 };
@@ -31,11 +32,11 @@ export function widgetRiskIcon(risk: CalendarRiskResult): WidgetIconName {
   return risk.level === 'good' || risk.level === 'watch' ? 'ok' : 'alert';
 }
 
-// 비·눈은 밤에도 그 그림, 나머지는 저녁 7시~아침 6시면 밤 그림.
+// 비·눈은 밤에도 그 그림, 나머지는 저녁 7시~아침 6시면 밤 그림(맑으면 별·달, 흐리면 구름 낀 밤).
 export function widgetBackground(kind: WeatherIconKind, hour: number): WidgetBackground {
   if (kind === 'rain' || kind === 'thunder') return 'rain';
   if (kind === 'snow') return 'snow';
-  if (hour >= 19 || hour < 6) return 'night';
+  if (hour >= 19 || hour < 6) return kind === 'clear' || kind === 'partlyCloudy' ? 'night' : 'nightCloudy';
   return kind === 'clear' || kind === 'partlyCloudy' ? 'clear' : 'cloudy';
 }
 

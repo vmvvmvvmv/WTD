@@ -36,6 +36,8 @@ test('risk and suggestion lines are short', () => {
 test('background follows weather and night, region keeps only the last word', () => {
   assert.equal(widgetBackground('clear', 13), 'clear');
   assert.equal(widgetBackground('clear', 22), 'night');
+  assert.equal(widgetBackground('cloudy', 22), 'nightCloudy');
+  assert.equal(widgetBackground('partlyCloudy', 3), 'night');
   assert.equal(widgetBackground('rain', 22), 'rain');
   assert.equal(widgetBackground('thunder', 9), 'rain');
   assert.equal(widgetBackground('wind', 9), 'cloudy');

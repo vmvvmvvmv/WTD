@@ -17,6 +17,7 @@ const BACKGROUNDS: Record<WidgetBackground, number> = {
   clear: require('../../assets/widget/widget-bg-clear.png'),
   cloudy: require('../../assets/widget/widget-bg-cloudy.png'),
   night: require('../../assets/widget/widget-bg-night.png'),
+  nightCloudy: require('../../assets/widget/widget-bg-night-cloudy.png'),
   rain: require('../../assets/widget/widget-bg-rain.png'),
   snow: require('../../assets/widget/widget-bg-snow.png'),
 };
@@ -186,6 +187,7 @@ const SCENE_POINTS: Record<WidgetBackground, Pick<MonthPalette, 'accent' | 'satu
   clear: { accent: '#F5B82E', lineAlpha: 0.2, saturday: '#2F6CB5', sunday: '#C0392B', todayText: '#2E4A22' },
   cloudy: { accent: '#FFFFFF', lineAlpha: 0.22, saturday: '#0C3A6B', sunday: '#0C3A6B', todayText: '#2268B8' },
   night: { accent: '#FFE7A3', lineAlpha: 0.2, saturday: '#B5D4F4', sunday: '#FFB4B4', todayText: '#0E2A57' },
+  nightCloudy: { accent: '#B5D4F4', lineAlpha: 0.2, saturday: '#B5D4F4', sunday: '#FFB4B4', todayText: '#152F57' },
   rain: { accent: '#9FD3FF', lineAlpha: 0.22, saturday: '#9FD3FF', sunday: '#FFB4B4', todayText: '#0E2A57' },
   snow: { accent: '#2F6CB5', lineAlpha: 0.22, saturday: '#1F57A8', sunday: '#B3261E', todayText: '#FFFFFF' },
 };
@@ -215,6 +217,7 @@ const MONTH_DECORATIONS: Record<WidgetBackground, number> = {
   clear: require('../../assets/widget/month-art-clear.png'),
   cloudy: require('../../assets/widget/month-art-cloudy.png'),
   night: require('../../assets/widget/month-art-night.png'),
+  nightCloudy: require('../../assets/widget/month-art-night-cloudy.png'),
   rain: require('../../assets/widget/month-art-rain.png'),
   snow: require('../../assets/widget/month-art-snow.png'),
 };

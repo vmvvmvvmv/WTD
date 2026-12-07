@@ -60,3 +60,10 @@ cx,cy,r=W*K*0.87,H*K*0.775,30*K
 M=layer(); md=ImageDraw.Draw(M); md.ellipse([cx-r,cy-r,cx+r,cy+r],fill=rgba('#FFE7A3',1)); md.ellipse([cx-r+16*K,cy-r-7*K,cx+r+16*K,cy+r-7*K],fill=(0,0,0,0))
 L.alpha_composite(M); im.alpha_composite(L); bottom(im,'night'); finish(im,'night')
 print('done')
+# nightCloudy: 흐린 밤은 별·달 없이 짙은 구름만
+im=canvas(); L=layer(); d=ImageDraw.Draw(L)
+for (fx,fy,fs) in [(0.05,0.30,24),(0.55,0.45,20),(0.20,0.62,17),(0.68,0.20,15)]:
+    x,y,sz=W*K*fx,H*K*fy,fs*K
+    for dx,dy,rr in [(0,0,1),(0.9,-0.35,1.25),(1.9,0,0.95),(0.95,0.25,1.0)]:
+        rr*=sz; d.ellipse([x+dx*sz-rr,y+dy*sz-rr,x+dx*sz+rr,y+dy*sz+rr],fill=rgba('#3A5585',0.55))
+im.alpha_composite(L); bottom(im,'night'); finish(im,'night-cloudy')

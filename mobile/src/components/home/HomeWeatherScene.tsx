@@ -18,6 +18,7 @@ const HOME_BANNER_BACKGROUNDS: Record<WeatherScene, number> = {
   clear: require('../../../assets/home-banner-clear.png'),
   cloudy: require('../../../assets/home-banner-cloudy.png'),
   night: require('../../../assets/home-banner-night.png'),
+  nightCloudy: require('../../../assets/home-banner-night-cloudy.png'),
   rain: require('../../../assets/home-banner-rain.png'),
   snow: require('../../../assets/home-banner-snow.png'),
 };
