@@ -6,7 +6,7 @@ import { weatherIconKind, type WeatherIconKind } from '../components/shared/Weat
 import { getAirQualityMeta } from '../features/airQuality/airQualityGrade';
 import { parseHolidayCache, parseHolidayItems, replaceHolidayYear } from '../features/calendar/holidayData';
 import { fetchDashboardWeather } from '../features/dashboard/dashboardService';
-import { loadHolidayCache, loadStoredAppState, loadWidgetMonthPrefs, loadWidgetSnapshot, saveHolidayCache, saveWidgetSnapshot, type WidgetMonthPrefs } from '../storage/appStorage';
+import { loadHolidayCache, loadStoredAppState, loadWidgetLooks, loadWidgetMonthPrefs, loadWidgetSnapshot, saveHolidayCache, saveWidgetSnapshot, type WidgetLook, type WidgetMonthPrefs } from '../storage/appStorage';
 import type { CalendarEvent } from '../types/calendar';
 import type { CurrentDustItem } from '../types/dust';
 import { toIsoDate } from '../utils/date';
@@ -19,6 +19,8 @@ export type WidgetData = {
   // 4×4 달력 위젯용 한 달(설정에서 고른 달·색·투명도 포함). 날씨 그림은 예보가 있는 날(약 10일)만.
   month?: WidgetMonthPrefs & { cells: WidgetMonthCell[]; title: string; today: string };
   dustLabel: string;
+  // 작은 위젯 크기별 색·투명도(위젯 이름 → 설정). 없으면 자동·0%.
+  looks?: Record<string, WidgetLook>;
   nextEvent?: { riskIcon: WidgetIconName; riskLine: string; suggestionLine: string; time: string; title: string };
   regionLabel: string;
   temperature?: number;
@@ -54,7 +56,7 @@ export async function loadWidgetDataQuick(): Promise<WidgetData | null> {
   const snapshot = await loadWidgetSnapshot() as { base?: Omit<WidgetData, 'month'>; daily?: DailyWeather } | null;
   if (!snapshot?.base || !snapshot.daily) return loadWidgetData();
   const state = await loadStoredAppState();
-  return { ...snapshot.base, month: await buildMonth(state.calendarEvents, snapshot.daily, new Date()) };
+  return { ...snapshot.base, looks: await loadWidgetLooks(), month: await buildMonth(state.calendarEvents, snapshot.daily, new Date()) };
 }
 
 // 위젯 갱신 때마다 실행됩니다. 일부 요청이 실패해도 나머지는 보여 주려고 항목별로 따로 받습니다.
@@ -106,6 +108,6 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherLabel: weather?.label ?? '',
   };
   void saveWidgetSnapshot({ base, daily });
-  return { ...base, month: await buildMonth(state.calendarEvents, daily, now) };
+  return { ...base, looks: await loadWidgetLooks(), month: await buildMonth(state.calendarEvents, daily, now) };
 }
 

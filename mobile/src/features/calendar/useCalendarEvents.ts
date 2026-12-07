@@ -23,7 +23,7 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
   }, [events, notify]);
 
   useEffect(() => {
-    if (hasLoadedStore) void saveCalendarEvents(events).then(refreshWidget);
+    if (hasLoadedStore) void saveCalendarEvents(events).then(() => refreshWidget());
   }, [events, hasLoadedStore]);
 
   const addEvent = (event: CalendarEvent) => addWithLimit([event]);

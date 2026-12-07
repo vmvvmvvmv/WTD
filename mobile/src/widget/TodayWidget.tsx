@@ -347,18 +347,30 @@ export const WIDGET_LAYOUTS = {
 export type WidgetName = keyof typeof WIDGET_LAYOUTS;
 export const WIDGET_NAMES = Object.keys(WIDGET_LAYOUTS) as WidgetName[];
 
-// 날씨 그림 한 장 위에 글자만 올린다. 그림은 위젯 크기(dp)에 맞춰 cover로 채운다.
+// 흰색·검은색 바탕 글자색(작은 위젯).
+const PLAIN_TEXT: Record<'dark' | 'light', Palette> = {
+  dark: { accent: '#F5B547', main: '#F1F3F6', sub: '#9AA3AE' },
+  light: { accent: '#F59F00', main: '#1D2A3A', sub: '#5A6675' },
+};
+
+// 작은 위젯: 크기별로 고른 색(자동은 지금 날씨 그림)·투명도 위에 글자만 올린다. 그림은 위젯 크기(dp)에 맞춰 cover로 채운다.
 function Widget({ data, height, name, width }: { data: WidgetData | null; height: number; name: WidgetName; width: number }) {
   const background = data?.background ?? 'cloudy';
-  const text = WIDGET_TEXT[background];
   const layout = WIDGET_LAYOUTS[name];
   const { Layout } = layout;
   if ('plain' in layout && data?.month) {
-    return <Layout data={data} height={height} text={text} width={width} />;
+    return <Layout data={data} height={height} text={WIDGET_TEXT[background]} width={width} />;
   }
+  const look = data?.looks?.[name] ?? { opacity: 0, theme: 'weather' as const };
+  const scene = monthScene(look.theme, background);
+  const text = scene ? WIDGET_TEXT[scene] : PLAIN_TEXT[look.theme as 'dark' | 'light'];
+  // shortcut: 그림(ImageWidget)은 투명도를 못 줘서, 날씨 색에 투명도를 주면 그림 대신 같은 색 단색 바탕으로 그린다.
+  const plate = scene ? WEATHER_SCENE_COLORS[scene] : MONTH_THEMES[look.theme as 'dark' | 'light'].bg;
   return (
     <OverlapWidget clickAction="OPEN_APP" style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
-      <ImageWidget image={BACKGROUNDS[background]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />
+      {scene && look.opacity === 0
+        ? <ImageWidget image={BACKGROUNDS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />
+        : <FlexWidget style={{ backgroundColor: rgba(plate, (100 - look.opacity) / 100), borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />}
       {data
         ? <Layout data={data} text={text} />
         : (

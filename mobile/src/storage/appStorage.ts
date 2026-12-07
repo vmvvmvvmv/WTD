@@ -21,6 +21,7 @@ import {
   OUTFIT_SETTINGS_STORAGE_KEY,
   SELECTED_REGION_STORAGE_KEY,
   TUTORIAL_SEEN_STORAGE_KEY,
+  WIDGET_LOOKS_STORAGE_KEY,
   WIDGET_MONTH_STORAGE_KEY,
   WIDGET_SNAPSHOT_STORAGE_KEY,
 } from '../constants/dust';
@@ -215,9 +216,29 @@ export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
   return {
     offset: Number.isInteger(raw.offset) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
     // 투명도는 0~100%, 5% 단위.
-    opacity: Number.isInteger(raw.opacity) && (raw.opacity as number) >= 0 && (raw.opacity as number) <= 100 && (raw.opacity as number) % 5 === 0 ? raw.opacity as number : 0,
-    theme: WIDGET_MONTH_THEMES.includes(raw.theme as WidgetMonthTheme) ? raw.theme as WidgetMonthTheme : 'light',
+    opacity: validOpacity(raw.opacity),
+    theme: validTheme(raw.theme, 'light'),
   };
+}
+
+const validOpacity = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100 && (value as number) % 5 === 0 ? value as number : 0);
+const validTheme = (value: unknown, fallback: WidgetMonthTheme) => (WIDGET_MONTH_THEMES.includes(value as WidgetMonthTheme) ? value as WidgetMonthTheme : fallback);
+
+// 작은 위젯(2×2·4×1·4×2·2×3)은 크기마다 색·투명도를 따로 저장한다. 기본은 자동(날씨 따라)·불투명.
+export type WidgetLook = { opacity: number; theme: WidgetMonthTheme };
+export const DEFAULT_WIDGET_LOOK: WidgetLook = { opacity: 0, theme: 'weather' };
+export async function loadWidgetLooks(): Promise<Record<string, WidgetLook>> {
+  let raw: Record<string, Partial<WidgetLook>> = {};
+  try {
+    raw = JSON.parse((await safeGet(WIDGET_LOOKS_STORAGE_KEY)) ?? '{}') ?? {};
+  } catch {
+    // 모두 기본값.
+  }
+  return Object.fromEntries(Object.entries(typeof raw === 'object' ? raw : {}).map(([name, look]) => [name, { opacity: validOpacity(look?.opacity), theme: validTheme(look?.theme, 'weather') }]));
+}
+
+export async function saveWidgetLook(name: string, look: WidgetLook) {
+  return saveJson(WIDGET_LOOKS_STORAGE_KEY, { ...(await loadWidgetLooks()), [name]: look });
 }
 
 export function saveWidgetMonthPrefs(prefs: WidgetMonthPrefs) {

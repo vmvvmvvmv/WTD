@@ -4,9 +4,11 @@ import App from './App';
 
 // 홈 화면 위젯 갱신 핸들러. Expo Go에는 위젯 네이티브 모듈이 없어 등록 실패를 무시합니다.
 try {
-  const { registerWidgetTaskHandler } = require('react-native-android-widget');
+  const { registerWidgetConfigurationScreen, registerWidgetTaskHandler } = require('react-native-android-widget');
   const { widgetTaskHandler } = require('./src/widget/widgetTaskHandler');
   registerWidgetTaskHandler(widgetTaskHandler);
+  // 위젯을 추가·설정할 때 런처가 여는 위젯 설정 화면.
+  registerWidgetConfigurationScreen(require('./src/widget/widgetConfigurationScreen').WidgetConfigurationScreen);
 } catch {
   // 위젯 없이 앱만 실행합니다.
 }

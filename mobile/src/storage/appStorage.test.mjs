@@ -97,3 +97,15 @@ test('푸시 토큰은 계속 SecureStore에 둔다', async () => {
   assert.equal(globalThis.__secure.get('dust.notification-token'), 'ExponentPushToken[test]');
   assert.equal([...globalThis.__files.keys()].some((key) => key.includes('notification-token')), false);
 });
+
+test('작은 위젯 색·투명도는 크기마다 따로 저장하고, 이상한 값은 기본(자동·0%)으로', async () => {
+  globalThis.__files.clear();
+  globalThis.__secure.clear();
+  assert.deepEqual(await storage.loadWidgetLooks(), {});
+  await storage.saveWidgetLook('TodaySmallWidget', { opacity: 20, theme: 'dark' });
+  await storage.saveWidgetLook('TodayLineWidget', { opacity: 33, theme: 'purple' });
+  const looks = await storage.loadWidgetLooks();
+  assert.deepEqual(looks.TodaySmallWidget, { opacity: 20, theme: 'dark' });
+  assert.deepEqual(looks.TodayLineWidget, { opacity: 0, theme: 'weather' });
+  assert.equal(looks.TodayWidget, undefined);
+});

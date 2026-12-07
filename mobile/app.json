@@ -69,6 +69,7 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
               "previewImage": "./assets/widget-preview.png"
             },
             {
@@ -80,6 +81,7 @@
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
               "previewImage": "./assets/widget-preview-small.png"
             },
             {
@@ -91,6 +93,7 @@
               "targetCellHeight": 1,
               "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
               "previewImage": "./assets/widget-preview-line.png"
             },
             {
@@ -102,6 +105,7 @@
               "targetCellHeight": 3,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
               "previewImage": "./assets/widget-preview-tall.png"
             },
             {
@@ -113,6 +117,7 @@
               "targetCellHeight": 4,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
               "previewImage": "./assets/widget-preview-month.png"
             }
           ]

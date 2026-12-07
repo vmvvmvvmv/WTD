@@ -40,8 +40,8 @@ export function WidgetShelf() {
   const [data, setData] = useState<WidgetData | null>(null);
   const [selected, setSelected] = useState<WidgetName>('TodayWidget');
   const [message, setMessage] = useState('');
-  // 4×4 달력은 누르면 위젯 설정(색·투명도)부터 열고, 확인하면 홈 화면 추가로 이어 간다(카카오 캘린더 위젯처럼).
-  const [monthSettingsOpen, setMonthSettingsOpen] = useState(false);
+  // 위젯을 누르면 위젯 설정(색·투명도)부터 열고, 확인하면 홈 화면 추가로 이어 간다(카카오 캘린더 위젯처럼).
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
   // 크기를 바꿀 때 미리보기가 살짝 작게·아래에서 떠오르며 나타난다.
@@ -117,13 +117,13 @@ export function WidgetShelf() {
           )}
         </View>
       </View>
-      {/* 위젯 그림을 누르면 홈 화면에 추가한다(4×4는 위젯 설정부터). 누르는 자리는 줄여 보이는 크기만큼만. */}
+      {/* 위젯 그림을 누르면 위젯 설정을 거쳐 홈 화면에 추가한다. 누르는 자리는 줄여 보이는 크기만큼만. */}
       <View style={{ alignItems: 'center', height: PREVIEW_AREA, justifyContent: 'center', marginVertical: 10 }}>
         <Pressable
-          accessibilityHint={selected === 'TodayMonthWidget' ? '눌러서 색과 투명도를 고른 뒤 홈 화면에 추가해요' : '눌러서 홈 화면에 추가해요'}
+          accessibilityHint="눌러서 색과 투명도를 고른 뒤 홈 화면에 추가해요"
           accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
           accessibilityRole="button"
-          onPress={() => { if (selected === 'TodayMonthWidget') setMonthSettingsOpen(true); else add(); }}
+          onPress={() => setSettingsOpen(true)}
           style={({ pressed }) => [{ alignItems: 'center', height: height * previewScale(selected), justifyContent: 'center', width: width * previewScale(selected) }, pressed && styles.pressedFeedback]}
         >
           <Animated.View
@@ -144,13 +144,14 @@ export function WidgetShelf() {
       </View>
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
       <WidgetSettingsScreen
-        onClose={() => setMonthSettingsOpen(false)}
-        onConfirmed={(prefs) => {
-          setMonthSettingsOpen(false);
+        onClose={() => setSettingsOpen(false)}
+        onConfirmed={() => {
+          setSettingsOpen(false);
           // 설정 창이 닫힌 뒤에 런처 추가 창을 띄운다(겹치면 안 뜰 수 있다).
-          setTimeout(() => { void add('TodayMonthWidget'); }, 350);
+          setTimeout(() => { void add(selected); }, 350);
         }}
-        open={monthSettingsOpen}
+        open={settingsOpen}
+        widget={selected}
       />
     </View>
   );

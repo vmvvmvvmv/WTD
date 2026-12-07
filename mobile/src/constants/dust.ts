@@ -28,6 +28,7 @@ export const HOLIDAYS_STORAGE_KEY = 'dust.holidays';
 // 4×4 달력 위젯: 보고 있는 달(이번 달에서 몇 달 떨어졌는지)·바탕색·투명도, 마지막으로 받은 날씨(달 넘길 때 다시 안 받으려고).
 export const WIDGET_MONTH_STORAGE_KEY = 'dust.widget-month';
 export const WIDGET_SNAPSHOT_STORAGE_KEY = 'dust.widget-snapshot';
+export const WIDGET_LOOKS_STORAGE_KEY = 'dust.widget-looks';
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   enabled: true,
