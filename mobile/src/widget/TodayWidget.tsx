@@ -194,10 +194,20 @@ function scenePalette(scene: WidgetBackground): MonthPalette {
   const text = WIDGET_TEXT[scene];
   return { accent: text.main, bg: WEATHER_SCENE_COLORS[scene], icon: { accent: text.accent, main: text.main }, line: rgba(text.main, 0.25), main: text.main, saturday: text.main, sub: text.sub, sunday: text.main, todayText: WEATHER_SCENE_COLORS[scene] };
 }
+// 흰색·검은색이 아니면 어느 날씨 장면 색인지(자동은 지금 날씨).
+const monthScene = (theme: WidgetMonthTheme, scene: WidgetBackground) => (theme === 'light' || theme === 'dark' ? undefined : theme === 'weather' ? scene : theme);
 export function monthPalette(theme: WidgetMonthTheme, scene: WidgetBackground): MonthPalette {
-  if (theme === 'light' || theme === 'dark') return MONTH_THEMES[theme];
-  return scenePalette(theme === 'weather' ? scene : theme);
+  const shown = monthScene(theme, scene);
+  return shown ? scenePalette(shown) : MONTH_THEMES[theme as 'dark' | 'light'];
 }
+// 배너 그림(assets/widget/widget-bg-*)의 아래 구름 부분만 오려 낸 그림(하늘은 투명). 달력 맨 아래에 깐다.
+const MONTH_DECORATIONS: Record<WidgetBackground, number> = {
+  clear: require('../../assets/widget/month-deco-clear.png'),
+  cloudy: require('../../assets/widget/month-deco-cloudy.png'),
+  night: require('../../assets/widget/month-deco-night.png'),
+  rain: require('../../assets/widget/month-deco-rain.png'),
+  snow: require('../../assets/widget/month-deco-snow.png'),
+};
 const HOLIDAY_TONE = '#E5484D';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 export const WIDGET_SETTINGS_URI = 'weathertodo://settings?widget=month';
@@ -230,6 +240,7 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
   const month = data.month;
   if (!month) return null;
   const theme = monthPalette(month.theme, data.background);
+  const scene = monthScene(month.theme, data.background);
   const iconColor = theme.icon;
   const background = rgba(theme.bg, (100 - month.opacity) / 100);
   const dayColor = (column: number) => (column === 0 ? theme.sunday : column === 6 ? theme.saturday : theme.main);
@@ -238,8 +249,8 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
   const weeks = Array.from({ length: month.cells.length / 7 }, (_, row) => month.cells.slice(row * 7, row * 7 + 7));
   // 줄 높이도 고정한다(바깥 여백 20, 머리줄 약 32, 요일 줄 약 16).
   const rowHeight = Math.floor((height - 20 - 32 - 16) / weeks.length);
-  return (
-    <FlexWidget style={{ backgroundColor: background, borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
+  const body = (
+    <FlexWidget style={{ backgroundColor: scene ? undefined : background, borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
       <FlexWidget style={{ alignItems: 'center', flexDirection: 'row', height: 32, paddingBottom: 4, width: 'match_parent' }}>
         <HeadButton action={MONTH_ACTIONS.prev} color={theme.main} icon={CHEVRON_LEFT} />
         <TextWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={{ color: theme.main, fontSize: 15, fontWeight: '700' }} text={month.title} />
@@ -299,6 +310,19 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
         </FlexWidget>
       ))}
     </FlexWidget>
+  );
+  if (!scene) return body;
+  // 날씨 색 바탕은 앱 배너처럼: 하늘색(투명도 적용) 위 맨 아래에 구름 그림. 글자색은 배너와 같은 색이라 구름 위에서도 읽힌다.
+  const decorationHeight = Math.round((width * 270) / 900);
+  return (
+    <OverlapWidget style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
+      <FlexWidget style={{ backgroundColor: background, borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
+      <FlexWidget style={{ flexDirection: 'column', height: 'match_parent', width: 'match_parent' }}>
+        <FlexWidget style={{ flex: 1 }} />
+        <ImageWidget image={MONTH_DECORATIONS[scene]} imageHeight={decorationHeight} imageWidth={width} radius={RADIUS} resizeMode="cover" />
+      </FlexWidget>
+      {body}
+    </OverlapWidget>
   );
 }
 
