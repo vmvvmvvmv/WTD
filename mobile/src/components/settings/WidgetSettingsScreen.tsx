@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { WidgetPreview } from 'react-native-android-widget';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { loadWidgetMonthPrefs, saveWidgetMonthPrefs, type WidgetMonthPrefs } fro
 import { styles } from '../../styles/appStyles';
 import { accentSoftTone, accentTone } from '../../theme/appTheme';
 import { refreshWidget } from '../../widget/refreshWidget';
-import { monthPalette, renderTodayWidget, WIDGET_LAYOUTS } from '../../widget/TodayWidget';
+import { monthPalette, renderTodayWidget, rgba, WIDGET_LAYOUTS } from '../../widget/TodayWidget';
 import { loadWidgetDataQuick, type WidgetData } from '../../widget/widgetData';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
@@ -54,7 +54,14 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
   // 투명도 막대가 화면 맨 아래(시스템 제스처 영역)로 밀려 끌리지 않던 문제: 미리보기를 남은 높이에 맞춰 줄인다.
   const fitHeight = (screenHeight - insets.top - insets.bottom - 64 - 40 - OPTIONS_HEIGHT) / MONTH.height;
   const previewScale = Math.min(1, (screenWidth - 48) / MONTH.width, Math.max(0.4, fitHeight));
-  const preview = data?.month && prefs ? { ...data, month: { ...data.month, ...prefs } } : null;
+  // 위젯 그림은 바탕을 비운 채(투명도 100%) 색이 바뀔 때만 다시 그린다. 투명도는 뒤에 깐 색 판만 바꿔 끄는 동안 바로 따라오게 한다
+  // (매번 위젯 전체를 다시 그리면 버벅였다).
+  const theme = prefs?.theme;
+  const renderPreview = useCallback(
+    () => renderTodayWidget(data?.month && theme ? { ...data, month: { ...data.month, opacity: 100, theme } } : null, MONTH, 'TodayMonthWidget'),
+    [data, theme],
+  );
+  const previewBackground = theme ? rgba(monthPalette(theme, data?.background ?? 'cloudy').bg, (100 - (prefs?.opacity ?? 0)) / 100) : undefined;
 
   return (
     <>
@@ -71,9 +78,10 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
           </View>
           {/* 투명도가 보이도록 앱 강조색의 옅은 판 위에 미리보기를 올린다. */}
           <View style={{ alignItems: 'center', backgroundColor: accentSoftTone, height: MONTH.height * previewScale + 40, justifyContent: 'center' }}>
-            {preview && (
+            {data?.month && theme && (
               <View style={{ transform: [{ scale: previewScale }] }}>
-                <WidgetPreview height={MONTH.height} renderWidget={() => renderTodayWidget(preview, MONTH, 'TodayMonthWidget')} width={MONTH.width} />
+                <View style={{ backgroundColor: previewBackground, borderRadius: 22, bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }} />
+                <WidgetPreview height={MONTH.height} renderWidget={renderPreview} width={MONTH.width} />
               </View>
             )}
           </View>

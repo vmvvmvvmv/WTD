@@ -185,7 +185,7 @@ const MONTH_THEMES: Record<'dark' | 'light', MonthPalette> = {
   dark: { accent: '#4F7FD8', bg: '#1C2026', icon: { accent: '#F5B547', main: '#9DB8E0' }, line: '#3A414B', main: '#F1F3F6', saturday: '#7FA8F0', sub: '#9AA3AE', sunday: '#FF6B6E', todayText: '#FFFFFF' },
   light: { accent: '#2F5BB0', bg: '#FFFFFF', icon: { accent: '#F5B547', main: '#5A7FB5' }, line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D', todayText: '#FFFFFF' },
 };
-const rgba = (hex: string, alpha: number) => {
+export const rgba = (hex: string, alpha: number) => {
   const value = parseInt(hex.slice(1, 7), 16);
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})` as Rgba;
 };
