@@ -24,7 +24,8 @@ const LINE = '#E7EDF5';
 // 새로 추가할 때 처음 보여 줄 값: 4×4는 흰색, 작은 위젯은 자동(날씨 따라). 투명도는 0%.
 const addingLook = (widget: WidgetName): WidgetLook => (widget === 'TodayMonthWidget' ? { opacity: 0, theme: 'light' } : DEFAULT_WIDGET_LOOK);
 
-type Props = { onClose: () => void; onConfirmed?: () => void; widget?: WidgetName };
+// onConfirmed: 확인을 누르면 저장하지 않고 save를 넘긴다. 부른 쪽이 알맞은 때(홈 화면에 실제로 올라간 뒤 등) 저장한다.
+type Props = { onClose: () => void; onConfirmed?: (save: () => Promise<void>) => void; widget?: WidgetName };
 
 // 위젯 설정 화면(앱 안 모달). 홈 위젯 ⚙·설정의 위젯 등록에서 연다.
 export function WidgetSettingsScreen({ open, ...props }: Props & { open: boolean }) {
@@ -71,12 +72,18 @@ export function WidgetSettingsBody({ adding = false, onClose, onConfirmed, widge
   };
   const confirm = async () => {
     if (!prefs) return;
-    if (isMonth) await saveWidgetMonthPrefs({ ...(await loadWidgetMonthPrefs()), ...prefs });
-    else await saveWidgetLook(widget, prefs);
-    // 같은 크기 위젯이 모두 바로 바뀌게, 창을 닫기 전에 저장된 날씨로 다시 그린다.
-    await refreshWidget({ quick: true });
-    if (onConfirmed) onConfirmed();
-    else onClose();
+    const chosen = prefs;
+    const save = async () => {
+      if (isMonth) await saveWidgetMonthPrefs({ ...(await loadWidgetMonthPrefs()), ...chosen });
+      else await saveWidgetLook(widget, chosen);
+      // 같은 크기 위젯이 모두 바로 바뀌게, 저장된 날씨로 바로 다시 그린다.
+      await refreshWidget({ quick: true });
+    };
+    if (onConfirmed) onConfirmed(save);
+    else {
+      await save();
+      onClose();
+    }
   };
 
   // 투명도 막대가 화면 맨 아래(시스템 제스처 영역)로 밀려 끌리지 않던 문제: 미리보기를 남은 높이에 맞춰 줄인다.
@@ -157,6 +164,8 @@ export function WidgetSettingsBody({ adding = false, onClose, onConfirmed, widge
             <Text style={{ color: accentTone, fontSize: 15, fontWeight: '900', width: 52 }}>{`${prefs.opacity}%`}</Text>
             <PercentSlider onChange={(opacity) => change({ opacity })} value={prefs.opacity} />
           </View>
+          {/* 크기별로 저장돼 같은 크기 위젯이 함께 바뀌는 걸 미리 알린다. */}
+          <Text style={{ color: '#7A8594', fontSize: 13, marginTop: 12 }}>{`홈 화면의 ${size.label} 위젯에 모두 적용돼요.`}</Text>
         </ScrollView>
       )}
     </View>

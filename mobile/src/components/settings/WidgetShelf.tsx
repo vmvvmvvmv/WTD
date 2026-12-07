@@ -67,12 +67,16 @@ export function WidgetShelf() {
   if (Platform.OS !== 'android') return null;
 
   const { height, label, width } = WIDGET_LAYOUTS[selected];
-  const add = async (widgetName: WidgetName = selected) => {
+  // save: 위젯 설정에서 고른 색. 홈 화면에 실제로 올라갔을 때만 저장한다(추가 창에서 취소하면 있던 위젯 색이 바뀌던 문제).
+  const add = async (widgetName: WidgetName, save: () => Promise<void>) => {
     const before = await getWidgetInfo(widgetName).then((list) => list.length).catch(() => 0);
     const accepted = await requestPinWidget({ widgetName }).catch(() => false);
     setMessage(accepted ? '' : PIN_UNSUPPORTED);
-    // 홈 화면에 실제로 올라가면 앱을 뒤로 보내 홈 화면을 보여 준다(앱은 꺼지지 않는다).
-    if (accepted && await waitForNewWidget(widgetName, before, () => !mounted.current)) BackHandler.exitApp();
+    // 홈 화면에 실제로 올라가면 저장하고 앱을 뒤로 보내 홈 화면을 보여 준다(앱은 꺼지지 않는다).
+    if (accepted && await waitForNewWidget(widgetName, before, () => !mounted.current)) {
+      await save();
+      BackHandler.exitApp();
+    }
   };
 
   return (
@@ -145,10 +149,10 @@ export function WidgetShelf() {
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
       <WidgetSettingsScreen
         onClose={() => setSettingsOpen(false)}
-        onConfirmed={() => {
+        onConfirmed={(save) => {
           setSettingsOpen(false);
           // 설정 창이 닫힌 뒤에 런처 추가 창을 띄운다(겹치면 안 뜰 수 있다).
-          setTimeout(() => { void add(selected); }, 350);
+          setTimeout(() => { void add(selected, save); }, 350);
         }}
         open={settingsOpen}
         widget={selected}

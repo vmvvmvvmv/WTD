@@ -15,7 +15,8 @@ export function WidgetConfigurationScreen({ renderWidget, setResult, widgetInfo 
       <StatusBar style="dark" />
       <WidgetSettingsBody
         onClose={() => setResult('cancel')}
-        onConfirmed={async () => {
+        onConfirmed={async (save) => {
+          await save();
           renderWidget(renderTodayWidget(await loadWidgetDataQuick().catch(() => null), widgetInfo, name));
           setResult('ok');
         }}

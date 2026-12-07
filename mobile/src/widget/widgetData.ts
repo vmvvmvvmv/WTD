@@ -12,7 +12,7 @@ import type { CurrentDustItem } from '../types/dust';
 import { toIsoDate } from '../utils/date';
 import { toNumber } from '../utils/format';
 import type { WidgetIconName } from './widgetIcons';
-import { buildWidgetMonth, pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskIcon, widgetRiskLine, widgetSuggestionLine, widgetWeatherIcon, type WidgetBackground, type WidgetMonthCell } from './widgetSummary';
+import { buildWidgetMonth, keepLastWeather, pickNextEvent, shortRegionLabel, widgetBackground, widgetRiskIcon, widgetRiskLine, widgetSuggestionLine, widgetWeatherIcon, type WidgetBackground, type WidgetMonthCell } from './widgetSummary';
 
 export type WidgetData = {
   background: WidgetBackground;
@@ -107,7 +107,11 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     weatherIcon: widgetWeatherIcon(kind, background),
     weatherLabel: weather?.label ?? '',
   };
-  void saveWidgetSnapshot({ base, daily });
-  return { ...base, looks: await loadWidgetLooks(), month: await buildMonth(state.calendarEvents, daily, now) };
+  const last = await loadWidgetSnapshot().catch(() => null) as { base?: Omit<WidgetData, 'month'>; daily?: DailyWeather; savedAt?: number } | null;
+  const kept = keepLastWeather({ base, daily }, { dust: dustValue === undefined, weather: !weather?.label }, last, now.getTime());
+  // 날씨·먼지를 다 새로 받았을 때만 저장 시각을 새로 한다(옛 값을 3시간 넘게 끌고 가지 않게).
+  const complete = !!weather?.label && dustValue !== undefined;
+  void saveWidgetSnapshot({ ...kept, savedAt: complete || !last?.savedAt ? now.getTime() : last.savedAt });
+  return { ...kept.base, looks: await loadWidgetLooks(), month: await buildMonth(state.calendarEvents, kept.daily, now) };
 }
 

@@ -17,6 +17,7 @@ import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
 import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScreen';
+import { refreshWidget } from '../widget/refreshWidget';
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { LocationGate } from '../components/shared/LocationGate';
@@ -145,6 +146,9 @@ export function AppContent() {
   applyAccentPalette(SCENE_ACCENT[topScene]);
   // 위젯 목록 미리보기 그림도 지금 날씨로(날씨를 받은 뒤에만).
   useEffect(() => { if (weather?.label) setWidgetPreviewScene(topScene); }, [topScene, weather?.label]);
+  // 앱에서 지역을 바꾸거나 날씨를 새로 받으면 위젯도 같게 맞춘다(30분 갱신만 기다리면 앱과 위젯 온도·동네가 달라 보였다).
+  const widgetKey = weather?.label ? `${selectedRegion?.label ?? gpsRegion?.label}|${weather.temperature}|${weather.label}` : '';
+  useEffect(() => { if (widgetKey) void refreshWidget(); }, [widgetKey]);
   const safeAreaInsets = useSafeAreaInsets();
   const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);

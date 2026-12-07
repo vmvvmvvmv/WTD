@@ -109,3 +109,14 @@ test('작은 위젯 색·투명도는 크기마다 따로 저장하고, 이상�
   assert.deepEqual(looks.TodayLineWidget, { opacity: 0, theme: 'weather' });
   assert.equal(looks.TodayWidget, undefined);
 });
+
+test('4×4 달력에서 넘긴 달은 그날만 유지하고, 날이 바뀌면 이번 달로 돌아온다', async () => {
+  const today = new Date();
+  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  await storage.saveWidgetMonthPrefs({ offset: -1, offsetDate: iso, opacity: 0, theme: 'light' });
+  assert.equal((await storage.loadWidgetMonthPrefs()).offset, -1);
+  await storage.saveWidgetMonthPrefs({ offset: -1, offsetDate: '2000-01-01', opacity: 0, theme: 'light' });
+  assert.equal((await storage.loadWidgetMonthPrefs()).offset, 0);
+  await storage.saveWidgetMonthPrefs({ offset: 2, opacity: 0, theme: 'light' });
+  assert.equal((await storage.loadWidgetMonthPrefs()).offset, 0);
+});

@@ -1,6 +1,7 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 
 import { loadWidgetMonthPrefs, saveWidgetMonthPrefs } from '../storage/appStorage';
+import { toIsoDate } from '../utils/date';
 import { refreshWidget } from './refreshWidget';
 import { isWidgetName, MONTH_ACTIONS, renderTodayWidget, WIDGET_NAME } from './TodayWidget';
 import { loadWidgetData, loadWidgetDataQuick } from './widgetData';
@@ -16,7 +17,7 @@ export async function widgetTaskHandler({ clickAction, renderWidget, widgetActio
     const step = clickAction ? MONTH_STEP[clickAction] : undefined;
     if (step === undefined) return;
     const prefs = await loadWidgetMonthPrefs();
-    await saveWidgetMonthPrefs({ ...prefs, offset: step === 0 ? 0 : prefs.offset + step });
+    await saveWidgetMonthPrefs({ ...prefs, offset: step === 0 ? 0 : prefs.offset + step, offsetDate: toIsoDate(new Date()) });
     // 누른 위젯만 바로 다시 그린다(날씨는 저장된 값). 다른 달력 위젯은 다음 갱신 때 같은 달로 맞춰진다.
     renderWidget(renderTodayWidget(await loadWidgetDataQuick().catch(() => null), widgetInfo, name));
     return;

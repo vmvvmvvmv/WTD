@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 
+import { toIsoDate } from '../utils/date';
 import { parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
 import {
   CALENDAR_EVENTS_STORAGE_KEY,
@@ -203,7 +204,8 @@ export function saveHolidayCache(holidays: Record<string, string>) {
 // 달력 위젯 바탕: 자동(날씨 따라, 앱 화면 윗부분 색), 흰색·검은색, 날씨별 앱 테마 색(맑음·흐림·비·눈·밤) 고정.
 export const WIDGET_MONTH_THEMES = ['weather', 'light', 'dark', 'clear', 'cloudy', 'rain', 'snow', 'night'] as const;
 export type WidgetMonthTheme = (typeof WIDGET_MONTH_THEMES)[number];
-export type WidgetMonthPrefs = { offset: number; opacity: number; theme: WidgetMonthTheme };
+// offsetDate: ‹ ›로 달을 넘긴 날. 날이 바뀌면 이번 달로 돌아온다(넘긴 달이 계속 남아 달력이 멈춘 것처럼 보였다).
+export type WidgetMonthPrefs = { offset: number; offsetDate?: string; opacity: number; theme: WidgetMonthTheme };
 
 // 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·밝게·불투명).
 export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
@@ -214,7 +216,8 @@ export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
     // 기본값을 쓴다.
   }
   return {
-    offset: Number.isInteger(raw.offset) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
+    offset: Number.isInteger(raw.offset) && raw.offsetDate === toIsoDate(new Date()) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
+    offsetDate: typeof raw.offsetDate === 'string' ? raw.offsetDate : undefined,
     // 투명도는 0~100%, 5% 단위.
     opacity: validOpacity(raw.opacity),
     theme: validTheme(raw.theme, 'light'),
