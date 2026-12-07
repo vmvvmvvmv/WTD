@@ -1,6 +1,6 @@
 // 홈 배너 배경과 날씨 효과(비·눈·바람·맑음·밤·구름·먼지), 장면이 바뀔 때의 페이드 전환.
 import { Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
@@ -332,8 +332,8 @@ function HomeClearSkyOverlay() {
         </Svg>
       </Animated.View>
       {HOME_SKY_GLINTS.map((glint) => <HomeSkyGlint key={`${glint.left}-${glint.top}`} {...glint} />)}
-      <HomeWindCloud delayMs={0} duration={16000} height={70} opacity={0.2} source={HOME_WIND_CLOUDS.small} top={18} width={140} />
-      <HomeWindCloud delayMs={7000} duration={21000} height={96} opacity={0.14} source={HOME_WIND_CLOUDS.large} top={92} width={180} />
+      <FlatCloudBand clouds={FAR_CLOUDS} duration={90000} opacity={0.14} />
+      <FlatCloudBand clouds={MID_CLOUDS} duration={60000} opacity={0.12} />
     </>
   );
 }
@@ -380,17 +380,60 @@ function HomeSkyGlint({ delayMs, left, size, top }: { delayMs: number; left: `${
 }
 
 // 흐린 날: 구름이 바람 부는 날보다 훨씬 느리게 흘러갑니다.
+// 배너 바탕과 같은 둥근 플랫 구름. 겹친 부분이 진해지지 않게 투명도는 감싼 View에 준다.
+function FlatCloud({ width }: { width: number }) {
+  return (
+    <Svg height={width / 2} viewBox="0 0 100 50" width={width}>
+      <Rect fill="#FFFFFF" height={15} rx={7.5} width={80} x={10} y={35} />
+      <Circle cx={27} cy={36} fill="#FFFFFF" r={14} />
+      <Circle cx={47} cy={26} fill="#FFFFFF" r={19} />
+      <Circle cx={68} cy={32} fill="#FFFFFF" r={15} />
+      <Circle cx={82} cy={39} fill="#FFFFFF" r={11} />
+    </Svg>
+  );
+}
+
+// 구름 한 겹: 화면 폭만큼의 구름 띠를 세 장 이어 붙여 왼쪽으로 끊김 없이 흘려 보낸다.
+// 먼 겹은 작고 옅고 느리게, 가까운 겹은 크고 조금 빠르게 해서 깊이감을 준다(날씨 앱들이 흔히 쓰는 시차 방식).
+type CloudSpot = { size: number; x: number; y: number };
+function FlatCloudBand({ clouds, duration, opacity }: { clouds: readonly CloudSpot[]; duration: number; opacity: number }) {
+  const { width } = useWindowDimensions();
+  const progress = useLoopingValue(duration, 'forward');
+  const strip = (offset: number) => (
+    <View key={offset} style={{ left: offset * width, position: 'absolute', top: 0, width }}>
+      {clouds.map((cloud) => (
+        <View key={`${cloud.x}-${cloud.y}`} style={{ left: cloud.x * width, position: 'absolute', top: cloud.y }}>
+          <FlatCloud width={cloud.size} />
+        </View>
+      ))}
+    </View>
+  );
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { opacity, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -width] }) }] }]}
+    >
+      {[-1, 0, 1].map(strip)}
+    </Animated.View>
+  );
+}
+
+const FAR_CLOUDS = [{ size: 70, x: 0.05, y: 14 }, { size: 56, x: 0.42, y: 40 }, { size: 64, x: 0.74, y: 8 }] as const;
+const MID_CLOUDS = [{ size: 110, x: 0.18, y: 56 }, { size: 96, x: 0.66, y: 70 }] as const;
+const NEAR_CLOUDS = [{ size: 150, x: 0.3, y: 104 }, { size: 130, x: 0.85, y: 120 }] as const;
+
+// 흐림: 플랫 구름 세 겹이 서로 다른 빠르기로 천천히 흘러간다.
 function HomeCloudDriftOverlay() {
   return (
     <>
-      <HomeWindCloud delayMs={0} duration={13000} height={110} opacity={0.28} source={HOME_WIND_CLOUDS.large} top={-10} width={200} />
-      <HomeWindCloud delayMs={4000} duration={17000} height={84} opacity={0.22} source={HOME_WIND_CLOUDS.small} top={70} width={160} />
-      <HomeWindCloud delayMs={8500} duration={15000} height={70} opacity={0.18} source={HOME_WIND_CLOUDS.large} top={34} width={130} />
+      <FlatCloudBand clouds={FAR_CLOUDS} duration={90000} opacity={0.12} />
+      <FlatCloudBand clouds={MID_CLOUDS} duration={60000} opacity={0.16} />
+      <FlatCloudBand clouds={NEAR_CLOUDS} duration={42000} opacity={0.2} />
     </>
   );
 }
 
-// 맑은 밤: 별이 엇갈려 반짝이고 옅은 구름 하나가 아주 느리게 지나갑니다.
+// 맑은 밤: 별이 엇갈려 반짝이고 옅은 구름 띠가 아주 느리게 흘러갑니다.
 const HOME_NIGHT_STARS = [
   { delayMs: 0, left: '18%', size: 4, top: '14%' },
   { delayMs: 600, left: '36%', size: 3, top: '30%' },
@@ -404,7 +447,7 @@ function HomeNightSkyOverlay() {
   return (
     <>
       {HOME_NIGHT_STARS.map((star) => <HomeSkyGlint key={`${star.left}-${star.top}`} {...star} />)}
-      <HomeWindCloud delayMs={0} duration={24000} height={70} opacity={0.12} source={HOME_WIND_CLOUDS.small} top={60} width={150} />
+      <FlatCloudBand clouds={FAR_CLOUDS} duration={110000} opacity={0.07} />
     </>
   );
 }
