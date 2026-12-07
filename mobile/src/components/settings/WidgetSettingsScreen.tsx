@@ -33,6 +33,7 @@ export function WidgetSettingsScreen({ onClose, onConfirmed, open }: { onClose: 
   const [prefs, setPrefs] = useState<WidgetMonthPrefs | null>(null);
   // 안드로이드 모달은 뜨는 순간의 상태 표시줄 색을 베껴 가므로, 글자를 짙게 바꾼 뒤에 띄운다.
   const [modalVisible, setModalVisible] = useState(false);
+  const adding = !!onConfirmed;
 
   useEffect(() => {
     if (!open) {
@@ -40,10 +41,11 @@ export function WidgetSettingsScreen({ onClose, onConfirmed, open }: { onClose: 
       return;
     }
     const timer = setTimeout(() => setModalVisible(true), 50);
-    loadWidgetMonthPrefs().then(setPrefs).catch(() => undefined);
+    // 위젯 등록(새로 추가)에서 열면 늘 기본값(흰색·0%)부터. 홈 위젯 ⚙로 열면 지금 설정 그대로.
+    loadWidgetMonthPrefs().then((saved) => setPrefs(adding ? { ...saved, opacity: 0, theme: 'light' } : saved)).catch(() => undefined);
     loadWidgetDataQuick().then(setData).catch(() => undefined);
     return () => clearTimeout(timer);
-  }, [open]);
+  }, [adding, open]);
 
   // 고르는 동안은 미리보기만 바꾸고, '확인'을 눌러야 저장해 홈 화면 위젯에 반영한다. ✕·뒤로 가기는 바꾼 것을 버린다.
   const change = (next: Partial<WidgetMonthPrefs>) => {
