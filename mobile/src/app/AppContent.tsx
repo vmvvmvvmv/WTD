@@ -408,8 +408,8 @@ export function AppContent() {
   const bottomToast = (
     <>
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
-      {/* 홈 화면에서 위젯 ⚙로 들어왔으니 닫으면 앱을 뒤로 보내 홈 화면으로 돌아간다(카카오 위젯 설정처럼). */}
-      <WidgetSettingsScreen onClose={() => { setWidgetSettingsOpen(false); BackHandler.exitApp(); }} open={widgetSettingsOpen} />
+      {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
+      <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
       {activeTab === 'home' && tutorialMode === 'welcome' && (
         <WelcomeSheet onLater={skipTutorialForNow} onStart={() => setTutorialMode('tour')} />
       )}
