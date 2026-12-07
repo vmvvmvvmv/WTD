@@ -2,6 +2,7 @@ import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from 'r
 
 import type { WidgetData } from './widgetData';
 import { widgetIconSvg, type WidgetIconName } from './widgetIcons';
+import { widgetSceneArt } from './widgetSceneArt';
 import { WIDGET_TEXT, type WidgetBackground } from './widgetSummary';
 import type { WidgetMonthTheme } from '../storage/appStorage';
 import { WEATHER_SCENE_COLORS } from '../theme/weatherTheme';
@@ -12,16 +13,6 @@ export const CALENDAR_URI = 'weathertodo://calendar';
 
 const RADIUS = 22;
 const PAD = 16;
-
-// 날씨 그림에서 하늘 단색을 뺀 투명 그림(scripts/draw-widget-art.py). 하늘색 판(투명도 적용) 위에 올린다.
-const BACKGROUNDS: Record<WidgetBackground, number> = {
-  clear: require('../../assets/widget/widget-art-clear.png'),
-  cloudy: require('../../assets/widget/widget-art-cloudy.png'),
-  night: require('../../assets/widget/widget-art-night.png'),
-  nightCloudy: require('../../assets/widget/widget-art-night-cloudy.png'),
-  rain: require('../../assets/widget/widget-art-rain.png'),
-  snow: require('../../assets/widget/widget-art-snow.png'),
-};
 
 function Icon({ color, name, size }: { color: { accent: string; main: string }; name: WidgetIconName; size: number }) {
   return <SvgWidget style={{ height: size, width: size }} svg={widgetIconSvg(name, color.main, color.accent)} />;
@@ -359,7 +350,7 @@ const PLAIN_TEXT: Record<'dark' | 'light', Palette> = {
   light: { accent: '#F59F00', main: '#1D2A3A', sub: '#5A6675' },
 };
 
-// 작은 위젯: 크기별로 고른 색(자동은 지금 날씨 그림)·투명도 위에 글자만 올린다. 그림은 위젯 크기(dp)에 맞춰 cover로 채운다.
+// 작은 위젯: 크기별로 고른 색(자동은 지금 날씨 그림)·투명도 위에 글자만 올린다. 그림은 위젯 크기(dp)대로 새로 그린다(widgetSceneArt).
 function Widget({ data, height, name, width }: { data: WidgetData | null; height: number; name: WidgetName; width: number }) {
   const background = data?.background ?? 'cloudy';
   const layout = WIDGET_LAYOUTS[name];
@@ -375,7 +366,7 @@ function Widget({ data, height, name, width }: { data: WidgetData | null; height
   return (
     <OverlapWidget clickAction="OPEN_APP" style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
       <FlexWidget style={{ backgroundColor: rgba(plate, (100 - look.opacity) / 100), borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
-      {scene ? <ImageWidget image={BACKGROUNDS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" /> : null}
+      {scene ? <SvgWidget style={{ height, width }} svg={widgetSceneArt(scene, width, height, RADIUS)} /> : null}
       {data
         ? <Layout data={data} text={text} />
         : (
