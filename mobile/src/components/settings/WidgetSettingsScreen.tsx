@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, PanResponder, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { WidgetPreview } from 'react-native-android-widget';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,13 +19,15 @@ const THEMES: { label: string; value: WidgetMonthPrefs['theme'] }[] = [
   { label: '흐림', value: 'cloudy' }, { label: '비', value: 'rain' }, { label: '눈', value: 'snow' }, { label: '밤', value: 'night' },
 ];
 const SWATCH = 34;
+// 미리보기 아래 설정(색 견본 두 줄 + 투명도)이 차지하는 높이(dp). 미리보기는 남은 높이에 맞춰 줄인다.
+const OPTIONS_HEIGHT = 320;
 const LINE = '#E7EDF5';
 
 // 달력 위젯의 ⚙로 여는 '위젯 설정'(카카오 캘린더 위젯 설정처럼): 위에 큰 미리보기, 아래에 배경 색상과 배경 투명도.
 // 바꾸는 즉시 미리보기와 홈 화면 위젯에 반영한다.
 export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; open: boolean }) {
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const [data, setData] = useState<WidgetData | null>(null);
   const [prefs, setPrefs] = useState<WidgetMonthPrefs | null>(null);
   // 안드로이드 모달은 뜨는 순간의 상태 표시줄 색을 베껴 가므로, 글자를 짙게 바꾼 뒤에 띄운다.
@@ -49,7 +51,9 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
     if (save) void saveWidgetMonthPrefs(merged).then(() => refreshWidget());
   };
 
-  const previewScale = Math.min(1, (screenWidth - 48) / MONTH.width);
+  // 투명도 막대가 화면 맨 아래(시스템 제스처 영역)로 밀려 끌리지 않던 문제: 미리보기를 남은 높이에 맞춰 줄인다.
+  const fitHeight = (screenHeight - insets.top - insets.bottom - 64 - 40 - OPTIONS_HEIGHT) / MONTH.height;
+  const previewScale = Math.min(1, (screenWidth - 48) / MONTH.width, Math.max(0.4, fitHeight));
   const preview = data?.month && prefs ? { ...data, month: { ...data.month, ...prefs } } : null;
 
   return (
@@ -74,7 +78,7 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
             )}
           </View>
           {prefs && (
-            <View style={{ paddingHorizontal: 20 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24, paddingHorizontal: 20 }}>
               {/* 색 견본 두 줄(4개씩). 고른 것은 강조색 테두리와 굵은 글자. */}
               <View style={styles.outfitSensitivitySection}>
                 <Text style={styles.outfitSensitivityLabel}>배경 색상</Text>
@@ -109,7 +113,7 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
                 <Text style={{ color: accentTone, fontSize: 15, fontWeight: '900', width: 52 }}>{`${prefs.opacity}%`}</Text>
                 <PercentSlider onChange={(opacity, done) => change({ opacity }, done)} value={prefs.opacity} />
               </View>
-            </View>
+            </ScrollView>
           )}
         </View>
       </Modal>
@@ -133,6 +137,8 @@ function PercentSlider({ onChange, value }: { onChange: (value: number, done: bo
     },
     onPanResponderMove: (_event, gesture) => latest.current.onChange(toValue(startX.current + gesture.dx), false),
     onPanResponderRelease: (_event, gesture) => latest.current.onChange(toValue(startX.current + gesture.dx), true),
+    // 다른 동작(스크롤 등)이 터치를 가져가도 끈 데까지는 저장한다.
+    onPanResponderTerminate: (_event, gesture) => latest.current.onChange(toValue(startX.current + gesture.dx), true),
     onPanResponderTerminationRequest: () => false,
     onStartShouldSetPanResponder: () => true,
   })).current;
