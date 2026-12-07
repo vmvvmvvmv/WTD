@@ -176,10 +176,10 @@ function TallLayout({ data, text }: { data: WidgetData; text: Palette }) {
 
 // 위젯 이름 → 배치와 기본 크기(dp, 런처가 크기를 늦게 알려 줄 때 쓴다). 이름은 app.json widgets의 name과 같아야 한다.
 export const WIDGET_LAYOUTS = {
-  TodayWidget: { Layout: WideLayout, height: 160, label: '보통 4×2', width: 320 },
-  TodaySmallWidget: { Layout: SmallLayout, height: 160, label: '작게 2×2', width: 160 },
-  TodayLineWidget: { Layout: LineLayout, height: 70, label: '한 줄 4×1', width: 320 },
-  TodayTallWidget: { Layout: TallLayout, height: 240, label: '세로 2×3', width: 160 },
+  TodayWidget: { Layout: WideLayout, height: 160, label: '4×2', width: 320 },
+  TodaySmallWidget: { Layout: SmallLayout, height: 160, label: '2×2', width: 160 },
+  TodayLineWidget: { Layout: LineLayout, height: 70, label: '4×1', width: 320 },
+  TodayTallWidget: { Layout: TallLayout, height: 240, label: '2×3', width: 160 },
 } as const;
 export type WidgetName = keyof typeof WIDGET_LAYOUTS;
 export const WIDGET_NAMES = Object.keys(WIDGET_LAYOUTS) as WidgetName[];
