@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { requestPinWidget, WidgetPreview } from 'react-native-android-widget';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
-import { renderTodayWidget, WIDGET_LAYOUTS, WIDGET_NAMES, type WidgetName } from '../../widget/TodayWidget';
+import { textColors } from '../../theme/bauhaus';
+import { renderTodayWidget, WIDGET_LAYOUTS, type WidgetName } from '../../widget/TodayWidget';
 import { loadWidgetData, type WidgetData } from '../../widget/widgetData';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 const PIN_UNSUPPORTED = '이 홈 화면은 앱에서 바로 추가할 수 없어요.\n홈 화면을 길게 눌러 위젯에서 웨더투두를 골라 주세요.';
+// 작은 것부터 큰 것 순서로 보여 준다.
+const TAB_ORDER: WidgetName[] = ['TodaySmallWidget', 'TodayLineWidget', 'TodayWidget', 'TodayTallWidget'];
+// 가장 큰 미리보기(2×3) 높이로 칸을 고정해 크기를 바꿔도 아래 글이 들썩이지 않게 한다.
+const PREVIEW_AREA = Math.max(...TAB_ORDER.map((name) => WIDGET_LAYOUTS[name].height));
 
-// 설정 화면 '홈 화면 위젯': 크기별 위젯을 지금 데이터로 미리 보여 주고, 누르면 런처의 추가 창을 띄운다.
+// 설정 '홈 화면 위젯 등록': 크기를 고르면 그 위젯 하나를 지금 날씨로 크게 보여 주고, 추가를 누르면 런처의 추가 창을 띄운다.
 export function WidgetShelf() {
   const [data, setData] = useState<WidgetData | null>(null);
+  const [selected, setSelected] = useState<WidgetName>('TodayWidget');
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -23,8 +29,9 @@ export function WidgetShelf() {
 
   if (Platform.OS !== 'android') return null;
 
-  const add = async (widgetName: WidgetName) => {
-    const accepted = await requestPinWidget({ widgetName }).catch(() => false);
+  const { description, height, label, width } = WIDGET_LAYOUTS[selected];
+  const add = async () => {
+    const accepted = await requestPinWidget({ widgetName: selected }).catch(() => false);
     setMessage(accepted ? '' : PIN_UNSUPPORTED);
   };
 
@@ -35,31 +42,39 @@ export function WidgetShelf() {
           <DoodleIcon name="sparkles" size={24} />
         </View>
         <View style={styles.settingsSectionTitleGroup}>
-          <Text style={styles.settingsSectionTitle}>홈 화면 위젯</Text>
+          <Text style={styles.settingsSectionTitle}>홈 화면 위젯 등록</Text>
         </View>
       </View>
-      <ScrollView contentContainerStyle={{ alignItems: 'flex-end', gap: 20, paddingVertical: 14 }} horizontal showsHorizontalScrollIndicator={false}>
-        {WIDGET_NAMES.map((name) => {
-          const { height, label, width } = WIDGET_LAYOUTS[name];
-          return (
-            <Pressable
-              accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
-              accessibilityRole="button"
-              key={name}
-              onPress={() => { add(name); }}
-              style={({ pressed }) => [{ gap: 8 }, pressed && styles.pressedFeedback]}
-            >
-              <View pointerEvents="none">
-                <WidgetPreview height={height} renderWidget={() => renderTodayWidget(data, { height, width }, name)} width={width} />
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={styles.settingsInfoLabel}>{label}</Text>
-                <Text style={[styles.settingsInfoValue, { color: accentTone }]}>추가 ›</Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.outfitSensitivitySection}>
+        <View style={styles.outfitSensitivityOptions}>
+          {TAB_ORDER.map((name) => {
+            const isSelected = name === selected;
+            return (
+              <Pressable
+                accessibilityLabel={`${WIDGET_LAYOUTS[name].label} 위젯 미리 보기`}
+                accessibilityState={{ selected: isSelected }}
+                key={name}
+                onPress={() => { setSelected(name); setMessage(''); }}
+                style={({ pressed }) => [styles.outfitSensitivityButton, isSelected && styles.outfitSensitivityButtonSelected, isSelected && { borderBottomColor: accentTone }, pressed && styles.pressedFeedback]}
+              >
+                <Text style={[styles.outfitSensitivityButtonText, isSelected && { color: accentTone }]}>{WIDGET_LAYOUTS[name].label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <View pointerEvents="none" style={{ alignItems: 'center', height: PREVIEW_AREA, justifyContent: 'center', marginVertical: 12 }}>
+        <WidgetPreview height={height} key={selected} renderWidget={() => renderTodayWidget(data, { height, width }, selected)} width={width} />
+      </View>
+      <Text style={{ color: textColors.primary, fontSize: 14, fontWeight: '600', lineHeight: 20 }}>{description}</Text>
+      <Pressable
+        accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
+        accessibilityRole="button"
+        onPress={() => { add(); }}
+        style={({ pressed }) => [{ alignSelf: 'flex-end', paddingVertical: 12 }, pressed && styles.pressedFeedback]}
+      >
+        <Text style={{ color: accentTone, fontSize: 15, fontWeight: '700' }}>홈 화면에 추가 ›</Text>
+      </Pressable>
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
     </View>
   );
