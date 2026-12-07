@@ -181,6 +181,14 @@ type Rgba = `rgba(${number}, ${number}, ${number}, ${number})`;
 // 달력 위젯 색. 설정에서 바탕(흰색·검은색·자동·날씨별 앱 테마 색)과 투명도를 고른다.
 type Color = Hex | Rgba;
 type MonthPalette = { accent: Color; bg: Hex; icon: { accent: string; main: string }; line: Color; main: Color; saturday: Color; sub: Color; sunday: Color; todayText: Color };
+// 날씨 색마다 포인트(오늘 동그라미·주말 글자·줄)를 따로 준다: 맑음은 해 노랑, 비는 빗방울 하늘색, 밤은 달빛 노랑 등.
+const SCENE_POINTS: Record<WidgetBackground, Pick<MonthPalette, 'accent' | 'saturday' | 'sunday' | 'todayText'> & { lineAlpha: number }> = {
+  clear: { accent: '#F5B82E', lineAlpha: 0.2, saturday: '#2F6CB5', sunday: '#C0392B', todayText: '#2E4A22' },
+  cloudy: { accent: '#FFFFFF', lineAlpha: 0.22, saturday: '#0C3A6B', sunday: '#0C3A6B', todayText: '#2268B8' },
+  night: { accent: '#FFE7A3', lineAlpha: 0.2, saturday: '#B5D4F4', sunday: '#FFB4B4', todayText: '#0E2A57' },
+  rain: { accent: '#9FD3FF', lineAlpha: 0.22, saturday: '#9FD3FF', sunday: '#FFB4B4', todayText: '#0E2A57' },
+  snow: { accent: '#2F6CB5', lineAlpha: 0.22, saturday: '#1F57A8', sunday: '#B3261E', todayText: '#FFFFFF' },
+};
 const MONTH_THEMES: Record<'dark' | 'light', MonthPalette> = {
   dark: { accent: '#4F7FD8', bg: '#1C2026', icon: { accent: '#F5B547', main: '#9DB8E0' }, line: '#3A414B', main: '#F1F3F6', saturday: '#7FA8F0', sub: '#9AA3AE', sunday: '#FF6B6E', todayText: '#FFFFFF' },
   light: { accent: '#2F5BB0', bg: '#FFFFFF', icon: { accent: '#F5B547', main: '#5A7FB5' }, line: '#E7EDF5', main: '#1D2A3A', saturday: '#2F6CB5', sub: '#7A8594', sunday: '#E5484D', todayText: '#FFFFFF' },
@@ -189,10 +197,11 @@ export const rgba = (hex: string, alpha: number) => {
   const value = parseInt(hex.slice(1, 7), 16);
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})` as Rgba;
 };
-// 날씨 장면 색 바탕: 글자는 위젯·앱 배너와 같은 색. 색 바탕 위에선 일·토 빨강·파랑이 안 보여 글자색으로 통일한다.
+// 날씨 장면 색 바탕: 글자는 위젯·앱 배너와 같은 색, 포인트 색은 장면마다(SCENE_POINTS).
 function scenePalette(scene: WidgetBackground): MonthPalette {
   const text = WIDGET_TEXT[scene];
-  return { accent: text.main, bg: WEATHER_SCENE_COLORS[scene], icon: { accent: text.accent, main: text.main }, line: rgba(text.main, 0.25), main: text.main, saturday: text.main, sub: text.sub, sunday: text.main, todayText: WEATHER_SCENE_COLORS[scene] };
+  const { lineAlpha, ...points } = SCENE_POINTS[scene];
+  return { ...points, bg: WEATHER_SCENE_COLORS[scene], icon: { accent: text.accent, main: text.main }, line: rgba(text.main, lineAlpha), main: text.main, sub: text.sub };
 }
 // 흰색·검은색이 아니면 어느 날씨 장면 색인지(자동은 지금 날씨).
 const monthScene = (theme: WidgetMonthTheme, scene: WidgetBackground) => (theme === 'light' || theme === 'dark' ? undefined : theme === 'weather' ? scene : theme);
@@ -200,13 +209,14 @@ export function monthPalette(theme: WidgetMonthTheme, scene: WidgetBackground): 
   const shown = monthScene(theme, scene);
   return shown ? scenePalette(shown) : MONTH_THEMES[theme as 'dark' | 'light'];
 }
-// 배너 그림(assets/widget/widget-bg-*)의 아래 구름 부분만 오려 낸 그림(하늘은 투명). 달력 맨 아래에 깐다.
+// 장면마다 따로 그린 꾸밈 그림(위젯 전체 크기, 하늘은 투명): 맑음 언덕과 해, 흐림 떠가는 구름, 비 빗줄기, 눈 눈송이, 밤 달과 별.
+// 글자가 가리지 않게 큰 그림은 맨 아래에 두고, 위쪽엔 작고 옅은 것만.
 const MONTH_DECORATIONS: Record<WidgetBackground, number> = {
-  clear: require('../../assets/widget/month-deco-clear.png'),
-  cloudy: require('../../assets/widget/month-deco-cloudy.png'),
-  night: require('../../assets/widget/month-deco-night.png'),
-  rain: require('../../assets/widget/month-deco-rain.png'),
-  snow: require('../../assets/widget/month-deco-snow.png'),
+  clear: require('../../assets/widget/month-art-clear.png'),
+  cloudy: require('../../assets/widget/month-art-cloudy.png'),
+  night: require('../../assets/widget/month-art-night.png'),
+  rain: require('../../assets/widget/month-art-rain.png'),
+  snow: require('../../assets/widget/month-art-snow.png'),
 };
 const HOLIDAY_TONE = '#E5484D';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -312,15 +322,11 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
     </FlexWidget>
   );
   if (!scene) return body;
-  // 날씨 색 바탕은 앱 배너처럼: 하늘색(투명도 적용) 위 맨 아래에 구름 그림. 글자색은 배너와 같은 색이라 구름 위에서도 읽힌다.
-  const decorationHeight = Math.round((width * 270) / 900);
+  // 날씨 색 바탕: 하늘색(투명도 적용) 위에 장면별 꾸밈 그림, 그 위에 달력.
   return (
     <OverlapWidget style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
       <FlexWidget style={{ backgroundColor: background, borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
-      <FlexWidget style={{ flexDirection: 'column', height: 'match_parent', width: 'match_parent' }}>
-        <FlexWidget style={{ flex: 1 }} />
-        <ImageWidget image={MONTH_DECORATIONS[scene]} imageHeight={decorationHeight} imageWidth={width} radius={RADIUS} resizeMode="cover" />
-      </FlexWidget>
+      <ImageWidget image={MONTH_DECORATIONS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />
       {body}
     </OverlapWidget>
   );
