@@ -7,6 +7,7 @@ import { accentTone } from '../../theme/appTheme';
 import { renderTodayWidget, WIDGET_LAYOUTS, type WidgetName } from '../../widget/TodayWidget';
 import { loadWidgetData, type WidgetData } from '../../widget/widgetData';
 import { DoodleIcon } from '../shared/DoodleIcon';
+import { WidgetSettingsScreen } from './WidgetSettingsScreen';
 
 const PIN_UNSUPPORTED = '이 홈 화면은 앱에서 바로 추가할 수 없어요.\n홈 화면을 길게 눌러 위젯에서 웨더투두를 골라 주세요.';
 // 작은 것부터 큰 것 순서로 보여 준다.
@@ -36,6 +37,8 @@ export function WidgetShelf() {
   const [data, setData] = useState<WidgetData | null>(null);
   const [selected, setSelected] = useState<WidgetName>('TodayWidget');
   const [message, setMessage] = useState('');
+  // 4×4 달력은 누르면 위젯 설정(색·투명도)부터 열고, 확인하면 홈 화면 추가로 이어 간다(카카오 캘린더 위젯처럼).
+  const [monthSettingsOpen, setMonthSettingsOpen] = useState(false);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
   // 크기를 바꿀 때 미리보기가 살짝 작게·아래에서 떠오르며 나타난다.
@@ -61,8 +64,7 @@ export function WidgetShelf() {
   if (Platform.OS !== 'android') return null;
 
   const { height, label, width } = WIDGET_LAYOUTS[selected];
-  const add = async () => {
-    const widgetName = selected;
+  const add = async (widgetName: WidgetName = selected) => {
     const before = await getWidgetInfo(widgetName).then((list) => list.length).catch(() => 0);
     const accepted = await requestPinWidget({ widgetName }).catch(() => false);
     setMessage(accepted ? '' : PIN_UNSUPPORTED);
@@ -112,13 +114,13 @@ export function WidgetShelf() {
           )}
         </View>
       </View>
-      {/* 위젯 그림을 누르면 홈 화면에 추가한다. 누르는 자리는 줄여 보이는 크기만큼만. */}
+      {/* 위젯 그림을 누르면 홈 화면에 추가한다(4×4는 위젯 설정부터). 누르는 자리는 줄여 보이는 크기만큼만. */}
       <View style={{ alignItems: 'center', height: PREVIEW_AREA, justifyContent: 'center', marginVertical: 10 }}>
         <Pressable
-          accessibilityHint="눌러서 홈 화면에 추가해요"
+          accessibilityHint={selected === 'TodayMonthWidget' ? '눌러서 색과 투명도를 고른 뒤 홈 화면에 추가해요' : '눌러서 홈 화면에 추가해요'}
           accessibilityLabel={`${label} 위젯 홈 화면에 추가`}
           accessibilityRole="button"
-          onPress={() => { add(); }}
+          onPress={() => { if (selected === 'TodayMonthWidget') setMonthSettingsOpen(true); else add(); }}
           style={({ pressed }) => [{ alignItems: 'center', height: height * previewScale(selected), justifyContent: 'center', width: width * previewScale(selected) }, pressed && styles.pressedFeedback]}
         >
           <Animated.View
@@ -136,6 +138,16 @@ export function WidgetShelf() {
         </Pressable>
       </View>
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
+      <WidgetSettingsScreen
+        onClose={() => setMonthSettingsOpen(false)}
+        onConfirmed={(prefs) => {
+          setMonthSettingsOpen(false);
+          setData((current) => (current?.month ? { ...current, month: { ...current.month, ...prefs } } : current));
+          // 설정 창이 닫힌 뒤에 런처 추가 창을 띄운다(겹치면 안 뜰 수 있다).
+          setTimeout(() => { void add('TodayMonthWidget'); }, 350);
+        }}
+        open={monthSettingsOpen}
+      />
     </View>
   );
 }

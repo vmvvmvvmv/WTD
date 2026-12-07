@@ -25,7 +25,8 @@ const LINE = '#E7EDF5';
 
 // 달력 위젯의 ⚙로 여는 '위젯 설정'(카카오 캘린더 위젯 설정처럼): 위에 큰 미리보기, 아래에 배경 색상과 배경 투명도.
 // 바꾸는 즉시 미리보기와 홈 화면 위젯에 반영한다.
-export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; open: boolean }) {
+// onConfirmed: 설정의 위젯 등록에서 열었을 때. 확인을 누르면 저장한 뒤 이걸 불러 홈 화면 추가로 이어 간다.
+export function WidgetSettingsScreen({ onClose, onConfirmed, open }: { onClose: () => void; onConfirmed?: (prefs: WidgetMonthPrefs) => void; open: boolean }) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const [data, setData] = useState<WidgetData | null>(null);
@@ -49,11 +50,11 @@ export function WidgetSettingsScreen({ onClose, open }: { onClose: () => void; o
     if (prefs) setPrefs({ ...prefs, ...next });
   };
   const confirm = async () => {
-    if (prefs) {
-      await saveWidgetMonthPrefs(prefs);
-      void refreshWidget();
-    }
-    onClose();
+    if (!prefs) return;
+    await saveWidgetMonthPrefs(prefs);
+    void refreshWidget();
+    if (onConfirmed) onConfirmed(prefs);
+    else onClose();
   };
 
   // 투명도 막대가 화면 맨 아래(시스템 제스처 영역)로 밀려 끌리지 않던 문제: 미리보기를 남은 높이에 맞춰 줄인다.
