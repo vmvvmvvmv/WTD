@@ -13,17 +13,17 @@ type Hex = `#${string}`;
 export const weatherScene = widgetBackground;
 
 export const WEATHER_SCENE_COLORS: Record<WeatherScene, Hex> = {
-  // 맑음은 너무 화사해 채도를 낮췄다(배너 그림도 같은 비율로 다시 칠함).
-  clear: '#EBAFA4',
+  // 맑음은 남녀 누구나 무난한 연두(연분홍이던 것을 바꿈, 배너 그림도 같이 칠함).
+  clear: '#BFDDB0',
   cloudy: '#5A9BE0',
   night: '#0E2A57',
   rain: '#214385',
   snow: '#A9C6E3',
 };
 
-// 장면별 앱 강조색(예전 파랑 자리). 배너 그림의 주된 색을 따른다: 맑음은 주황, 밤은 남색.
+// 장면별 앱 강조색(예전 파랑 자리). 배너 그림의 주된 색을 따른다: 맑음은 초록, 밤은 남색.
 export const SCENE_ACCENT: Record<WeatherScene, AccentPalette> = {
-  clear: { blue: '#C96A55', blueLine: '#EFD2CA', blueSoft: '#FAF0ED', blueText: '#A24A35' },
+  clear: { blue: '#4E8A3E', blueLine: '#D3E6C9', blueSoft: '#F0F7EC', blueText: '#3A6B2D' },
   cloudy: { blue: '#3D8BE0', blueLine: '#C7DDF5', blueSoft: '#EAF3FC', blueText: '#2268B8' },
   night: { blue: '#2B4A80', blueLine: '#C9D2E3', blueSoft: '#EEF1F7', blueText: '#1F3B6E' },
   rain: { blue: '#2F5BB0', blueLine: '#C6D4EE', blueSoft: '#ECF1FA', blueText: '#23468C' },

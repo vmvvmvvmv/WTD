@@ -11,7 +11,7 @@ type Hex = `#${string}`;
 
 // accent: 아이콘의 해·달·빗방울 같은 강조색. 배경 그림에 쓴 색에서 골랐다.
 export const WIDGET_TEXT: Record<WidgetBackground, { accent: Hex; main: Hex; sub: Hex }> = {
-  clear: { accent: '#F59F00', main: '#5A2418', sub: '#7A3B2B' },
+  clear: { accent: '#F59F00', main: '#2E4A22', sub: '#466338' },
   cloudy: { accent: '#FFB547', main: '#0C3A6B', sub: '#1E5A96' },
   night: { accent: '#FFE7A3', main: '#FFFFFF', sub: '#B5D4F4' },
   rain: { accent: '#9FD3FF', main: '#FFFFFF', sub: '#DCE6F0' },
