@@ -9,7 +9,6 @@
 
     android:resizeMode="horizontal|vertical"
 
-    android:description="@string/widget_todaytallwidget_description"
 
     android:initialLayout="@layout/rn_widget"
     android:previewImage="@drawable/todaytallwidget_preview"

@@ -9,7 +9,6 @@
 
     android:resizeMode="horizontal"
 
-    android:description="@string/widget_todaylinewidget_description"
 
     android:initialLayout="@layout/rn_widget"
     android:previewImage="@drawable/todaylinewidget_preview"

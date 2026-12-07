@@ -62,8 +62,7 @@
           "widgets": [
             {
               "name": "TodayWidget",
-              "label": "웨더투두 오늘",
-              "description": "지금 날씨와 미세먼지, 다음 일정과 옮기기 추천",
+              "label": "4×2",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
@@ -74,8 +73,7 @@
             },
             {
               "name": "TodaySmallWidget",
-              "label": "웨더투두 작게",
-              "description": "지금 기온과 미세먼지, 다음 일정 한 줄",
+              "label": "2×2",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -86,8 +84,7 @@
             },
             {
               "name": "TodayLineWidget",
-              "label": "웨더투두 한 줄",
-              "description": "기온·미세먼지·다음 일정을 가로 한 줄로",
+              "label": "4×1",
               "minWidth": "250dp",
               "minHeight": "40dp",
               "targetCellWidth": 4,
@@ -98,8 +95,7 @@
             },
             {
               "name": "TodayTallWidget",
-              "label": "웨더투두 세로",
-              "description": "지금 날씨 아래에 다음 일정과 옮기기 추천",
+              "label": "2×3",
               "minWidth": "110dp",
               "minHeight": "180dp",
               "targetCellWidth": 2,
