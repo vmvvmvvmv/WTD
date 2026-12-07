@@ -71,6 +71,42 @@
               "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000,
               "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "TodaySmallWidget",
+              "label": "웨더투두 작게",
+              "description": "지금 기온과 미세먼지, 다음 일정 한 줄",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview-small.png"
+            },
+            {
+              "name": "TodayLineWidget",
+              "label": "웨더투두 한 줄",
+              "description": "기온·미세먼지·다음 일정을 가로 한 줄로",
+              "minWidth": "250dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview-line.png"
+            },
+            {
+              "name": "TodayTallWidget",
+              "label": "웨더투두 세로",
+              "description": "지금 날씨 아래에 다음 일정과 옮기기 추천",
+              "minWidth": "110dp",
+              "minHeight": "180dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview-tall.png"
             }
           ]
         }

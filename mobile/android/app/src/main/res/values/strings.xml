@@ -3,4 +3,7 @@
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
   <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
   <string name="widget_todaywidget_description" translatable="false">현재 기온, 시간대별 날씨, 미세먼지, 오늘 일정</string>
+  <string name="widget_todaysmallwidget_description" translatable="false">지금 기온과 미세먼지, 다음 일정 한 줄</string>
+  <string name="widget_todaylinewidget_description" translatable="false">기온·미세먼지·다음 일정을 가로 한 줄로</string>
+  <string name="widget_todaytallwidget_description" translatable="false">지금 날씨 아래에 다음 일정과 옮기기 추천</string>
 </resources>

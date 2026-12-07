@@ -18,6 +18,7 @@ import { NotificationToggleRow } from '../shared/DustWidgets';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { accentTone } from '../../theme/appTheme';
 import { COPY } from '../../constants/copy';
+import { WidgetShelf } from './WidgetShelf';
 
 // 서버가 공개로 내려주는 개인정보 처리방침 페이지(스토어에 등록하는 주소와 같음).
 const PRIVACY_POLICY_URL = `${API_URL.replace(/\/$/, '')}/privacy/`;
@@ -370,6 +371,8 @@ export function RegionPanel({
           </>
         )}
       </View>
+
+      <WidgetShelf />
 
       <View style={styles.settingsSection}>
         <View style={styles.settingsSectionHeader}>
