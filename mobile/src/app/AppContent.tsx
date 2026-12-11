@@ -224,8 +224,8 @@ export function AppContent() {
   const refreshWidgetAfterOutfitSaveRef = useRef(false);
   const updateOutfitSetting = <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => {
     setOutfitSettings((current) => ({ ...current, [key]: value }));
-    // WHO 기준은 위젯 등급에도 쓰여서, 저장이 끝나면 위젯을 바로 다시 그린다(30분 갱신을 기다리지 않게).
-    if (key === 'whoDustStandard') refreshWidgetAfterOutfitSaveRef.current = true;
+    // WHO 기준·민감군 모드는 위젯 판단에도 쓰여서, 저장이 끝나면 위젯을 바로 다시 그린다(30분 갱신을 기다리지 않게).
+    if (key === 'whoDustStandard' || key === 'sensitiveMode') refreshWidgetAfterOutfitSaveRef.current = true;
   };
 
   const closeHomeRegionPanels = () => {

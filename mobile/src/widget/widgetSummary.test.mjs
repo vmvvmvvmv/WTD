@@ -106,3 +106,11 @@ test('WHO 기준이면 먼지 60도 위젯에 나쁨으로 적는다', () => {
   assert.equal(widgetRiskLine({ badge: '조정', pm10: 60 }), '조정');
   assert.equal(widgetRiskLine({ badge: '조정', pm10: 60 }, true), '조정 · 먼지 나쁨');
 });
+
+test('민감군이면 먼지 보통도 위젯 이유로 적는다', () => {
+  assert.equal(widgetRiskLine({ badge: '조정', pm10: 50 }), '조정');
+  assert.equal(widgetRiskLine({ badge: '조정', pm10: 50 }, false, true), '조정 · 먼지 보통');
+  assert.equal(widgetRiskLine({ badge: '조정', pm10: 120 }, false, true), '조정 · 먼지 나쁨');
+  assert.equal(widgetRiskLine({ badge: '좋음', pm10: 30 }, false, true), '좋음');
+  assert.equal(widgetRiskLine({ badge: '조정', pm10: 40 }, true, true), '조정 · 먼지 보통');
+});

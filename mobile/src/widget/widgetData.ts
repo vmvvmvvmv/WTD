@@ -81,8 +81,10 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
 
   const event = pickNextEvent(state.calendarEvents.filter((item) => isDateInEventRange(today, item)), today, now);
   const whoDust = state.outfitSettings.whoDustStandard;
+  // 민감군 모드면 앱처럼 모든 일정을 민감군으로 판단한다.
+  const sensitive = state.outfitSettings.sensitiveMode || event?.sensitive === true;
   // 앱 일정 화면과 같은 판단(현재 지역 기준)을 쓴다. 장소별 예보까지는 받지 않는다.
-  const risk = event && evaluateCalendarEventRisk(event, {
+  const risk = event && evaluateCalendarEventRisk({ ...event, sensitive }, {
     currentPm10: dustValue,
     todayDateLabel: today,
     weather,
@@ -101,7 +103,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     dustLabel: getAirQualityMeta('pm10', dustValue, whoDust).label,
     nextEvent: event && risk ? {
       riskIcon: widgetRiskIcon(risk),
-      riskLine: widgetRiskLine(risk, whoDust),
+      riskLine: widgetRiskLine(risk, whoDust, sensitive),
       suggestionLine: widgetSuggestionLine(risk),
       time: event.time,
       title: event.title,
