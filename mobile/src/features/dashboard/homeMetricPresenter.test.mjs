@@ -73,3 +73,12 @@ test('buildHomeMetricSlides uses the rain outlook line for the rain slide', () =
   const slides = buildHomeMetricSlides({ gaugeSize: 120, pastItems: [], rainOutlook: '오후 3시쯤부터 비가 와요', todayDateLabel: '2026-12-11', todayDustItems: [], weather: { label: '흐림', rainMm: 0 } });
   assert.equal(slides.find((slide) => slide.label === '강수량').comparison, '오후 3시쯤부터 비가 와요');
 });
+
+test('WHO 기준이면 홈 게이지 등급과 꽉 차는 값이 WHO 표를 따른다', () => {
+  const pm10Slide = (whoDust) => buildHomeMetricSlides({ currentPm10: 60, currentPm25: 30, gaugeSize: 120, pastItems: [], todayDateLabel: '2026-12-06', whoDust })
+    .find((slide) => slide.label === 'PM10');
+  assert.equal(pm10Slide(false).status, '보통');
+  assert.equal(pm10Slide(true).status, '나쁨');
+  assert.equal(pm10Slide(false).progress, 60 / 150);
+  assert.equal(pm10Slide(true).progress, 60 / 100);
+});

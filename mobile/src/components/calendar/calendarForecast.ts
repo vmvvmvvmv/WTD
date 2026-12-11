@@ -25,6 +25,7 @@ export type CalendarForecastContext = {
   weather?: WeatherState | null;
   weatherHourlyItems?: WeatherHourlyItem[];
   weatherMidTermItems?: WeatherMidTermItem[];
+  whoDust?: boolean;
 };
 
 export type SelectedCalendarForecast = {
@@ -117,6 +118,7 @@ export function buildCalendarRiskByEvent(events: CalendarEvent[], context: Calen
         weather: source.weather,
         weatherItems: source.weatherHourlyItems,
         weatherMidTermItems: source.weatherMidTermItems,
+        whoDust: context.whoDust,
       });
     })(),
   ]));

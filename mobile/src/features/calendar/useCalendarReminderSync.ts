@@ -18,7 +18,7 @@ export function useCalendarReminderSync(
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
   const {
     currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode,
-    todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems,
+    todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust,
   } = forecast;
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export function useCalendarReminderSync(
       if (!isCurrent()) return;
       await syncCalendarReminders({
         events,
-        forecast: { currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems },
+        forecast: { currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust },
         isCurrent,
         remindersEnabled,
       });
@@ -72,6 +72,7 @@ export function useCalendarReminderSync(
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
+    whoDust,
     hasLoadedStore,
     remindersEnabled,
     exactAlarmAllowed,

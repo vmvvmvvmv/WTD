@@ -52,6 +52,7 @@ export function CalendarPanel({
   outfitSensitivity,
   prediction,
   sensitiveMode = false,
+  whoDust = false,
   todayDateLabel,
   weather,
   weatherHourlyItems,
@@ -82,6 +83,8 @@ export function CalendarPanel({
   outfitSensitivity: OutfitSensitivity;
   prediction?: PredictionResponse | null;
   sensitiveMode?: boolean;
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때.
+  whoDust?: boolean;
   todayDateLabel: string;
   weather?: WeatherState | null;
   weatherHourlyItems?: WeatherHourlyItem[];
@@ -171,7 +174,8 @@ export function CalendarPanel({
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
-  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems]);
+    whoDust,
+  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust]);
   const selectedForecast = useMemo(
     () => buildSelectedCalendarForecast(selectedDate, forecastContext),
     [forecastContext, selectedDate],
@@ -324,6 +328,7 @@ export function CalendarPanel({
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
+    whoDust,
   });
 
   // 한 번만 있는 일정은 묻지 않고 바로 지우고 '되돌리기'를 띄웁니다. 반복 일정은 '이 일정만 / 이후 모두'를 먼저 고릅니다.

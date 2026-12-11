@@ -168,6 +168,12 @@ export function RegionPanel({
           value={outfitSettings.sensitiveMode}
           onValueChange={(value) => onUpdateOutfitSetting('sensitiveMode', value)}
         />
+        <NotificationToggleRow
+          description={"켜면 미세먼지 50, 초미세먼지 25를 넘으면 '나쁨'이에요.\n지도 색과 '미세먼지 나쁨 알림'은 환경공단 기준 그대로예요"}
+          label="WHO 미세먼지 기준"
+          value={outfitSettings.whoDustStandard}
+          onValueChange={(value) => onUpdateOutfitSetting('whoDustStandard', value)}
+        />
       </View>
 
       <View style={styles.settingsSection}>

@@ -39,6 +39,7 @@ export function HomeHeroBanner({
   currentO3,
   currentPm10,
   currentPm25,
+  whoDust = false,
   dataResolved = true,
   dustHourlyItems = [],
   loadFailed,
@@ -55,6 +56,8 @@ export function HomeHeroBanner({
   currentO3?: number;
   currentPm10?: number;
   currentPm25?: number;
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때(등급·먼지 효과·외출 시간 글자).
+  whoDust?: boolean;
   // 첫 불러오기가 끝났는지. 끝나기 전 빈 값은 '불러오는 중'(게이지가 돌아감), 끝난 뒤 빈 값은 '자료 없음'.
   dataResolved?: boolean;
   dustHourlyItems?: HourlyDustItem[];
@@ -147,6 +150,7 @@ export function HomeHeroBanner({
     currentO3,
     currentPm10,
     currentPm25,
+    whoDust,
     gaugeSize: infoGaugeSize,
     pastItems,
     rainOutlook,
@@ -169,7 +173,7 @@ export function HomeHeroBanner({
     return { ...slide, title: `${slide.title} · 지금` };
   // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
@@ -226,7 +230,7 @@ export function HomeHeroBanner({
     infoCarouselRef.current?.scrollTo({ animated: false, x: carouselIndexRef.current * infoSlideWidth });
   }, [infoSlideWidth]);
   const nowHour = now.getHours();
-  const bestOutingText = bestOutingWindow ? bestOutingWindowText(bestOutingWindow) : null;
+  const bestOutingText = bestOutingWindow ? bestOutingWindowText(bestOutingWindow, whoDust) : null;
   const hasHourlyForecast = bannerForecastItems.length > 0;
   // 배너 배경과 날씨 효과도 고른 시간의 날씨를 따라갑니다.
   const bannerWeatherLabel = peekForecast ? peekForecast.label : weather?.label;
@@ -237,7 +241,7 @@ export function HomeHeroBanner({
   // 배너 글자는 배너 그림을 따른다(예보를 엿보면 머리와 다른 장면일 수 있다).
   const bannerInk = sceneInk(weatherBackgroundKind);
   // 먼지 효과는 지금 측정값 기준이라 다른 시간을 골라 보면 끈다.
-  const bannerHazy = !peekForecast && isDustHazy(currentPm10, currentPm25);
+  const bannerHazy = !peekForecast && isDustHazy(currentPm10, currentPm25, whoDust);
   // 시간별 예보 줄: 칸을 누르면 그 시간을 고릅니다. 줄은 원래대로 맨 왼쪽부터 시작합니다.
   const shownForecastIndex = selectedForecastIndex >= 0 ? selectedForecastIndex : nowForecastIndex;
   const selectForecastIndex = (index: number) => {

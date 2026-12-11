@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
 import { COPY } from '../constants/copy';
+import { badAirAbove } from '../features/airQuality/airQualityGrade';
 
 export type CalendarNotificationRisk = {
   pm10?: number;
@@ -160,7 +161,7 @@ function withTemperature(body: string, risk?: CalendarNotificationRisk) {
   return temperatureText ? `${body}\n${temperatureText}` : body;
 }
 
-function leadNotificationBody(risk?: CalendarNotificationRisk) {
+function leadNotificationBody(risk?: CalendarNotificationRisk, whoDust = false) {
   const topRisk = notificationRiskKinds(risk)[0];
   if (topRisk === 'coldSnow') {
     const body = isSnowExpectedForNotification(risk)
@@ -173,7 +174,7 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`, risk);
   if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
-  const body = pm10 !== null && pm10 > 80
+  const body = pm10 !== null && pm10 > badAirAbove('pm10', whoDust)
     ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.`
     : COPY.fine;
   return withTemperature(body, risk);
@@ -232,7 +233,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
   });
 }
 
-export async function scheduleCalendarEventNotifications(event: CalendarEvent, risk?: CalendarNotificationRisk) {
+export async function scheduleCalendarEventNotifications(event: CalendarEvent, risk?: CalendarNotificationRisk, whoDust = false) {
   if (IS_EXPO_GO) return [];
 
   const eventStart = eventStartDate(event);
@@ -245,7 +246,7 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
     const triggerDate = isLeadTimeAlreadyPast ? eventStart : requestedTriggerDate;
     const isForecastStaleAtTrigger = triggerDate.getTime() - Date.now() > FRESH_FORECAST_WINDOW_MS;
     const notificationId = await scheduleLocalNotification({
-      body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk),
+      body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk, whoDust),
       date: triggerDate,
       event,
       title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${isLeadTimeAlreadyPast

@@ -50,6 +50,7 @@ export async function refreshCalendarRemindersInBackground() {
       hourlyItems: dust?.hourlyItems,
       prediction: dust?.prediction,
       sensitiveMode: state.outfitSettings.sensitiveMode,
+      whoDust: state.outfitSettings.whoDustStandard,
       todayDateLabel: today,
       weather: weather?.weather,
       weatherHourlyItems: weather?.hourlyItems,

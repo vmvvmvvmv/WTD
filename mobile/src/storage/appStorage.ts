@@ -287,6 +287,7 @@ export async function loadStoredAppState(): Promise<StoredAppState> {
       figure: parsed.figure === 'female' ? 'female' : 'male',
       sensitiveMode: parsed.sensitiveMode === true,
       sensitivity: ['cold', 'normal', 'hot'].includes(parsed.sensitivity ?? '') ? parsed.sensitivity as OutfitSettings['sensitivity'] : 'normal',
+      whoDustStandard: parsed.whoDustStandard === true,
     };
   } catch {
     outfitSettings = DEFAULT_OUTFIT_SETTINGS;

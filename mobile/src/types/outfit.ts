@@ -9,6 +9,8 @@ export type OutfitSettings = {
   // 같은 개인 설정 저장소를 쓰려고 옷차림 설정에 함께 둡니다.
   sensitiveMode: boolean;
   sensitivity: OutfitSensitivity;
+  // 켜면 앱이 미세먼지 좋음·보통·나쁨을 WHO 기준으로 나눕니다(끄면 환경공단). 지도 색·서버 알림은 그대로.
+  whoDustStandard: boolean;
 };
 
 // 서버 옷차림 추천 응답(단기예보 기반 규칙).

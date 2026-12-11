@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 
 import type { AccentPalette } from './appTheme';
+import { badAirAbove } from '../features/airQuality/airQualityGrade';
 
 import { WIDGET_TEXT, widgetBackground, type WidgetBackground } from '../widget/widgetSummary';
 
@@ -44,7 +45,7 @@ export function sceneInk(scene: WeatherScene): SceneInk {
 export const SceneInkContext = createContext<SceneInk>(sceneInk('night'));
 export const useSceneInk = () => useContext(SceneInkContext);
 
-// 미세먼지 '나쁨' 이상(PM10 81 이상 또는 PM2.5 36 이상)이면 배너에 뿌연 먼지 효과를 덮는다.
-export function isDustHazy(pm10?: number, pm25?: number) {
-  return (pm10 !== undefined && pm10 > 80) || (pm25 !== undefined && pm25 > 35);
+// 미세먼지 '나쁨' 이상(환경공단 PM10 81·PM2.5 36 이상, WHO 51·26 이상)이면 배너에 뿌연 먼지 효과를 덮는다.
+export function isDustHazy(pm10?: number, pm25?: number, whoDust = false) {
+  return (pm10 !== undefined && pm10 > badAirAbove('pm10', whoDust)) || (pm25 !== undefined && pm25 > badAirAbove('pm25', whoDust));
 }

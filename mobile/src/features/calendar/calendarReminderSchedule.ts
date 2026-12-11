@@ -30,7 +30,7 @@ export function syncCalendarReminders({ events, forecast, isCurrent = () => true
       cancel: cancelCalendarEventNotifications,
       isCurrent,
       save: saveCalendarNotificationIds,
-      schedule: (event) => scheduleCalendarEventNotifications(event, riskByEvent?.[event.id]),
+      schedule: (event) => scheduleCalendarEventNotifications(event, riskByEvent?.[event.id], forecast.whoDust),
     });
     if (isCurrent()) await cancelCalendarNotificationsExcept(await loadCalendarNotificationIds());
   });

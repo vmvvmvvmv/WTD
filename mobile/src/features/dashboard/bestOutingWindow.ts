@@ -1,5 +1,5 @@
 import type { HourlyDustItem } from '../../types/dust';
-import { getAirQualityMeta } from '../airQuality/airQualityGrade';
+import { airQualityThresholds, getAirQualityMeta } from '../airQuality/airQualityGrade';
 import type { WeatherHourlyItem } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { calculateOutingIndex, isRainyWeather, isThunderWeather } from '../outing/outingIndex';
@@ -30,15 +30,18 @@ function dateOf(item: { date?: string; measuredAt?: string }) {
 
 // 오늘 남은 시간 중 외출 지수가 가장 좋은 연속 2시간(없으면 1시간)을 고릅니다.
 // 민감군이면 미세먼지 '보통'(30 초과)인 시간도 좋은 시간에서 뺍니다.
-export function findBestOutingWindow({ dustItems, fallbackPm10, nowHour, sensitive = false, todayDateLabel, weatherItems }: {
+export function findBestOutingWindow({ dustItems, fallbackPm10, nowHour, sensitive = false, todayDateLabel, weatherItems, whoDust = false }: {
   dustItems: HourlyDustItem[];
   fallbackPm10?: number;
   nowHour: number;
   sensitive?: boolean;
   todayDateLabel: string;
   weatherItems: WeatherHourlyItem[];
+  whoDust?: boolean;
 }): BestOutingWindow | null {
-  const dustLimit = sensitive ? 30 : 80;
+  // 민감군은 '좋음'까지, 아니면 '보통'까지(환경공단 30·80, WHO 30·50).
+  const [dustGoodMax, dustModerateMax] = airQualityThresholds('pm10', whoDust);
+  const dustLimit = sensitive ? dustGoodMax : dustModerateMax;
   const dustByHour = new Map<number, number>();
   dustItems.forEach((item) => {
     const hour = hourOf(item);
@@ -85,14 +88,14 @@ export function findBestOutingWindow({ dustItems, fallbackPm10, nowHour, sensiti
 }
 
 // 등급 이름은 대기질 등급 표 하나를 쓴다(따로 두면 '매우나쁨'·'매우 나쁨'처럼 갈라짐).
-export function dustGradeLabel(pm10?: number) {
-  return pm10 === undefined ? undefined : getAirQualityMeta('pm10', pm10).label;
+export function dustGradeLabel(pm10?: number, whoDust = false) {
+  return pm10 === undefined ? undefined : getAirQualityMeta('pm10', pm10, whoDust).label;
 }
 
-export function bestOutingWindowText(window: BestOutingWindow) {
+export function bestOutingWindowText(window: BestOutingWindow, whoDust = false) {
   const details = [
     window.weatherLabel,
-    window.pm10 === undefined ? undefined : `미세먼지 ${dustGradeLabel(window.pm10)}`,
+    window.pm10 === undefined ? undefined : `미세먼지 ${dustGradeLabel(window.pm10, whoDust)}`,
     window.temperature === undefined ? undefined : `${Math.round(window.temperature)}°`,
   ].filter(Boolean).join(' · ');
   return { details, time: `${window.startHour}~${window.endHour}시` };

@@ -180,6 +180,7 @@ export function AppContent() {
     prediction,
     sensitiveMode: outfitSettings.sensitiveMode,
     todayDateLabel,
+    whoDust: outfitSettings.whoDustStandard,
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
@@ -220,8 +221,11 @@ export function AppContent() {
     activeTab, findStationForRegion, gpsRegion, mapMarkerMode, selectedRegion,
   });
 
+  const refreshWidgetAfterOutfitSaveRef = useRef(false);
   const updateOutfitSetting = <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => {
     setOutfitSettings((current) => ({ ...current, [key]: value }));
+    // WHO 기준은 위젯 등급에도 쓰여서, 저장이 끝나면 위젯을 바로 다시 그린다(30분 갱신을 기다리지 않게).
+    if (key === 'whoDustStandard') refreshWidgetAfterOutfitSaveRef.current = true;
   };
 
   const closeHomeRegionPanels = () => {
@@ -326,7 +330,10 @@ export function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (hasLoadedRegionStore) saveOutfitSettings(outfitSettings);
+    if (!hasLoadedRegionStore) return;
+    const refreshAfterSave = refreshWidgetAfterOutfitSaveRef.current;
+    refreshWidgetAfterOutfitSaveRef.current = false;
+    void saveOutfitSettings(outfitSettings).then(() => { if (refreshAfterSave) void refreshWidget(); });
   }, [hasLoadedRegionStore, outfitSettings]);
 
   // 저장값을 불러온 뒤 한 번, 현재 위치 기준 지역을 찾습니다.
@@ -508,6 +515,7 @@ export function AppContent() {
               themeColor={topThemeColor}
               outfitFigure={outfitSettings.figure}
               sensitiveMode={outfitSettings.sensitiveMode}
+              whoDust={outfitSettings.whoDustStandard}
               outfitSensitivity={outfitSettings.sensitivity}
               prediction={prediction}
               todayDateLabel={todayDateLabel}
@@ -622,6 +630,7 @@ export function AppContent() {
             outfitFigure={outfitSettings.figure}
             outfitSensitivity={outfitSettings.sensitivity}
             sensitiveMode={outfitSettings.sensitiveMode}
+            whoDust={outfitSettings.whoDustStandard}
             mapPreviewUrl={homeMapPreviewUrl}
             hourlyItems={hourlyItems}
             todayDustItems={todayDustItems}

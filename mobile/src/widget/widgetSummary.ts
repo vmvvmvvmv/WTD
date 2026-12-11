@@ -3,6 +3,7 @@ import type { WeatherIconKind } from '../components/shared/WeatherIcon';
 import type { WidgetIconName } from './widgetIcons';
 import type { CalendarEvent } from '../types/calendar';
 import { shortHolidayName } from '../features/calendar/holidayData';
+import { badAirAbove } from '../features/airQuality/airQualityGrade';
 import { buildMonthCells, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
 
 // 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
@@ -53,10 +54,10 @@ export function pickNextEvent(todayEvents: CalendarEvent[], today: string, now: 
 }
 
 // 오른쪽 둘째 줄: "나쁨 · 비 60%" 처럼 판단과 이유 하나.
-export function widgetRiskLine(risk: CalendarRiskResult) {
+export function widgetRiskLine(risk: CalendarRiskResult, whoDust = false) {
   const reason = typeof risk.rainProbability === 'number' && risk.rainProbability >= 30
     ? `비 ${Math.round(risk.rainProbability)}%`
-    : typeof risk.pm10 === 'number' && risk.pm10 > 80 ? '먼지 나쁨' : '';
+    : typeof risk.pm10 === 'number' && risk.pm10 > badAirAbove('pm10', whoDust) ? '먼지 나쁨' : '';
   return reason ? `${risk.badge} · ${reason}` : risk.badge;
 }
 

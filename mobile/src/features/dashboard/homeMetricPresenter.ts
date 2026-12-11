@@ -3,7 +3,7 @@ import type { WeatherState } from '../../types/weather';
 import { semanticColors } from '../../theme/semanticColors';
 import { toNumber } from '../../utils/format';
 import { getWeatherVisualKind } from '../../utils/weather';
-import { getAirQualityMeta } from '../airQuality/airQualityGrade';
+import { airQualityThresholds, getAirQualityMeta } from '../airQuality/airQualityGrade';
 
 export type HomeMetricSlide = {
   comparison: string;
@@ -32,6 +32,8 @@ type BuildHomeMetricSlidesInput = {
   todayDustItems?: HourlyDustItem[];
   todayTemperatures?: number[];
   weather?: WeatherState | null;
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때.
+  whoDust?: boolean;
   yesterdayWeather?: WeatherState | null;
 };
 
@@ -125,7 +127,7 @@ export function rainOutlookText(items: OutlookHour[], now: Date, current?: { lab
   return first ? `${when(first)}쯤부터 ${words(first.label)[1]} 와요` : `${when(ahead[ahead.length - 1])}까지 비·눈 소식이 없어요`;
 }
 
-export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, rainOutlook, todayDateLabel, todayDustItems = [], todayTemperatures = [], weather, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
+export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, rainOutlook, todayDateLabel, todayDustItems = [], todayTemperatures = [], weather, whoDust = false, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
   const yesterdayDate = new Date(`${todayDateLabel}T12:00:00`);
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
   const yesterdayDateKey = [yesterdayDate.getFullYear(), String(yesterdayDate.getMonth() + 1).padStart(2, '0'), String(yesterdayDate.getDate()).padStart(2, '0')].join('');
@@ -137,16 +139,16 @@ export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gau
   const humidity = humidityStatus(weather?.humidity);
   const wind = windStatus(weather?.windSpeed);
   const rain = rainStatus(weather?.rainMm);
-  const pm10 = getAirQualityMeta('pm10', currentPm10);
-  const pm25 = getAirQualityMeta('pm25', currentPm25);
+  const pm10 = getAirQualityMeta('pm10', currentPm10, whoDust);
+  const pm25 = getAirQualityMeta('pm25', currentPm25, whoDust);
   const o3 = getAirQualityMeta('o3', currentO3);
   return [
     { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), gaugeSize, label: '기온', todayRange: todayRangeText(todayTemperatures.map((value) => ({ value })), '°'), progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
     { comparison: yesterdayComparison(weather?.humidity, yesterdayWeather?.humidity, '%p'), gaugeSize, label: '습도', progress: gaugeProgress(weather?.humidity, 100), status: humidity.status, title: '습도', tone: humidity.tone, unit: '%', value: metricValue(weather?.humidity, 0) },
     { comparison: yesterdayComparison(weather?.windSpeed, yesterdayWeather?.windSpeed, 'm/s', 1), gaugeSize, label: '풍속', progress: gaugeProgress(weather?.windSpeed, 20), status: wind.status, title: '풍속', tone: wind.tone, unit: 'm/s', value: metricValue(weather?.windSpeed, 1) },
     { comparison: rainOutlook ?? yesterdayComparison(weather?.rainMm, yesterdayWeather?.rainMm, 'mm', 1), gaugeSize, label: '강수량', progress: gaugeProgress(weather?.rainMm, 20), status: rain.status, title: '강수량', tone: rain.tone, unit: 'mm', value: metricValue(weather?.rainMm, 1) },
-    { comparison: yesterdayComparison(currentPm10, yesterdayPm10, '㎍/m³'), gaugeSize, label: 'PM10', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm10Value'), ''), progress: gaugeProgress(currentPm10, 150), status: pm10.label, title: '미세먼지', tone: pm10.tone, unit: 'µg/m³', value: metricValue(currentPm10, 0) },
-    { comparison: yesterdayComparison(currentPm25, yesterdayPm25, '㎍/m³'), gaugeSize, label: 'PM2.5', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm25Value'), ''), progress: gaugeProgress(currentPm25, 75), status: pm25.label, title: '초미세먼지', tone: pm25.tone, unit: 'µg/m³', value: metricValue(currentPm25, 0) },
+    { comparison: yesterdayComparison(currentPm10, yesterdayPm10, '㎍/m³'), gaugeSize, label: 'PM10', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm10Value'), ''), progress: gaugeProgress(currentPm10, airQualityThresholds('pm10', whoDust)[2]), status: pm10.label, title: '미세먼지', tone: pm10.tone, unit: 'µg/m³', value: metricValue(currentPm10, 0) },
+    { comparison: yesterdayComparison(currentPm25, yesterdayPm25, '㎍/m³'), gaugeSize, label: 'PM2.5', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm25Value'), ''), progress: gaugeProgress(currentPm25, airQualityThresholds('pm25', whoDust)[2]), status: pm25.label, title: '초미세먼지', tone: pm25.tone, unit: 'µg/m³', value: metricValue(currentPm25, 0) },
     { comparison: yesterdayComparison(currentO3, yesterdayO3, 'ppm', 3), gaugeSize, label: 'O3', progress: gaugeProgress(currentO3, 0.15), status: o3.label, title: '오존', tone: o3.tone, unit: 'ppm', value: metricValue(currentO3, 3) },
   ];
 }

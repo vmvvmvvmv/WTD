@@ -101,3 +101,8 @@ test('날씨를 못 받으면 같은 동네의 3시간 안 마지막 값을 그�
   assert.equal(mixed.base.temperature, 9);
   assert.equal(mixed.base.dustLabel, '좋음');
 });
+
+test('WHO 기준이면 먼지 60도 위젯에 나쁨으로 적는다', () => {
+  assert.equal(widgetRiskLine({ badge: '조정', pm10: 60 }), '조정');
+  assert.equal(widgetRiskLine({ badge: '조정', pm10: 60 }, true), '조정 · 먼지 나쁨');
+});

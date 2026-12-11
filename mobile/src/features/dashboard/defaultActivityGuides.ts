@@ -4,6 +4,7 @@ import { toNumber } from '../../utils/format';
 import { isRainyWeather } from '../outing/outingIndex';
 import { type BestOutingWindow, bestOutingWindowText } from './bestOutingWindow';
 import { COPY } from '../../constants/copy';
+import { airQualityThresholds } from '../airQuality/airQualityGrade';
 
 export type DefaultActivityGuide = {
   caution: boolean;
@@ -19,13 +20,14 @@ function hourOf(item: WeatherHourlyItem) {
 }
 
 // 일정이 없는 날, 오늘 남은 날씨로 실외·실내 두 가지 기본 가이드를 만듭니다.
-export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, sensitive = false, todayDateLabel, weatherItems }: {
+export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, sensitive = false, todayDateLabel, weatherItems, whoDust = false }: {
   bestWindow: BestOutingWindow | null;
   currentPm10?: number;
   nowHour: number;
   sensitive?: boolean;
   todayDateLabel: string;
   weatherItems: WeatherHourlyItem[];
+  whoDust?: boolean;
 }): DefaultActivityGuide[] {
   const today = weatherItems
     .map((item) => ({ hour: hourOf(item), item }))
@@ -38,10 +40,11 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
   let rainEnd = rainHours[0];
   while (rainEnd !== undefined && rainHours.includes(rainEnd + 1)) rainEnd += 1;
   const rainRange = rainHours.length ? `${rainHours[0]}~${rainEnd + 1}시` : '';
-  const badDust = typeof currentPm10 === 'number' && currentPm10 > (sensitive ? 30 : 80);
-  const cleanAir = typeof currentPm10 === 'number' && currentPm10 <= 30;
+  const [dustGoodMax, dustModerateMax] = airQualityThresholds('pm10', whoDust);
+  const badDust = typeof currentPm10 === 'number' && currentPm10 > (sensitive ? dustGoodMax : dustModerateMax);
+  const cleanAir = typeof currentPm10 === 'number' && currentPm10 <= dustGoodMax;
 
-  const best = bestWindow ? bestOutingWindowText(bestWindow) : null;
+  const best = bestWindow ? bestOutingWindowText(bestWindow, whoDust) : null;
   const outdoor: DefaultActivityGuide = best
     ? { caution: false, detail: `${best.time}가 가장 좋아요${best.details ? ` · ${best.details}` : ''}`, icon: 'activityOutdoor', key: 'outdoor', title: '산책·야외 활동' }
     : rainRange

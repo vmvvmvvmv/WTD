@@ -80,12 +80,14 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
   const weather = weatherData?.weather;
 
   const event = pickNextEvent(state.calendarEvents.filter((item) => isDateInEventRange(today, item)), today, now);
+  const whoDust = state.outfitSettings.whoDustStandard;
   // 앱 일정 화면과 같은 판단(현재 지역 기준)을 쓴다. 장소별 예보까지는 받지 않는다.
   const risk = event && evaluateCalendarEventRisk(event, {
     currentPm10: dustValue,
     todayDateLabel: today,
     weather,
     weatherItems: weatherData?.hourlyItems,
+    whoDust,
   });
   const kind = weatherIconKind(weather?.label, weather?.windSpeed);
   const daily: DailyWeather = dailyWeatherByDate({
@@ -96,10 +98,10 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
   const background = widgetBackground(kind, now.getHours());
   const base: Omit<WidgetData, 'month'> = {
     background,
-    dustLabel: getAirQualityMeta('pm10', dustValue).label,
+    dustLabel: getAirQualityMeta('pm10', dustValue, whoDust).label,
     nextEvent: event && risk ? {
       riskIcon: widgetRiskIcon(risk),
-      riskLine: widgetRiskLine(risk),
+      riskLine: widgetRiskLine(risk, whoDust),
       suggestionLine: widgetSuggestionLine(risk),
       time: event.time,
       title: event.title,

@@ -46,4 +46,5 @@ export const DEFAULT_OUTFIT_SETTINGS: OutfitSettings = {
   figure: 'male',
   sensitiveMode: false,
   sensitivity: 'normal',
+  whoDustStandard: false,
 };
