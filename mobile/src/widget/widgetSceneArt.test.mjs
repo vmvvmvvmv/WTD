@@ -20,3 +20,11 @@ test('그림은 위젯 크기 그대로 그리고, 같은 크기면 늘 같은 �
     assert.equal(svg, widgetSceneArt(scene, 175, 354, 22));
   }
 });
+
+test('흰색 테마용 옅은 그림: 하늘 번짐 없이 같은 자리에 흰 바탕에서 보이는 옅은 색으로 그린다', () => {
+  const sky = widgetSceneArt('cloudy', 175, 228, 22);
+  const light = widgetSceneArt('cloudy', 175, 228, 22, true);
+  assert.ok(sky.includes('url(#glow)') && !light.includes('url(#glow)'));
+  assert.deepEqual(radii(light), radii(sky));
+  assert.match(light, /<g fill="#DCE7F5" opacity="1">/);
+});

@@ -363,10 +363,12 @@ function Widget({ data, height, name, width }: { data: WidgetData | null; height
   const text = scene ? WIDGET_TEXT[scene] : PLAIN_TEXT[look.theme as 'dark' | 'light'];
   // 하늘색(흰색·검은색) 판에 투명도를 주고, 날씨 색이면 그 위에 그림(해·구름 등)을 올린다. 투명도를 줘도 그림은 남는다.
   const plate = scene ? WEATHER_SCENE_COLORS[scene] : MONTH_THEMES[look.theme as 'dark' | 'light'].bg;
+  // 흰색은 지금 날씨 그림을 옅게 깐다(흰 바탕만이면 심심해서). 검은색은 그림 없이.
+  const art = scene ? widgetSceneArt(scene, width, height, RADIUS) : look.theme === 'light' ? widgetSceneArt(background, width, height, RADIUS, true) : '';
   return (
     <OverlapWidget clickAction="OPEN_APP" style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
       <FlexWidget style={{ backgroundColor: rgba(plate, (100 - look.opacity) / 100), borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
-      {scene ? <SvgWidget style={{ height, width }} svg={widgetSceneArt(scene, width, height, RADIUS)} /> : null}
+      {art ? <SvgWidget style={{ height, width }} svg={art} /> : null}
       {data
         ? <Layout data={data} text={text} />
         : (

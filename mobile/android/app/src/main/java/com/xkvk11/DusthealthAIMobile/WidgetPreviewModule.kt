@@ -3,6 +3,7 @@ package com.xkvk11.DusthealthAIMobile
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.RemoteViews
 import com.facebook.react.ReactPackage
@@ -23,7 +24,10 @@ class WidgetPreviewModule(private val context: ReactApplicationContext) : ReactC
   fun setScene(scene: String, promise: Promise) {
     if (Build.VERSION.SDK_INT < 35) return promise.resolve(false)
     val prefs = context.getSharedPreferences("widget_preview", 0)
-    if (prefs.getString("scene", null) == scene) return promise.resolve(true)
+    // 앱을 새로 깔면 그림의 리소스 번호가 바뀔 수 있어, 날씨가 같아도 설치마다 한 번은 다시 넣는다.
+    val installed = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).lastUpdateTime
+    val key = "$scene@$installed"
+    if (prefs.getString("scene", null) == key) return promise.resolve(true)
     val suffix = scene.replace(Regex("([A-Z])")) { "_" + it.value.lowercase() }
     val manager = AppWidgetManager.getInstance(context)
     var allSet = true
@@ -37,7 +41,7 @@ class WidgetPreviewModule(private val context: ReactApplicationContext) : ReactC
         manager.setWidgetPreview(provider, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, views) && allSet
       } catch (e: Exception) { false }
     }
-    if (allSet) prefs.edit().putString("scene", scene).apply()
+    if (allSet) prefs.edit().putString("scene", key).apply()
     promise.resolve(allSet)
   }
 }

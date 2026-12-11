@@ -14,6 +14,20 @@ const SCENES: Record<WidgetBackground, { bands: Band[]; glow?: [color: string, o
   rain: { bands: [['#5E9EFF', 0.07, 0.64], ['#5A9BFF', 0.26, 0.76]] },
   snow: { bands: [['#EBF4FF', 0.39, 0.5], ['#F9FDFF', 0.71, 0.68]], glow: ['#F6FAFF', 0.25] },
 };
+// 흰색 테마에 옅게 깔 때의 구름 띠 색(흰 바탕에서도 보이게 불투명, 띠마다 한 색).
+const LIGHT_BANDS: Record<WidgetBackground, string[]> = {
+  clear: ['#EEF4E8', '#E4EEDC'],
+  cloudy: ['#EEF3FA', '#E5EDF8', '#DCE7F5'],
+  night: ['#EAEDF5', '#E0E5F0'],
+  nightCloudy: ['#EAEDF5', '#E0E5F0'],
+  rain: ['#E8EEF7', '#DCE5F2'],
+  snow: ['#EEF2F8', '#E3EAF4'],
+};
+// 해·달·별·빗줄기·눈·떠 있는 구름 색: 날씨 색 바탕(sky)과 흰 바탕(light).
+const INK = {
+  light: { cloud: '#E2E8F1', cloudOpacity: 1, moon: '#F3D27E', rain: '#B9CBE4', snow: '#C9D7E8', snowOpacity: 1, star: '#EBD9A6', sun: '#FFE7A0' },
+  sky: { cloud: '#C9D7FF', cloudOpacity: 0.17, moon: '#FFE7A3', rain: '#91B4EE', snow: '#FFFFFF', snowOpacity: 0.9, star: '#FFE7A3', sun: '#FFD25E' },
+};
 // 반지름 1인 초승달(오른쪽 위를 베어 낸 달).
 const CRESCENT = 'M0.907 0.422A1 1 0 1 1 0.002-1A0.85 0.85 0 0 0 0.907 0.422Z';
 
@@ -44,11 +58,12 @@ const puff = (x: number, y: number, w: number) =>
   circle(x - 0.22 * w, y, 0.2 * w) + circle(x + 0.02 * w, y - 0.1 * w, 0.27 * w) + circle(x + 0.26 * w, y + 0.02 * w, 0.18 * w)
   + `<rect x="${n(x - 0.22 * w)}" y="${n(y)}" width="${n(0.48 * w)}" height="${n(0.2 * w)}"/>`;
 
-function extras(scene: WidgetBackground, width: number, height: number, k: number) {
+function extras(scene: WidgetBackground, width: number, height: number, k: number, light: boolean) {
+  const ink = light ? INK.light : INK.sky;
   const short = Math.min(width, height);
   if (scene === 'clear') {
     const r = 0.3 * short;
-    return `<circle cx="${n(width - 0.62 * r)}" cy="${n(0.3 * r)}" r="${n(r)}" fill="#FFD25E"/>`;
+    return `<circle cx="${n(width - 0.62 * r)}" cy="${n(0.3 * r)}" r="${n(r)}" fill="${ink.sun}"/>`;
   }
   if (scene === 'night') {
     const r = 0.105 * short;
@@ -56,33 +71,36 @@ function extras(scene: WidgetBackground, width: number, height: number, k: numbe
     const wide = width > height * 1.3;
     const cx = wide ? 0.49 * width : width - 1.6 * r;
     const cy = (wide ? 0.2 : 0.27) * Math.min(height, 228);
-    return `<g fill="#FFE7A3">${scatter(width, 0.6 * height, 1500, 11, (x, y, t) => circle(x, y, 0.8 + t))}</g>`
-      + `<circle cx="${n(cx + 0.55 * r)}" cy="${n(cy - 0.35 * r)}" r="${n(0.85 * r)}" fill="#489FFF" opacity="0.14"/>`
-      + `<path d="${CRESCENT}" fill="#FFE7A3" transform="translate(${n(cx)} ${n(cy)}) scale(${n(r)})"/>`;
+    return `<g fill="${ink.star}">${scatter(width, 0.6 * height, 1500, 11, (x, y, t) => circle(x, y, 0.8 + t))}</g>`
+      + (light ? '' : `<circle cx="${n(cx + 0.55 * r)}" cy="${n(cy - 0.35 * r)}" r="${n(0.85 * r)}" fill="#489FFF" opacity="0.14"/>`)
+      + `<path d="${CRESCENT}" fill="${ink.moon}" transform="translate(${n(cx)} ${n(cy)}) scale(${n(r)})"/>`;
   }
   if (scene === 'nightCloudy') {
     const count = Math.max(2, Math.round(width / 120));
     const clouds = Array.from({ length: count }, (_, i) => puff((i + 0.5 + 0.3 * (rand(21 + i) - 0.5)) * (width / count), (0.14 + 0.22 * rand(31 + i)) * height, 74 * k)).join('');
-    return `<g fill="#C9D7FF" opacity="0.17">${clouds}</g>`;
+    return `<g fill="${ink.cloud}" opacity="${ink.cloudOpacity}">${clouds}</g>`;
   }
   if (scene === 'rain') {
-    return `<g stroke="#91B4EE" stroke-linecap="round" stroke-opacity="0.62" stroke-width="1.3">${scatter(width, 0.7 * height, 900, 41, (x, y) => `<path d="M${n(x + 2)} ${n(y)}l-4 11"/>`)}</g>`;
+    return `<g stroke="${ink.rain}" stroke-linecap="round" stroke-opacity="0.62" stroke-width="1.3">${scatter(width, 0.7 * height, 900, 41, (x, y) => `<path d="M${n(x + 2)} ${n(y)}l-4 11"/>`)}</g>`;
   }
   return '';
 }
 
-export function widgetSceneArt(scene: WidgetBackground, width: number, height: number, radius: number) {
-  const { bands, glow } = SCENES[scene];
+// light: 흰색 테마에 지금 날씨를 옅게 깔 때(하늘 번짐 없이 흰 바탕에서 보이는 옅은 색으로).
+export function widgetSceneArt(scene: WidgetBackground, width: number, height: number, radius: number, light = false) {
+  const { bands } = SCENES[scene];
+  const glow = light ? undefined : SCENES[scene].glow;
   // 구름 혹 크기는 높이로만 정한다(4×1처럼 낮으면 작게, 좁은 위젯도 같은 크기).
   const k = Math.min(1, height / 228);
   const sky = glow
     ? `<linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${glow[0]}" stop-opacity="0"/><stop offset="0.5" stop-color="${glow[0]}" stop-opacity="${glow[1]}"/></linearGradient>`
     : '';
-  const snow = scene === 'snow' ? `<g fill="#FFFFFF" opacity="0.9">${scatter(width, height, 1700, 51, (x, y, t) => circle(x, y, 1.2 + 1.2 * t))}</g>` : '';
+  const ink = light ? INK.light : INK.sky;
+  const snow = scene === 'snow' ? `<g fill="${ink.snow}" opacity="${ink.snowOpacity}">${scatter(width, height, 1700, 51, (x, y, t) => circle(x, y, 1.2 + 1.2 * t))}</g>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
     + `<defs><clipPath id="round"><rect width="${width}" height="${height}" rx="${radius}"/></clipPath>${sky}</defs>`
     + `<g clip-path="url(#round)">${glow ? `<rect width="${width}" height="${height}" fill="url(#glow)"/>` : ''}`
-    + extras(scene, width, height, k)
-    + bands.map((item, index) => band(width, height, item, 30 * k, 7 + index * 13)).join('')
+    + extras(scene, width, height, k, light)
+    + bands.map((item, index) => band(width, height, light ? [LIGHT_BANDS[scene][index], 1, item[2]] : item, 30 * k, 7 + index * 13)).join('')
     + `${snow}</g></svg>`;
 }
