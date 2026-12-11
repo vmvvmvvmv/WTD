@@ -124,7 +124,9 @@ const appStyles = StyleSheet.create({
   homeForecastDay: { alignItems: 'center', borderRadius: 14, flex: 1, gap: 5, minWidth: 0, paddingHorizontal: 2, paddingVertical: 9 },
   homeForecastDaySelected: { backgroundColor: '#EAF3FF' },
   homeForecastDayTitle: { color: textColors.secondary, fontSize: 12, fontWeight: '700' },
-  homeForecastDayTemp: { color: textColors.heading, fontSize: 11, fontWeight: '700' },
+  homeForecastDayTemp: { color: textColors.heading, flexShrink: 1, fontSize: 11, fontWeight: '700' },
+  // 글자를 크게 키운 폰에서도 칸 밖으로 넘치지 않고 숫자가 '…'로 줄게.
+  homeForecastDayTempRow: { alignItems: 'center', flexDirection: 'row', gap: 3, maxWidth: '100%' },
   homeHeroBannerForecastContent: { gap: 4, paddingLeft: 2, paddingRight: 16 },
   homeHeroBannerForecastItem: { alignItems: 'center', gap: 4, paddingHorizontal: 2, paddingVertical: 9 },
   homeHeroBannerForecastItemCurrent: { backgroundColor: '#EAF3FF', borderRadius: 14 },

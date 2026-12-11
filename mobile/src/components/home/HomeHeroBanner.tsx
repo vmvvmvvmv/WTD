@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
 import type { HourlyDustItem, PastDustItem } from '../../types/dust';
@@ -333,7 +334,7 @@ export function HomeHeroBanner({
                     const maximum = day.temperatures.length ? Math.round(Math.max(...day.temperatures)) : null;
                     return (
                       <Pressable
-                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? COPY.noForecastLabel}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
+                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? COPY.noForecastLabel}${minimum === null ? '' : `, 최저 ${minimum}도, 최고 ${maximum}도`}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
                         accessibilityRole="button"
                         accessibilityState={{ expanded }}
                         key={day.date}
@@ -348,7 +349,15 @@ export function HomeHeroBanner({
                         {day.summary
                           ? <DayWeatherIcon main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
                           : <DoodleIcon name="time-outline" size={23} />}
-                        <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? COPY.noForecastLabel : `${minimum}° / ${maximum}°`}</Text>
+                        {minimum === null || maximum === null
+                          ? <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{COPY.noForecastLabel}</Text>
+                          : (
+                            <View style={styles.homeForecastDayTempRow}>
+                              <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{`${minimum}°`}</Text>
+                              <TemperatureLine id={day.date} max={maximum} min={minimum} />
+                              <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{`${maximum}°`}</Text>
+                            </View>
+                          )}
                       </Pressable>
                     );
                   })}
@@ -427,5 +436,26 @@ function DayWeatherIcon({ main, precipitation, size }: { main: WeatherIconKind; 
         <WeatherIcon kind={precipitation} size={badge} />
       </View>
     </View>
+  );
+}
+
+// 날짜 칸 최저~최고 사이의 기온 선. 0°(파랑)·16°(초록)·27°(주황)·33°(빨강)으로 칠한 고정 색 띠에서
+// 그날 구간만 잘라 보여 줘서, 추운 날은 파란 쪽·더운 날은 빨간 쪽 색이 된다(체감 낱말 추움·선선함·따뜻함·매우 더움 기준).
+const TEMPERATURE_LINE_WIDTH = 14;
+function TemperatureLine({ id, max, min }: { id: string; max: number; min: number }) {
+  const range = Math.max(max - min, 1);
+  const x = (temperature: number) => ((temperature - min) / range) * TEMPERATURE_LINE_WIDTH;
+  return (
+    <Svg height={3} width={TEMPERATURE_LINE_WIDTH}>
+      <Defs>
+        <LinearGradient gradientUnits="userSpaceOnUse" id={`temperature-${id}`} x1={x(0)} x2={x(33)} y1={0} y2={0}>
+          <Stop offset={0} stopColor="#3E63E6" />
+          <Stop offset={16 / 33} stopColor="#2F9B69" />
+          <Stop offset={27 / 33} stopColor="#E18B2D" />
+          <Stop offset={1} stopColor="#E05263" />
+        </LinearGradient>
+      </Defs>
+      <Rect fill={`url(#temperature-${id})`} height={3} rx={1.5} width={TEMPERATURE_LINE_WIDTH} />
+    </Svg>
   );
 }
