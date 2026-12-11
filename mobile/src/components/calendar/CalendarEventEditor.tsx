@@ -13,7 +13,8 @@ import { isLandmarkPlace } from '../../features/region/regionPlaceSearch';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
-import { compareDateTime, dayLabel, formatDate, parseDateParts } from './calendarUtils';
+import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel } from './calendarUtils';
+import { dailyPrecipitationIndicator, type CalendarDailyWeather } from './calendarWeatherRisk';
 import type { CalendarLocationCandidate } from './calendarLocation';
 import type { CalendarRepeatMode } from './calendarRepeat';
 import { ActivityTypeSelector, type CalendarActivityInput } from './editor/ActivityTypeSelector';
@@ -43,6 +44,9 @@ const defaultActivityGuides: Record<CalendarActivityInput, { desc: string; icon:
 
 type Props = {
   activityInput: CalendarActivityInput;
+  // 홈 지역 날짜별 날씨. 야외 일정에서 맑은 날 후보와 시작일 비 예보를 보여 줄 때 쓴다.
+  // shortcut: 다른 지역 장소를 골라도 홈 지역 예보 기준, 장소별로 하려면 초안 장소로 예보를 받아 넘기기.
+  dailyWeatherByDate?: Record<string, CalendarDailyWeather | undefined>;
   endDate: string;
   endTime: string;
   isRepeatLocked?: boolean;
@@ -92,6 +96,7 @@ function isCloseNameMatch(label: string, query: string) {
 
 export function CalendarEventEditor({
   activityInput,
+  dailyWeatherByDate,
   endDate,
   endTime,
   isRepeatLocked = false,
@@ -171,6 +176,18 @@ export function CalendarEventEditor({
       onChangeRepeatEndDate(formatDate(parseDateParts(startDate).year, parseDateParts(startDate).month, parseDateParts(startDate).day));
     }
   }, [onChangeRepeatEndDate, repeatEndDate, startDate]);
+
+  // 야외 일정이면 예보가 있는 날 중 맑은 날을 4개까지 보여 주고, 시작일에 비·눈이 오면 그 시간을 알려 줍니다.
+  const isOutdoor = activityInput === 'outdoor';
+  const clearDates = isOutdoor ? clearDays(dailyWeatherByDate) : [];
+  const startDateRain = isOutdoor ? dailyPrecipitationIndicator(dailyWeatherByDate?.[startDate])?.label : undefined;
+  // 맑은 날을 누르면 시각과 일정 길이는 그대로 두고 날짜만 옮깁니다.
+  const moveToDate = (date: string) => {
+    const end = endAfterMove(date, startDate, startTime, endDate, endTime);
+    onChangeStartDate(date);
+    onChangeEndDate(end.date);
+    onChangeEndTime(end.time);
+  };
 
   // accent: 지도 안 검색 번호 표시를 지금 장면 강조색으로.
   const mapPickerSource = mapPickerUrl ? `${mapPickerUrl}${mapPickerUrl.includes('?') ? '&' : '?'}picker=1&accent=${encodeURIComponent(accentTone)}` : '';
@@ -413,7 +430,28 @@ export function CalendarEventEditor({
               </View>
               <View style={styles.calendarDefaultGuideTextGroup}>
                 <Text style={styles.calendarDefaultGuideTitle}>{defaultActivityGuides[activityInput].title}</Text>
-                <Text style={styles.calendarDefaultGuideDesc}>{defaultActivityGuides[activityInput].desc}</Text>
+                <Text style={styles.calendarDefaultGuideDesc}>
+                  {startDateRain ? `${shortDayLabel(startDate)} ${startDateRain}` : defaultActivityGuides[activityInput].desc}
+                </Text>
+                {clearDates.length > 0 && (
+                  <View style={styles.calendarClearDays}>
+                    <Text style={styles.calendarClearDaysLabel}>맑은 날</Text>
+                    {clearDates.map((date) => (
+                      <Pressable
+                        accessibilityLabel={`${dayLabel(date)}로 날짜 옮기기`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: date === startDate }}
+                        hitSlop={10}
+                        key={date}
+                        onPress={() => moveToDate(date)}
+                      >
+                        <Text style={[styles.calendarClearDay, { color: accentTone }, date === startDate && styles.calendarClearDaySelected]}>
+                          {shortDayLabel(date)}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
               </View>
             </View>
             <View style={styles.calendarSheetDivider} />

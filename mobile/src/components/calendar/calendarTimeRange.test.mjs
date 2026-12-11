@@ -38,3 +38,22 @@ test('기본 종료 시각은 자정을 넘으면 그날 23:59로 자른다', as
   assert.deepEqual(addMinutesWithinDay('2026-10-10', '23:00', 60), { date: '2026-10-10', time: '23:59' });
   assert.deepEqual(addMinutesWithinDay('2026-10-10', '14:00', 60), { date: '2026-10-10', time: '15:00' });
 });
+
+test('맑은 날로 옮기면 시각과 일정 길이는 그대로, 자정을 넘는 일정도 다음 날로 이어진다', async () => {
+  const { endAfterMove } = await import('./calendarUtils.ts');
+  assert.deepEqual(endAfterMove('2026-12-21', '2026-12-13', '15:00', '2026-12-13', '17:30'), { date: '2026-12-21', time: '17:30' });
+  assert.deepEqual(endAfterMove('2026-12-21', '2026-12-13', '23:00', '2026-12-14', '01:00'), { date: '2026-12-22', time: '01:00' });
+  // 길이가 0이면 1시간으로 본다.
+  assert.deepEqual(endAfterMove('2026-12-21', '2026-12-13', '15:00', '2026-12-13', '15:00'), { date: '2026-12-21', time: '16:00' });
+});
+
+test('맑은 날 후보는 맑음·구름 조금만 가까운 순으로 4개까지, 짧은 날짜 이름은 14일(월)', async () => {
+  const { clearDays, shortDayLabel } = await import('./calendarUtils.ts');
+  const byDate = {
+    '2026-12-20': { kind: 'clear' }, '2026-12-13': { kind: 'rain', time: '19~24시' }, '2026-12-12': { kind: 'partlyCloudy' },
+    '2026-12-14': { kind: 'cloudy' }, '2026-12-15': { kind: 'clear' }, '2026-12-16': { kind: 'clear' }, '2026-12-18': { kind: 'clear' },
+  };
+  assert.deepEqual(clearDays(byDate), ['2026-12-12', '2026-12-15', '2026-12-16', '2026-12-18']);
+  assert.deepEqual(clearDays(undefined), []);
+  assert.equal(shortDayLabel('2026-12-14'), '14일(월)');
+});

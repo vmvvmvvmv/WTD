@@ -517,6 +517,7 @@ export function CalendarPanel({
 
       <CalendarEventEditor
         activityInput={draft.activityInput}
+        dailyWeatherByDate={dailyWeatherByDate}
         endDate={draft.endDate}
         endTime={draft.endTime}
         isRepeatLocked={draft.isRepeatLocked}
