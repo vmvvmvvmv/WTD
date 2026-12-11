@@ -161,6 +161,13 @@ export function endAfterMove(date: string, startDate: string, startTime: string,
   return addMinutesToDateTime(date, startTime, duration > 0 ? duration : 60);
 }
 
+// 매주 반복에 요일이 하나뿐이면 옮긴 날의 요일로(안 바꾸면 옮긴 날엔 일정이 안 생김). 여러 요일이면 그대로.
+export function weekdaysAfterMove(date: string, weekdays: number[]) {
+  if (weekdays.length !== 1) return weekdays;
+  const { day, month, year } = parseDateParts(date);
+  return [new Date(year, month, day).getDay()];
+}
+
 // 날짜별 날씨에서 맑은 날(맑음·구름 조금)만 가까운 순으로. 야외 일정 입력 창의 날짜 후보로 쓴다.
 export function clearDays(byDate: Record<string, CalendarDailyWeather | undefined> = {}, limit = 4) {
   return Object.keys(byDate).filter((date) => byDate[date]?.kind === 'clear' || byDate[date]?.kind === 'partlyCloudy').sort().slice(0, limit);

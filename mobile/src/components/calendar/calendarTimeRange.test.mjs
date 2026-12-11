@@ -47,6 +47,13 @@ test('맑은 날로 옮기면 시각과 일정 길이는 그대로, 자정을 �
   assert.deepEqual(endAfterMove('2026-12-21', '2026-12-13', '15:00', '2026-12-13', '15:00'), { date: '2026-12-21', time: '16:00' });
 });
 
+test('맑은 날로 옮기면 매주 반복 요일은 하나일 때만 옮긴 날 요일로 바뀐다', async () => {
+  const { weekdaysAfterMove } = await import('./calendarUtils.ts');
+  assert.deepEqual(weekdaysAfterMove('2026-12-21', [6]), [1]);
+  const several = [3, 6];
+  assert.equal(weekdaysAfterMove('2026-12-21', several), several);
+});
+
 test('맑은 날 후보는 맑음·구름 조금만 가까운 순으로 4개까지, 짧은 날짜 이름은 14일(월)', async () => {
   const { clearDays, shortDayLabel } = await import('./calendarUtils.ts');
   const byDate = {

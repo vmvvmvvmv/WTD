@@ -13,7 +13,7 @@ import { isLandmarkPlace } from '../../features/region/regionPlaceSearch';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
-import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel } from './calendarUtils';
+import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel, weekdaysAfterMove } from './calendarUtils';
 import { dailyPrecipitationIndicator, type CalendarDailyWeather } from './calendarWeatherRisk';
 import type { CalendarLocationCandidate } from './calendarLocation';
 import type { CalendarRepeatMode } from './calendarRepeat';
@@ -181,12 +181,13 @@ export function CalendarEventEditor({
   const isOutdoor = activityInput === 'outdoor';
   const clearDates = isOutdoor ? clearDays(dailyWeatherByDate) : [];
   const startDateRain = isOutdoor ? dailyPrecipitationIndicator(dailyWeatherByDate?.[startDate])?.label : undefined;
-  // 맑은 날을 누르면 시각과 일정 길이는 그대로 두고 날짜만 옮깁니다.
+  // 맑은 날을 누르면 시각과 일정 길이는 그대로 두고 날짜만 옮깁니다. 매주 반복 요일이 하나면 그 요일도 옮깁니다(잠긴 반복은 그대로).
   const moveToDate = (date: string) => {
     const end = endAfterMove(date, startDate, startTime, endDate, endTime);
     onChangeStartDate(date);
     onChangeEndDate(end.date);
     onChangeEndTime(end.time);
+    if (repeatMode === 'weekly' && !isRepeatLocked) onChangeRepeatWeekdays(weekdaysAfterMove(date, repeatWeekdays));
   };
 
   // accent: 지도 안 검색 번호 표시를 지금 장면 강조색으로.
