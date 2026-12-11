@@ -251,6 +251,8 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
   if (!month) return null;
   const theme = monthPalette(month.theme, data.background);
   const scene = monthScene(month.theme, data.background);
+  // 흰색·검은색은 날짜 칸을 가리지 않게 맨 아래에만 지금 날씨의 옅은 구름 띠를 깐다.
+  const plainArt = scene ? '' : widgetSceneArt(data.background, width, height, RADIUS, { bottom: true, tone: month.theme as 'dark' | 'light' });
   const iconColor = theme.icon;
   const background = rgba(theme.bg, (100 - month.opacity) / 100);
   const dayColor = (column: number) => (column === 0 ? theme.sunday : column === 6 ? theme.saturday : theme.main);
@@ -260,7 +262,7 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
   // 줄 높이도 고정한다(바깥 여백 20, 머리줄 약 32, 요일 줄 약 16).
   const rowHeight = Math.floor((height - 20 - 32 - 16) / weeks.length);
   const body = (
-    <FlexWidget style={{ backgroundColor: scene ? undefined : background, borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
+    <FlexWidget style={{ borderRadius: RADIUS, flexDirection: 'column', height: 'match_parent', padding: 10, width: 'match_parent' }}>
       <FlexWidget style={{ alignItems: 'center', flexDirection: 'row', height: 32, paddingBottom: 4, width: 'match_parent' }}>
         <HeadButton action={MONTH_ACTIONS.prev} color={theme.main} icon={CHEVRON_LEFT} />
         <TextWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={{ color: theme.main, fontSize: 15, fontWeight: '700' }} text={month.title} />
@@ -321,12 +323,13 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
       ))}
     </FlexWidget>
   );
-  if (!scene) return body;
-  // 날씨 색 바탕: 하늘색(투명도 적용) 위에 장면별 꾸밈 그림, 그 위에 달력.
+  // 바탕색(투명도 적용) 위에 꾸밈 그림(날씨 색은 장면 그림, 흰·검은색은 옅은 구름 띠), 그 위에 달력.
   return (
     <OverlapWidget style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
       <FlexWidget style={{ backgroundColor: background, borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
-      <ImageWidget image={MONTH_DECORATIONS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />
+      {scene
+        ? <ImageWidget image={MONTH_DECORATIONS[scene]} imageHeight={height} imageWidth={width} radius={RADIUS} resizeMode="cover" />
+        : <SvgWidget style={{ height, width }} svg={plainArt} />}
       {body}
     </OverlapWidget>
   );
@@ -363,12 +366,12 @@ function Widget({ data, height, name, width }: { data: WidgetData | null; height
   const text = scene ? WIDGET_TEXT[scene] : PLAIN_TEXT[look.theme as 'dark' | 'light'];
   // 하늘색(흰색·검은색) 판에 투명도를 주고, 날씨 색이면 그 위에 그림(해·구름 등)을 올린다. 투명도를 줘도 그림은 남는다.
   const plate = scene ? WEATHER_SCENE_COLORS[scene] : MONTH_THEMES[look.theme as 'dark' | 'light'].bg;
-  // 흰색은 지금 날씨 그림을 옅게 깐다(흰 바탕만이면 심심해서). 검은색은 그림 없이.
-  const art = scene ? widgetSceneArt(scene, width, height, RADIUS) : look.theme === 'light' ? widgetSceneArt(background, width, height, RADIUS, true) : '';
+  // 흰색·검은색도 지금 날씨 그림을 바탕에 가까운 옅은 색으로 깐다(단색만이면 심심해서).
+  const art = widgetSceneArt(scene ?? background, width, height, RADIUS, { tone: scene ? 'sky' : look.theme as 'dark' | 'light' });
   return (
     <OverlapWidget clickAction="OPEN_APP" style={{ borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }}>
       <FlexWidget style={{ backgroundColor: rgba(plate, (100 - look.opacity) / 100), borderRadius: RADIUS, height: 'match_parent', width: 'match_parent' }} />
-      {art ? <SvgWidget style={{ height, width }} svg={art} /> : null}
+      <SvgWidget style={{ height, width }} svg={art} />
       {data
         ? <Layout data={data} text={text} />
         : (
