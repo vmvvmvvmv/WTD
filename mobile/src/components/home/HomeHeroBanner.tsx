@@ -11,7 +11,7 @@ import { toNumber } from '../../utils/format';
 import { addDays, toIsoDate } from '../../utils/date';
 import { weekdayLabels } from '../calendar/calendarUtils';
 import { bestOutingWindowText, type findBestOutingWindow } from '../../features/dashboard/bestOutingWindow';
-import { buildHomeMetricSlides } from '../../features/dashboard/homeMetricPresenter';
+import { buildHomeMetricSlides, rainOutlookText } from '../../features/dashboard/homeMetricPresenter';
 import { getWeatherVisualKind } from '../../utils/weather';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { tutorialTarget } from '../shared/TutorialTour';
@@ -22,6 +22,7 @@ import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
 import { COPY } from '../../constants/copy';
+import { accentTone } from '../../theme/appTheme';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
 function comparedToNow(value: number | undefined, nowValue: number | undefined, unit: string, decimals: number) {
@@ -42,6 +43,7 @@ export function HomeHeroBanner({
   dustHourlyItems = [],
   loadFailed,
   loading,
+  onAddForDate,
   pastItems,
   todayDateLabel,
   weather,
@@ -58,6 +60,8 @@ export function HomeHeroBanner({
   dustHourlyItems?: HourlyDustItem[];
   loadFailed: boolean;
   loading: boolean;
+  // 날씨 줄에서 펼친 날짜로 일정 입력 창 열기(캘린더 탭으로 이동).
+  onAddForDate?: (date: string) => void;
   pastItems: PastDustItem[];
   todayDateLabel: string;
   weather?: WeatherState | null;
@@ -128,6 +132,8 @@ export function HomeHeroBanner({
     // 오늘만 '오늘', 나머지는 날짜로 적습니다(예: 31일(토)).
     return { date, items, label: index === 0 ? '오늘' : `${day.getDate()}일(${weekdayLabels[day.getDay()]})`, precipitation, summary, temperatures };
   });
+  // 펼친 날짜 이름(예: 12일(토)). 펼친 날짜 아래 '+ 그날 일정 추가'에 쓴다.
+  const selectedDayLabel = forecastDays.find((day) => day.date === selectedForecastDate)?.label;
   // 시간별 예보 줄에서 고른 시간. null이면 "지금"입니다. 고른 시간이 지나가 목록에서 빠지면 저절로 "지금"으로 돌아갑니다.
   const [selectedForecastKey, setSelectedForecastKey] = useState<string | null>(null);
   const selectedForecastIndex = selectedForecastKey ? bannerForecastItems.findIndex((item) => item.key === selectedForecastKey) : -1;
@@ -135,12 +141,15 @@ export function HomeHeroBanner({
   // "지금" 칸이 맨 앞이 아닐 수 있습니다(직전 시각의 실측이 먼저 오는 경우). 그래서 위치가 아니라 isCurrent로 찾습니다.
   const nowForecastIndex = Math.max(0, bannerForecastItems.findIndex((item) => item.isCurrent));
   const peekForecast = selectedForecastIndex >= 0 && selectedForecastIndex !== nowForecastIndex ? bannerForecastItems[selectedForecastIndex] : undefined;
+  // 강수량 칸 한 줄: 지금부터 24시간 안에 비·눈이 언제 오거나 그치는지.
+  const rainOutlook = rainOutlookText(bannerForecastItems.filter((item) => !item.isPast), now, weather ?? undefined);
   const infoSlides = useMemo(() => buildHomeMetricSlides({
     currentO3,
     currentPm10,
     currentPm25,
     gaugeSize: infoGaugeSize,
     pastItems,
+    rainOutlook,
     todayDateLabel,
     todayDustItems: dustHourlyItems,
     todayTemperatures: forecastDays[0]?.temperatures,
@@ -160,7 +169,7 @@ export function HomeHeroBanner({
     return { ...slide, title: `${slide.title} · 지금` };
   // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, todayDateLabel, weather, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
@@ -356,6 +365,17 @@ export function HomeHeroBanner({
                     />
                   );
                 })()}
+                {selectedDayLabel && onAddForDate && (
+                  <Pressable
+                    accessibilityLabel={`${selectedDayLabel} ${COPY.addEvent}`}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => onAddForDate(selectedForecastDate as string)}
+                    style={({ pressed }) => [styles.homeForecastAddButton, pressed && styles.pressedFeedback]}
+                  >
+                    <Text style={[styles.homeTodayAddText, { color: accentTone }]}>{`+ ${selectedDayLabel} ${COPY.addEvent}`}</Text>
+                  </Pressable>
+                )}
               </>
             ) : (
               <View style={styles.homeHeroBannerForecastEmpty}>

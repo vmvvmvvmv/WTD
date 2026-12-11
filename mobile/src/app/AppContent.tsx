@@ -43,6 +43,7 @@ import type { RegionState } from '../types/region';
 import { isSameRegion } from '../features/region/regionUtils';
 import { toNumber } from '../utils/format';
 import { useTodayLabel } from '../utils/useTodayLabel';
+import { toIsoDate } from '../utils/date';
 import { useAppMapUrls } from './useAppMapUrls';
 import { useAppNavigationEvents } from './useAppNavigationEvents';
 import { useAppTutorial } from './useAppTutorial';
@@ -58,7 +59,8 @@ import { weatherIconKind } from '../components/shared/WeatherIcon';
 export function AppContent() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   // 홈 '오늘 일정' 카드의 추가 버튼으로 캘린더를 열면, 오늘 창과 일정 추가 메뉴를 펼친 채로 엽니다.
-  const [calendarAddToday, setCalendarAddToday] = useState(false);
+  // 캘린더 탭에서 일정 입력 창을 열 날짜(홈 '오늘 일정 추가'·날씨 줄의 날짜, 달력 위젯 +).
+  const [calendarAddDate, setCalendarAddDate] = useState<string | null>(null);
   const [calendarOpenDate, setCalendarOpenDate] = useState<string | null>(null);
   // 달력 위젯의 ⚙로 열리는 '위젯 설정' 화면.
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false);
@@ -75,7 +77,7 @@ export function AppContent() {
     hydrate: hydrateTutorial, setTutorialMode, skipTutorialForNow, tutorialMode,
   } = useAppTutorial({ notify: setNotificationMessage, switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
-    openCalendarAdd: () => setCalendarAddToday(true),
+    openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())),
     openCalendarDate: setCalendarOpenDate,
     openWidgetSettings: () => setWidgetSettingsOpen(true),
   });
@@ -486,8 +488,8 @@ export function AppContent() {
         <View style={[styles.screen, styles.calendarOnlyScreen]}>
           <View style={styles.tabPageContent}>
             <CalendarPanel
-              openAddForToday={calendarAddToday}
-              onOpenedAddForToday={() => setCalendarAddToday(false)}
+              openAddDate={calendarAddDate}
+              onOpenedAddDate={() => setCalendarAddDate(null)}
               openDate={calendarOpenDate}
               onOpenedDate={() => setCalendarOpenDate(null)}
               events={calendarEvents}
@@ -601,8 +603,12 @@ export function AppContent() {
             onDeleteCalendarEvent={removeCalendarEvent}
             onMoveCalendarEvent={updateCalendarEvent}
             onDeleteFollowingCalendarEvents={removeFollowingCalendarEvents}
+            onAddForDate={(date) => {
+              setCalendarAddDate(date);
+              setActiveTab('calendar');
+            }}
             onAddToday={() => {
-              setCalendarAddToday(true);
+              setCalendarAddDate(todayDateLabel);
               setActiveTab('calendar');
             }}
             onOpenCalendar={() => setActiveTab('calendar')}

@@ -39,6 +39,7 @@ export function HomePanel({
   eventLocationForecasts,
   onDeleteCalendarEvent,
   onMoveCalendarEvent,
+  onAddForDate,
   onAddToday,
   onDeleteFollowingCalendarEvents,
   onOpenCalendar,
@@ -73,6 +74,7 @@ export function HomePanel({
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
   // 오늘 날짜로 일정 추가(캘린더를 열고 오늘 창과 직접·AI 등록 메뉴를 펼침).
+  onAddForDate?: (date: string) => void;
   onAddToday?: () => void;
   onOpenCalendar?: () => void;
   onOpenMap: () => void;
@@ -197,6 +199,7 @@ export function HomePanel({
         dataResolved={dataResolved}
         loadFailed={loadFailed}
         loading={loading}
+        onAddForDate={onAddForDate}
         pastItems={pastItems}
         todayDateLabel={todayDateLabel}
         weather={weather}

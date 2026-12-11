@@ -115,6 +115,7 @@ const appStyles = StyleSheet.create({
   homeHeroBannerForecastSection: { minHeight: 76, paddingHorizontal: 16, paddingTop: 6 },
   homeHeroBannerForecastEmpty: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 64 },
   homeHeroBannerForecastEmptyText: { color: textColors.muted, fontSize: 12, fontWeight: '600' },
+  homeForecastAddButton: { alignSelf: 'flex-end', paddingVertical: 6 },
   homeHeroBannerForecastScroll: { marginTop: 2 },
   // 시간별 예보 줄 왼쪽 끝 '‹ 지난 시간'(왼쪽에 지난 시간이 숨어 있을 때만).
   homeForecastPastHint: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, elevation: 2, left: 0, paddingHorizontal: 8, paddingVertical: 3, position: 'absolute', shadowColor: '#0F172A', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.12, shadowRadius: 3, top: 2 },

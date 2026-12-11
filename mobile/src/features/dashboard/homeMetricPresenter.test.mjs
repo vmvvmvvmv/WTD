@@ -14,7 +14,7 @@ registerHooks({
   },
 });
 
-const { buildHomeMetricSlides, humidityStatus, rainStatus, temperatureStatus, todayRangeText, windStatus } = await import('./homeMetricPresenter.ts');
+const { buildHomeMetricSlides, humidityStatus, rainOutlookText, rainStatus, temperatureStatus, todayRangeText, windStatus } = await import('./homeMetricPresenter.ts');
 
 test('날씨 값은 좋음·나쁨 대신 체감 낱말로 보여 준다', () => {
   assert.equal(temperatureStatus(16).status, '선선함');
@@ -46,4 +46,30 @@ test('오늘 최저·최고를 보여 주고, 미세먼지는 가장 높은 시�
   assert.equal(slides.find((slide) => slide.label === '기온').todayRange, '오늘 최저 14° · 최고 20°');
   assert.equal(slides.find((slide) => slide.label === 'PM10').todayRange, '오늘 최저 12 · 최고 41 (15시)');
   assert.equal(slides.find((slide) => slide.label === '습도').todayRange, undefined);
+});
+
+test('rainOutlookText says when rain or snow starts or stops within the next 24 hours', () => {
+  const now = new Date(2026, 11, 11, 13, 20);
+  const pad = (value) => String(value).padStart(2, '0');
+  // 오늘 14시부터 내일 13시까지 24칸. rainyAt(시)가 참이면 비·눈 칸입니다.
+  const hours = (rainyAt = () => false, label = '비') => Array.from({ length: 24 }, (_, index) => {
+    const at = new Date(2026, 11, 11, 14 + index);
+    const isRainy = rainyAt(at.getHours());
+    return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, hour: `${pad(at.getHours())}:00`, isRainy, label: isRainy ? label : '흐림' };
+  });
+  assert.equal(rainOutlookText(hours(), now), '내일 오후 1시까지 비·눈 소식이 없어요');
+  assert.equal(rainOutlookText(hours((hour) => hour >= 15 && hour < 18), now), '오후 3시쯤부터 비가 와요');
+  assert.equal(rainOutlookText(hours((hour) => hour >= 22 || hour < 3, '눈'), now), '밤 10시쯤부터 눈이 와요');
+  // 0시는 오늘 '밤 12시'로 말합니다.
+  assert.equal(rainOutlookText(hours((hour) => hour < 6), now), '밤 12시쯤부터 비가 와요');
+  assert.equal(rainOutlookText(hours((hour) => hour >= 14 && hour < 20), now, { label: '비', rainMm: 1.2 }), '비는 저녁 8시쯤 그쳐요');
+  assert.equal(rainOutlookText(hours((hour) => hour !== 7, '진눈깨비'), now, { label: '진눈깨비', rainMm: 0.5 }), '비·눈은 내일 아침 7시쯤 그쳐요');
+  // 강수량이 아직 0이어도 지금 날씨가 비면 오는 중으로 봅니다.
+  assert.equal(rainOutlookText(hours(() => true), now, { label: '비', rainMm: 0 }), '내일 오후 1시까지 비가 계속 와요');
+  assert.equal(rainOutlookText(hours().slice(0, 2), now), undefined);
+});
+
+test('buildHomeMetricSlides uses the rain outlook line for the rain slide', () => {
+  const slides = buildHomeMetricSlides({ gaugeSize: 120, pastItems: [], rainOutlook: '오후 3시쯤부터 비가 와요', todayDateLabel: '2026-12-11', todayDustItems: [], weather: { label: '흐림', rainMm: 0 } });
+  assert.equal(slides.find((slide) => slide.label === '강수량').comparison, '오후 3시쯤부터 비가 와요');
 });

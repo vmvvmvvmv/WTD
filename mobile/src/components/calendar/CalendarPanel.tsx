@@ -38,8 +38,8 @@ export function CalendarPanel({
   mapPickerUrl,
   onAddEvent,
   onAddEvents,
-  onOpenedAddForToday,
-  openAddForToday,
+  onOpenedAddDate,
+  openAddDate,
   openDate,
   onOpenedDate,
   onRemoveEvent,
@@ -63,9 +63,9 @@ export function CalendarPanel({
   eventLocationForecasts?: Record<string, CalendarLocationForecast>;
   hourlyItems?: HourlyDustItem[];
   mapPickerUrl?: string;
-  // true로 열리면 오늘 날짜 창과 일정 추가 메뉴를 펼친 채로 시작하고 onOpenedAddForToday를 부릅니다.
-  onOpenedAddForToday?: () => void;
-  openAddForToday?: boolean;
+  // 날짜가 오면 그 날짜 창과 일정 입력 창을 펼친 채로 시작하고 onOpenedAddDate를 부릅니다.
+  onOpenedAddDate?: () => void;
+  openAddDate?: string | null;
   // 달력 위젯에서 누른 날짜. 열고 나면 onOpenedDate로 비운다.
   openDate?: string | null;
   onOpenedDate?: () => void;
@@ -267,18 +267,18 @@ export function CalendarPanel({
   // 홈 '오늘 일정'이나 달력 위젯의 +로 왔으면 화면이 자리 잡은 뒤 오늘 창을 열고, 이어서 오늘 날짜로 일정 입력 창을 엽니다.
   // 캘린더 탭이 이미 열려 있어도 동작하게 값이 켜질 때마다 본다. 다 연 뒤에 끈다(먼저 끄면 예약이 취소된다).
   useEffect(() => {
-    if (!openAddForToday) return;
-    const openSheet = setTimeout(() => selectDate(todayDateLabel), 450);
+    if (!openAddDate) return;
+    const openSheet = setTimeout(() => selectDate(openAddDate), 450);
     const openMenu = setTimeout(() => {
-      draft.openEditor(todayDateLabel);
-      onOpenedAddForToday?.();
+      draft.openEditor(openAddDate);
+      onOpenedAddDate?.();
     }, 750);
     return () => {
       clearTimeout(openSheet);
       clearTimeout(openMenu);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openAddForToday]);
+  }, [openAddDate]);
 
   const saveEvent = () => {
     draft.saveEvent({
