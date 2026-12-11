@@ -332,8 +332,7 @@ function HomeClearSkyOverlay() {
         </Svg>
       </Animated.View>
       {HOME_SKY_GLINTS.map((glint) => <HomeSkyGlint key={`${glint.left}-${glint.top}`} {...glint} />)}
-      <FlatCloudBand clouds={FAR_CLOUDS} duration={90000} opacity={0.14} />
-      <FlatCloudBand clouds={MID_CLOUDS} duration={60000} opacity={0.12} />
+      <FlatCloudBand clouds={DRIFT_CLOUDS} duration={90000} opacity={0.12} />
     </>
   );
 }
@@ -394,7 +393,6 @@ function FlatCloud({ width }: { width: number }) {
 }
 
 // 구름 한 겹: 화면 폭만큼의 구름 띠를 세 장 이어 붙여 왼쪽으로 끊김 없이 흘려 보낸다.
-// 먼 겹은 작고 옅고 느리게, 가까운 겹은 크고 조금 빠르게 해서 깊이감을 준다(날씨 앱들이 흔히 쓰는 시차 방식).
 type CloudSpot = { size: number; x: number; y: number };
 function FlatCloudBand({ clouds, duration, opacity }: { clouds: readonly CloudSpot[]; duration: number; opacity: number }) {
   const { width } = useWindowDimensions();
@@ -418,19 +416,12 @@ function FlatCloudBand({ clouds, duration, opacity }: { clouds: readonly CloudSp
   );
 }
 
-const FAR_CLOUDS = [{ size: 70, x: 0.05, y: 14 }, { size: 56, x: 0.42, y: 40 }, { size: 64, x: 0.74, y: 8 }] as const;
-const MID_CLOUDS = [{ size: 110, x: 0.18, y: 56 }, { size: 96, x: 0.66, y: 70 }] as const;
-const NEAR_CLOUDS = [{ size: 150, x: 0.3, y: 104 }, { size: 130, x: 0.85, y: 120 }] as const;
+// 흘러가는 구름은 어느 날씨든 두 개만 위쪽으로: 바탕 그림 구름과 합쳐 많아지면 어수선하고, 가운데 글자 뒤는 비워 둔다.
+const DRIFT_CLOUDS = [{ size: 110, x: 0.1, y: 0 }, { size: 86, x: 0.6, y: 24 }] as const;
 
-// 흐림: 플랫 구름 세 겹이 서로 다른 빠르기로 천천히 흘러간다.
+// 흐림: 플랫 구름 두 개가 천천히 흘러간다.
 function HomeCloudDriftOverlay() {
-  return (
-    <>
-      <FlatCloudBand clouds={FAR_CLOUDS} duration={90000} opacity={0.12} />
-      <FlatCloudBand clouds={MID_CLOUDS} duration={60000} opacity={0.16} />
-      <FlatCloudBand clouds={NEAR_CLOUDS} duration={42000} opacity={0.2} />
-    </>
-  );
+  return <FlatCloudBand clouds={DRIFT_CLOUDS} duration={60000} opacity={0.16} />;
 }
 
 // 맑은 밤: 별이 엇갈려 반짝이고 옅은 구름 띠가 아주 느리게 흘러갑니다.
@@ -447,7 +438,7 @@ function HomeNightSkyOverlay() {
   return (
     <>
       {HOME_NIGHT_STARS.map((star) => <HomeSkyGlint key={`${star.left}-${star.top}`} {...star} />)}
-      <FlatCloudBand clouds={FAR_CLOUDS} duration={110000} opacity={0.07} />
+      <FlatCloudBand clouds={DRIFT_CLOUDS} duration={110000} opacity={0.07} />
     </>
   );
 }
@@ -549,11 +540,11 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
 }
 
 // 홈 헤더(지역 이름 줄) 뒤에 까는 같은 날씨 효과. 배너보다 흐리게 깔아 글자가 잘 읽히게 하고,
-// 맑은 낮에는 해가 배너에 이미 있으니 헤더에는 아무것도 그리지 않는다. 지금 날씨 기준이다.
+// 맑은 낮의 해, 흐린 날의 구름은 배너에 이미 있으니 헤더에는 그리지 않는다(구름이 겹겹이 많아지면 어수선해서). 지금 날씨 기준이다.
 export function HomeHeaderMotion({ label, rainMm, windSpeed }: { label?: string; rainMm?: number; windSpeed?: number }) {
   const motion = getHomeWeatherMotionKind(label, windSpeed);
   const night = weatherScene(weatherIconKind(label, windSpeed), new Date().getHours()) === 'night';
-  if (motion === 'clear' && !night) return null;
+  if ((motion === 'clear' && !night) || motion === 'cloudy') return null;
   const precipitation = { mm: rainMm, windSpeed };
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.55 }]}>
@@ -562,7 +553,6 @@ export function HomeHeaderMotion({ label, rainMm, windSpeed }: { label?: string;
         {motion === 'thunder' && <HomePrecipitationOverlay conditions={precipitation} kind="rain" />}
         {motion === 'wind' && <HomeWindOverlay />}
         {motion === 'clear' && <HomeNightSkyOverlay />}
-        {motion === 'cloudy' && <HomeCloudDriftOverlay />}
       </HomeMotionLayer>
     </View>
   );
