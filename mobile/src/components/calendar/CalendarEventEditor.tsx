@@ -438,7 +438,7 @@ export function CalendarEventEditor({
                     <Text style={styles.calendarClearDaysLabel}>맑은 날</Text>
                     {clearDates.map((date) => (
                       <Pressable
-                        accessibilityLabel={`${dayLabel(date)}로 날짜 옮기기`}
+                        accessibilityLabel={`${dayLabel(date)} 날짜로 옮기기`}
                         accessibilityRole="button"
                         accessibilityState={{ selected: date === startDate }}
                         hitSlop={10}
