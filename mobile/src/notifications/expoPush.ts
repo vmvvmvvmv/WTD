@@ -18,6 +18,9 @@ export type CalendarNotificationRisk = {
   windTimeRange?: string;
 };
 
+// 알림창 날씨 알림의 id이자 채널 id.
+const STATUS_BAR_WEATHER_ID = 'status-bar-weather';
+
 export async function configureDustNotifications() {
   if (IS_EXPO_GO) return;
 
@@ -37,6 +40,12 @@ export async function configureDustNotifications() {
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
+    });
+    // 알림창 날씨는 소리·진동 없이 알림창에만 둔다.
+    await Notifications.setNotificationChannelAsync(STATUS_BAR_WEATHER_ID, {
+      name: '알림창 날씨',
+      importance: Notifications.AndroidImportance.LOW,
+      showBadge: false,
     });
   }
 }
@@ -76,6 +85,25 @@ export async function cancelCalendarEventNotifications(notificationIds: string[]
   if (IS_EXPO_GO) return;
   const Notifications = await import('expo-notifications');
   await Promise.all(notificationIds.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+}
+
+// 알림창 날씨(안드로이드만): 같은 id로 다시 보내면 떠 있는 알림 하나만 바뀐다.
+// 눌러도 안 사라지고, 안드로이드 13 이하에서는 밀어도 안 지워진다.
+export async function showStatusBarWeatherNotification(content: { body: string; subtitle: string; title: string }) {
+  if (IS_EXPO_GO || Platform.OS !== 'android') return;
+  if (!(await ensureNotificationPermission())) throw new Error('알림 권한이 꺼져 있어요.\n휴대폰 설정에서 알림을 켜 주세요.');
+  const Notifications = await import('expo-notifications');
+  await Notifications.scheduleNotificationAsync({
+    content: { ...content, autoDismiss: false, priority: Notifications.AndroidNotificationPriority.LOW, sound: false, sticky: true },
+    identifier: STATUS_BAR_WEATHER_ID,
+    trigger: { channelId: STATUS_BAR_WEATHER_ID },
+  });
+}
+
+export async function dismissStatusBarWeatherNotification() {
+  if (IS_EXPO_GO || Platform.OS !== 'android') return;
+  const Notifications = await import('expo-notifications');
+  await Notifications.dismissNotificationAsync(STATUS_BAR_WEATHER_ID);
 }
 
 function isThunderExpectedForNotification(risk?: CalendarNotificationRisk) {

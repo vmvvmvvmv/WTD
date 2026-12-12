@@ -1,7 +1,9 @@
 import type { CalendarRiskResult } from '../components/calendar/calendarRiskEvaluator';
 import type { WeatherIconKind } from '../components/shared/WeatherIcon';
 import type { WidgetIconName } from './widgetIcons';
+import type { WidgetData } from './widgetData';
 import type { CalendarEvent } from '../types/calendar';
+import { COPY } from '../constants/copy';
 import { shortHolidayName } from '../features/calendar/holidayData';
 import { airQualityThresholds, badAirAbove } from '../features/airQuality/airQualityGrade';
 import { buildMonthCells, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
@@ -71,6 +73,18 @@ export function widgetSuggestionLine(risk: CalendarRiskResult) {
   const suggestion = risk.rainFreeSuggestion;
   if (!suggestion) return '';
   return suggestion.date ? '하루 미루면 피할 수 있어요' : `${suggestion.time}로 옮기면 피할 수 있어요`;
+}
+
+// 알림창 날씨 글: 제목은 기온·날씨·미세먼지, 본문은 다음 일정(위젯과 같은 말), 머리글은 동네.
+export function statusBarWeatherContent(data: Pick<WidgetData, 'dustLabel' | 'nextEvent' | 'regionLabel' | 'temperature' | 'weatherLabel'>) {
+  const weather = [typeof data.temperature === 'number' ? `${Math.round(data.temperature)}°` : '', data.weatherLabel].filter(Boolean).join(' ');
+  const event = data.nextEvent;
+  return {
+    body: event ? `${[event.time, event.title].filter(Boolean).join(' ')} · ${event.riskLine}` : COPY.noEventsToday,
+    // 시각은 폰이 알림 옆에 따로 적어 준다. 머리글을 짧게 둬야 접힌 알림에서 제목이 안 잘린다.
+    subtitle: data.regionLabel,
+    title: [weather, `미세먼지 ${data.dustLabel}`].filter(Boolean).join(' · '),
+  };
 }
 
 // "부산 대신동" → "대신동". 좁은 왼쪽 칸에서 잘리지 않게 동 이름만 쓴다.

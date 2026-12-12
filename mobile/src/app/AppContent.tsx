@@ -17,7 +17,7 @@ import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
 import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScreen';
-import { refreshWidget } from '../widget/refreshWidget';
+import { refreshStatusBarWeather, refreshWidget } from '../widget/refreshWidget';
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { LocationGate } from '../components/shared/LocationGate';
@@ -173,6 +173,14 @@ export function AppContent() {
     return () => subscription.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasLoadedRegionStore]);
+  // 알림창 날씨를 켜고 끄면 바로 띄우거나 지운다. 그 뒤로는 위젯을 새로 그릴 때와 백그라운드 작업 때 같이 바뀐다.
+  const statusBarWeatherOn = notificationSettings.enabled && notificationSettings.statusBarWeather;
+  useEffect(() => {
+    if (!hasLoadedRegionStore) return;
+    void refreshStatusBarWeather(statusBarWeatherOn).catch((error: unknown) => {
+      if (error instanceof Error) setNotificationMessage(error.message);
+    });
+  }, [hasLoadedRegionStore, setNotificationMessage, statusBarWeatherOn]);
   useCalendarReminderSync(calendarEvents, hasLoadedRegionStore, notificationSettings.enabled && notificationSettings.calendarReminders, {
     currentPm10,
     eventLocationForecasts: calendarLocationForecasts,
@@ -184,7 +192,7 @@ export function AppContent() {
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
-  });
+  }, statusBarWeatherOn);
   // 스크롤 제어와 탭 이동 감지를 위한 ref입니다.
   const mainScrollRef = useRef<ScrollView>(null);
   const previousTabRef = useRef<TabKey>(activeTab);

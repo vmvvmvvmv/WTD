@@ -36,6 +36,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   weatherMorningAlerts: true,
   dustSpikeAlerts: true,
   weatherWarningAlerts: true,
+  statusBarWeather: false,
   // TODO: Favorites-included notifications are marked for possible removal.
   includeFavorites: true,
   fixedRegion: null,

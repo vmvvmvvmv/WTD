@@ -6,12 +6,14 @@ import type { CalendarLocationForecast } from '../../components/calendar/calenda
 import { loadStoredAppState } from '../../storage/appStorage';
 import { toIsoDate } from '../../utils/date';
 import { toNumber } from '../../utils/format';
+import { refreshStatusBarWeather } from '../../widget/refreshWidget';
 import { fetchDashboardDust, fetchDashboardWeather } from '../dashboard/dashboardService';
 import { syncCalendarReminders } from './calendarReminderSchedule';
 import { loadCalendarLocationForecast } from './useCalendarLocationForecasts';
 
 // 앱이 꺼져 있어도 휴대폰(안드로이드 WorkManager, iOS BGTask)이 가끔 앱을 깨워 일정 알림 문구를 최신 예보로 다시 씁니다.
 // 서버가 알림을 보내지 않으므로 서버가 멈춰도 알림은 그대로 울립니다. 실행 간격은 OS가 정하며(최소 약 15분) 절전 중엔 늦어질 수 있습니다.
+// 알림창 날씨를 켰으면 같은 작업에서 그 알림도 새로 씁니다(이름은 예전 그대로 둬야 이미 등록된 작업을 찾습니다).
 export const CALENDAR_REMINDER_TASK = 'calendar-reminder-refresh';
 const MINIMUM_INTERVAL_MINUTES = 30;
 
@@ -64,6 +66,8 @@ export async function refreshCalendarRemindersInBackground() {
 export function defineCalendarReminderTask() {
   TaskManager.defineTask(CALENDAR_REMINDER_TASK, async () => {
     try {
+      // 알림창 날씨가 실패해도 일정 알림은 갱신한다.
+      await refreshStatusBarWeather().catch((error) => console.warn('백그라운드에서 알림창 날씨를 갱신하지 못했습니다.', error));
       await refreshCalendarRemindersInBackground();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch (error) {

@@ -114,3 +114,17 @@ test('민감군이면 먼지 보통도 위젯 이유로 적는다', () => {
   assert.equal(widgetRiskLine({ badge: '좋음', pm10: 30 }, false, true), '좋음');
   assert.equal(widgetRiskLine({ badge: '조정', pm10: 40 }, true, true), '조정 · 먼지 보통');
 });
+
+test('알림창 날씨는 제목에 기온·날씨·먼지, 본문에 다음 일정, 머리글에 동네를 쓴다', async () => {
+  const { statusBarWeatherContent } = await import('./widgetSummary.ts');
+  const event = { riskIcon: 'good', riskLine: '조정 · 비 60%', suggestionLine: '', time: '15:00', title: '테니스' };
+  assert.deepEqual(
+    statusBarWeatherContent({ dustLabel: '좋음', nextEvent: event, regionLabel: '역삼동', temperature: 12.6, weatherLabel: '맑음', weatherTime: '14:30' }),
+    { body: '15:00 테니스 · 조정 · 비 60%', subtitle: '역삼동', title: '13° 맑음 · 미세먼지 좋음' },
+  );
+  // 날씨를 못 받았거나 일정이 없어도 빈 칸·'-' 없이 쓴다.
+  assert.deepEqual(
+    statusBarWeatherContent({ dustLabel: '보통', regionLabel: '역삼동', weatherLabel: '' }),
+    { body: '오늘 일정이 없어요', subtitle: '역삼동', title: '미세먼지 보통' },
+  );
+});

@@ -343,6 +343,11 @@ export function saveMapRecentSearches(searches: StationDustItem[]) {
   return saveJson(MAP_RECENT_SEARCHES_STORAGE_KEY, searches);
 }
 
+// 알림 설정만 읽는다(위젯을 새로 그릴 때마다 알림창 날씨를 켰는지 볼 때).
+export async function loadNotificationSettings() {
+  return parseStoredNotificationSettings(await safeGet(NOTIFICATION_SETTINGS_STORAGE_KEY));
+}
+
 export function saveNotificationSettings(settings: NotificationSettings) {
   return saveJson(NOTIFICATION_SETTINGS_STORAGE_KEY, settings);
 }

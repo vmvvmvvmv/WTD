@@ -1,7 +1,7 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { API_URL } from '../../config/runtime';
 
@@ -286,6 +286,16 @@ export function RegionPanel({
           onValueChange={(value) => onToggleNotificationSetting('calendarReminders', value)}
         />
         {notificationSettings.enabled && notificationSettings.calendarReminders && <CalendarDefaultLeadOptions />}
+        {/* 알림을 늘 띄워 두는 건 안드로이드만 된다. */}
+        {Platform.OS === 'android' && (
+          <NotificationToggleRow
+            disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
+            description="알림창에 지금 날씨와 다음 일정을 늘 띄워 둬요"
+            label="알림창 날씨"
+            value={notificationSettings.statusBarWeather}
+            onValueChange={(value) => onToggleNotificationSetting('statusBarWeather', value)}
+          />
+        )}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
           description="아침 7시 오늘 날씨, 일정 날씨가 바뀔 때, 일요일 저녁 이번 주 일정 날씨를 알려 드려요"
