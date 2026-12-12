@@ -16,3 +16,5 @@
 # expo-notifications는 예약 알림을 Java 직렬화(NotificationContent.writeObject)로 저장한다. 라이브러리 규칙이 앱에 안 붙어
 # 줄이기가 이 메서드를 지웠고, 출시 빌드에서 일정 알림 예약이 전부 NotSerializableException으로 실패했다.
 -keep class expo.modules.notifications.** { *; }
+# expo는 앱이 꺼져 있을 때 JS를 띄우는 로더를 이름으로 찾는다(Class.forName). 줄이기가 이 클래스를 지워 백그라운드 작업이 돌지 못했다.
+-keep class expo.modules.adapters.react.apploader.** { *; }
