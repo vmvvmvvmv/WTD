@@ -1,6 +1,6 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import * as Haptics from 'expo-haptics';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -73,7 +73,7 @@ export function HomeHeader({
   ));
   const swipeRef = useRef({ apply: onApplyRegion, regions: swipeRegions, selected: selectedRegion });
   swipeRef.current = { apply: onApplyRegion, regions: swipeRegions, selected: selectedRegion };
-  const regionSwipe = useRef(PanResponder.create({
+  const regionSwipe = useState(() => PanResponder.create({
     // 버튼이 터치를 먼저 잡으므로, 옆으로 미는 게 분명하면 그 터치를 가로챕니다(그냥 누르면 원래대로 버튼).
     onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 2,
     onPanResponderTerminationRequest: () => false,
@@ -86,7 +86,7 @@ export function HomeHeader({
       Haptics.selectionAsync().catch(() => {});
       apply(next, `${next.city} ${next.region} 기준으로 바꿨어요.`);
     },
-  })).current;
+  }))[0];
   return (
     <View style={[styles.homeHeader, { backgroundColor: themeColor, borderBottomColor: themeColor, overflow: 'hidden' }]}>
       {!reduceMotion && <HomeHeaderMotion label={weather?.label} rainMm={weather?.rainMm} windSpeed={weather?.windSpeed} />}

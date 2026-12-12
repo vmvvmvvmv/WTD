@@ -1,7 +1,7 @@
 // 홈 배너 배경과 날씨 효과(비·눈·바람·맑음·밤·구름·먼지), 장면이 바뀔 때의 페이드 전환.
 import { Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
 import { toNumber } from '../../utils/format';
@@ -140,7 +140,7 @@ function HomeWindCloud({
   top: number;
   width: number;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useState(() => new Animated.Value(0))[0];
   const { width: screenWidth } = useWindowDimensions();
 
   useEffect(() => {
@@ -184,7 +184,7 @@ function HomeWindCloud({
 }
 
 function HomeWindStreaks({ duration = 1400, offsetY = 0, opacity = 0.6 }: { duration?: number; offsetY?: number; opacity?: number }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useState(() => new Animated.Value(0))[0];
   const { width: screenWidth } = useWindowDimensions();
 
   useEffect(() => {
@@ -241,7 +241,7 @@ function HomeWindOverlay() {
 
 // 천둥번개: 빗줄기 위로 몇 초마다 화면이 두 번 번쩍입니다.
 function HomeLightningFlash() {
-  const flash = useRef(new Animated.Value(0)).current;
+  const flash = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const blink = (toValue: number, duration: number) => Animated.timing(flash, { duration, easing: Easing.linear, toValue, useNativeDriver: true });
     const animation = Animated.loop(Animated.sequence([
@@ -266,7 +266,7 @@ const HOME_SUN_RAY_PATHS = Array.from({ length: 12 }, (_, index) => {
 });
 
 function useLoopingValue(duration: number, mode: 'pingpong' | 'forward') {
-  const value = useRef(new Animated.Value(0)).current;
+  const value = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const timing = (toValue: number) => Animated.timing(value, {
       duration,
@@ -346,7 +346,7 @@ const HOME_SKY_GLINTS = [
 ] as const;
 
 function HomeSkyGlint({ delayMs, left, size, top }: { delayMs: number; left: `${number}%`; size: number; top: `${number}%` }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
       Animated.delay(delayMs),
@@ -464,7 +464,7 @@ function HomeDustHazeOverlay() {
 
 // 날씨가 바뀌거나 화면이 처음 열릴 때 효과가 갑자기 튀어나오지 않도록 서서히 보여줍니다.
 function HomeMotionLayer({ children }: { children: ReactNode }) {
-  const opacity = useRef(new Animated.Value(0)).current;
+  const opacity = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const animation = Animated.timing(opacity, { duration: 900, easing: Easing.out(Easing.quad), toValue: 1, useNativeDriver: true });
     animation.start();
@@ -500,7 +500,7 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
   const [shown, setShown] = useState<{ current: HomeBannerSceneKind; key: string; previous?: HomeBannerSceneKind & { key: string } }>(
     { current: scene, key: sceneKey },
   );
-  const progress = useRef(new Animated.Value(1)).current;
+  const progress = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
     if (sceneKey === shown.key) return;
     if (!animate) {

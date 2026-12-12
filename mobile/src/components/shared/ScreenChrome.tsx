@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Animated, Easing, Image, View } from 'react-native';
 
@@ -30,7 +30,7 @@ export function WeatherBackdrop({ label }: { label?: string }) {
 // native driver 투명도 애니메이션이 시작할 때 한 번 더 깜박여 홈 배너가 번쩍여 보였다(2026-10-23 실기기 녹화로 확인).
 // topColor: 화면이 10px 아래에서 올라오는 동안 위쪽 틈에 비치는 색. 주면 그 틈을 머리 색으로 채워 흰 띠가 번쩍이지 않게 한다.
 export function ScreenTransition({ children, topColor, transitionKey }: { children: ReactNode; topColor?: string; transitionKey: string }) {
-  const translateY = useRef(new Animated.Value(10)).current;
+  const translateY = useState(() => new Animated.Value(10))[0];
 
   useLayoutEffect(() => {
     translateY.setValue(10);

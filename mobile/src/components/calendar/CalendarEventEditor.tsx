@@ -150,7 +150,7 @@ export function CalendarEventEditor({
   const [pendingLocation, setPendingLocation] = useState<CalendarLocationCandidate | null>(null);
   // 지도를 움직이는 동안 가운데 핀을 살짝 띄웁니다. 멈추면 내려앉고 그 자리 주소가 아래 카드에 뜹니다.
   const [isMapMoving, setIsMapMoving] = useState(false);
-  const pinLift = useRef(new Animated.Value(0)).current;
+  const pinLift = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(pinLift, { friction: 6, tension: 120, toValue: isMapMoving ? 1 : 0, useNativeDriver: true }).start();
   }, [isMapMoving, pinLift]);

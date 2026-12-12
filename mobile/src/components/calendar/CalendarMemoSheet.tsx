@@ -62,7 +62,7 @@ function timeRange(event: CalendarEvent) {
 // 일정을 찾는 동안 문구가 천천히 깜박입니다.
 function ThinkingLabel() {
   const reduceMotion = useReducedMotion();
-  const opacity = useRef(new Animated.Value(1)).current;
+  const opacity = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
     if (reduceMotion) return;
     const loop = Animated.loop(Animated.sequence([

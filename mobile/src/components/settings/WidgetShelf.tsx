@@ -45,9 +45,9 @@ export function WidgetShelf() {
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
   // 크기를 바꿀 때 미리보기가 살짝 작게·아래에서 떠오르며 나타난다.
-  const appear = useRef(new Animated.Value(1)).current;
+  const appear = useState(() => new Animated.Value(1))[0];
   // 탭 밑줄이 고른 크기로 미끄러져 간다.
-  const tabIndex = useRef(new Animated.Value(TAB_ORDER.indexOf('TodayWidget'))).current;
+  const tabIndex = useState(() => new Animated.Value(TAB_ORDER.indexOf('TodayWidget')))[0];
   const [tabsWidth, setTabsWidth] = useState(0);
 
   useEffect(() => {

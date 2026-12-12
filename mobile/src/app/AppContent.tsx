@@ -199,8 +199,8 @@ export function AppContent() {
   const previousTabRef = useRef<TabKey>(activeTab);
 
   // 홈의 즐겨찾기/지역 검색 패널 등장 애니메이션 값입니다.
-  const homePanelOpacity = useRef(new Animated.Value(0)).current;
-  const homePanelTranslateY = useRef(new Animated.Value(-8)).current;
+  const homePanelOpacity = useState(() => new Animated.Value(0))[0];
+  const homePanelTranslateY = useState(() => new Animated.Value(-8))[0];
   const homePanelAnimation = { opacity: homePanelOpacity, translateY: homePanelTranslateY };
 
   const mapSearch = useMapSearch(mapStations, gpsRegion, hasLoadedRegionStore, activeTab === 'map', todayDateLabel);

@@ -110,7 +110,7 @@ export function useCalendarNavigation(todayDateLabel: string, onPeriodChange: ()
 // 보기를 바꿀 때: 더 큰 단위(일→주→월→년)로 가면 살짝 줄어들며, 작은 단위로 가면 살짝 커지며 나타납니다(줌 느낌).
 function useViewZoom(viewMode: CalendarViewMode) {
   const reduceMotion = useReducedMotion();
-  const progress = useRef(new Animated.Value(1)).current;
+  const progress = useState(() => new Animated.Value(1))[0];
   const previousViewModeRef = useRef(viewMode);
   const [zoomFrom, setZoomFrom] = useState(1);
   useLayoutEffect(() => {

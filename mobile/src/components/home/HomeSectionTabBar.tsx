@@ -1,5 +1,5 @@
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
@@ -10,7 +10,7 @@ export type HomeSectionKey = 'guide' | 'outfit' | 'map' | 'news';
 
 // 탭을 고른 순간 아이콘이 한 번만 살짝 튀어 오릅니다. 계속 움직이는 건 홈 배너 하나로 둡니다.
 function HomeTabSelectedIcon({ animate, name, size }: { animate: boolean; name: AppActionIconName; size: number }) {
-  const progress = useRef(new Animated.Value(animate ? 0 : 1)).current;
+  const progress = useState(() => new Animated.Value(animate ? 0 : 1))[0];
   useEffect(() => {
     if (!animate) return;
     const animation = Animated.spring(progress, { damping: 9, stiffness: 220, toValue: 1, useNativeDriver: true });
@@ -50,7 +50,7 @@ export function HomeSectionTabBar({
 }) {
   const [sectionTabRowWidth, setSectionTabRowWidth] = useState(0);
   const sectionTabWidth = tabs.length > 0 ? sectionTabRowWidth / tabs.length : 0;
-  const sectionIndicatorX = useRef(new Animated.Value(0)).current;
+  const sectionIndicatorX = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const x = activeIndex * sectionTabWidth;
     if (reduceMotion) sectionIndicatorX.setValue(x);

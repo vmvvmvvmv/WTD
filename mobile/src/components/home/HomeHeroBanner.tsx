@@ -189,7 +189,7 @@ export function HomeHeroBanner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, visibleSlideKey]);
   // 지역을 바꾸면(뼈대 로딩) 고른 시간과 "이미 본 슬라이드"를 처음 상태로 돌립니다.
-  const bannerOpacity = useRef(new Animated.Value(1)).current;
+  const bannerOpacity = useState(() => new Animated.Value(1))[0];
   const wasLoading = useRef(loading);
   useEffect(() => {
     if (loading) {

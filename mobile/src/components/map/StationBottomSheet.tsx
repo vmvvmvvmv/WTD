@@ -1,5 +1,5 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -29,9 +29,9 @@ export function StationBottomSheet({
   weather?: WeatherState | null;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const slideAnim = useRef(new Animated.Value(80)).current;
-  const heightAnim = useRef(new Animated.Value(SHEET_COLLAPSED_HEIGHT)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useState(() => new Animated.Value(80))[0];
+  const heightAnim = useState(() => new Animated.Value(SHEET_COLLAPSED_HEIGHT))[0];
+  const opacityAnim = useState(() => new Animated.Value(0))[0];
 
   function closeWithAnimation() {
     Animated.parallel([

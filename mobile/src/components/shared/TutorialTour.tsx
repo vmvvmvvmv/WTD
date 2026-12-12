@@ -68,7 +68,7 @@ function useOverlayFrame() {
 
 function useFadeIn(visible: boolean) {
   const reduceMotion = useReducedMotion();
-  const opacity = useRef(new Animated.Value(0)).current;
+  const opacity = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!visible) {
       opacity.setValue(0);
@@ -202,7 +202,7 @@ export function TutorialTour({ hasHourlyForecast, onContinueCalendar, onFinish, 
 // 환영 시트 위쪽 그림: 일정 → 그때 날씨 → 옷차림 순서로 한 번만 떠오른다. 동작 줄이기면 바로 다 보인다.
 function WelcomeMotion() {
   const reduceMotion = useReducedMotion();
-  const steps = useRef([0, 1, 2].map(() => new Animated.Value(reduceMotion ? 1 : 0))).current;
+  const steps = useState(() => [0, 1, 2].map(() => new Animated.Value(reduceMotion ? 1 : 0)))[0];
   useEffect(() => {
     if (reduceMotion) return;
     Animated.stagger(450, steps.map((value) => Animated.timing(value, { delay: 200, duration: 320, easing: Easing.out(Easing.back(1.6)), toValue: 1, useNativeDriver: true }))).start();
@@ -233,7 +233,7 @@ function WelcomeMotion() {
 // 첫 실행 시트: 기능 둘러보기와 닫기를 선택한다.
 export function WelcomeSheet({ onLater, onStart }: { onLater: () => void; onStart: () => void }) {
   const reduceMotion = useReducedMotion();
-  const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 40)).current;
+  const translateY = useState(() => new Animated.Value(reduceMotion ? 0 : 40))[0];
   useEffect(() => {
     Animated.timing(translateY, { duration: reduceMotion ? 0 : 220, easing: Easing.out(Easing.cubic), toValue: 0, useNativeDriver: true }).start();
   }, [reduceMotion, translateY]);

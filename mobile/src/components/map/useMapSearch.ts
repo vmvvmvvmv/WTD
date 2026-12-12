@@ -32,8 +32,8 @@ export function useMapSearch(
   const mapWebViewRef = useRef<WebViewType>(null);
   const mapSearchInputRef = useRef<TextInputInstance | null>(null);
   const mapSearchOverlayInputRef = useRef<TextInputInstance | null>(null);
-  const mapSearchOverlayOpacity = useRef(new Animated.Value(0)).current;
-  const mapSearchOverlayTranslateY = useRef(new Animated.Value(18)).current;
+  const mapSearchOverlayOpacity = useState(() => new Animated.Value(0))[0];
+  const mapSearchOverlayTranslateY = useState(() => new Animated.Value(18))[0];
 
   // 아무 장소·주소·지역이나 찾고, 고르면 그 근처 측정소로 지도를 옮깁니다(홈 지역 검색과 같은 방식).
   // GPS 지역 측정소에서 가까운 결과부터 보여 줍니다.

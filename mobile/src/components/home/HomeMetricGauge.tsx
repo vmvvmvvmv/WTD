@@ -1,7 +1,7 @@
 // 홈 배너의 게이지 슬라이드: 자리마다 굴러가는 숫자와 처음 들어올 때 한 번 차오르는 호.
 import { ActivityIndicator, Animated, Easing, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
 import { useSceneInk } from '../../theme/weatherTheme';
@@ -34,7 +34,7 @@ function HomeRollingDigit({ animate, digit, fontSize, lineHeight, style }: {
   lineHeight: number;
   style: object;
 }) {
-  const position = useRef(new Animated.Value(digit)).current;
+  const position = useState(() => new Animated.Value(digit))[0];
   useEffect(() => {
     if (!animate) {
       position.setValue(digit);
@@ -92,9 +92,9 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
   const safeProgress = Math.max(0.04, Math.min(1, progress));
   // 슬라이드가 처음 화면에 들어오기 전에는 비워 두고, 들어오면 값까지 한 번 차오릅니다. 그 뒤로 값이 바뀌면 이전 값에서 이어서 움직입니다.
   const targetProgress = revealed && !pending ? safeProgress : 0;
-  const shownProgress = useRef(new Animated.Value(0)).current;
+  const shownProgress = useState(() => new Animated.Value(0))[0];
   // 값을 받아오는 동안(pending)은 짧은 호가 원을 따라 돌아 기다리는 중임을 보여 줍니다.
-  const spin = useRef(new Animated.Value(0)).current;
+  const spin = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!pending || !animate) {
       spin.setValue(0);

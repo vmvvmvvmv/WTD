@@ -177,7 +177,7 @@ function PercentSlider({ onChange, value }: { onChange: (value: number, done: bo
   const toValue = (x: number) => Math.round(Math.max(0, Math.min(1, x / Math.max(1, latest.current.width))) * 20) * 5;
   // 손가락이 막대 밖으로 나가도 맞게, 처음 누른 자리에서 움직인 거리(dx)로 계산한다.
   const startX = useRef(0);
-  const responder = useRef(PanResponder.create({
+  const responder = useState(() => PanResponder.create({
     onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: (event) => {
       startX.current = event.nativeEvent.locationX;
@@ -189,7 +189,7 @@ function PercentSlider({ onChange, value }: { onChange: (value: number, done: bo
     onPanResponderTerminate: (_event, gesture) => latest.current.onChange(toValue(startX.current + gesture.dx), true),
     onPanResponderTerminationRequest: () => false,
     onStartShouldSetPanResponder: () => true,
-  })).current;
+  }))[0];
   const knob = 26;
   return (
     <View
