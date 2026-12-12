@@ -20,7 +20,7 @@ import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
-import { HomeInfoGaugeSlide } from './HomeMetricGauge';
+import { HomeInfoMetricSlide, HomeTemperatureBlock } from './HomeMetricGauge';
 import { COPY } from '../../constants/copy';
 import { accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
@@ -80,12 +80,11 @@ export function HomeHeroBanner({
   const carouselResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeInfoSlide, setActiveInfoSlide] = useState(0);
   const reduceMotion = useReducedMotion();
-  // 한 번이라도 화면에 들어온 게이지 슬라이드. 처음 들어올 때만 호가 차오릅니다.
-  const [revealedSlides, setRevealedSlides] = useState<ReadonlySet<string>>(() => new Set());
-  const [carouselIndex, setCarouselIndex] = useState(1);
   const [infoSlideWidth, setInfoSlideWidth] = useState(windowWidth);
   const infoGaugeSize = infoSlideWidth < 290 ? 106 : infoSlideWidth < 350 ? 114 : 120;
   const infoSlideHeight = Math.max(146, infoGaugeSize + 34);
+  // 오른쪽 절반만 넘어가는 지표 자리. 왼쪽 절반은 지금 기온을 고정해 둔다.
+  const slideWidth = Math.round(infoSlideWidth * 0.5);
   const now = new Date();
   // 오늘 이미 지난 시간(실측)을 앞에 붙여 '오늘' 칸에서 00시부터 볼 수 있게 합니다. 지금 시각부터는 원래 예보 목록을 씁니다.
   const pastToday = weatherTodayPastItems.filter((item) => (
@@ -112,13 +111,8 @@ export function HomeHeroBanner({
         rainProbability,
         temperature: toNumber(item.temperature),
         windSpeed: item.wind_speed,
-        timeLabel: isCurrent
-          ? '지금'
-          : itemDate === todayDateLabel
-            ? itemTime
-            : itemDate
-              ? `${itemDate.slice(5).replace('-', '/')} ${itemTime}`
-              : itemTime,
+        // 시간별 줄은 하루씩 보여서 날짜는 빼고 '3시'처럼 짧게 적는다.
+        timeLabel: isCurrent ? '지금' : `${Number(itemTime.slice(0, 2))}시`,
       };
     });
   const bannerForecastItems = hourlyForecastItems;
@@ -138,6 +132,8 @@ export function HomeHeroBanner({
   });
   // 펼친 날짜 이름(예: 12일(토)). 펼친 날짜 아래 '+ 그날 일정 추가'에 쓴다.
   const selectedDayLabel = forecastDays.find((day) => day.date === selectedForecastDate)?.label;
+  // 시간별 줄은 늘 보인다: 고른 날짜가 없으면 오늘.
+  const shownForecastDate = selectedForecastDate ?? todayDateLabel;
   // 시간별 예보 줄에서 고른 시간. null이면 "지금"입니다. 고른 시간이 지나가 목록에서 빠지면 저절로 "지금"으로 돌아갑니다.
   const [selectedForecastKey, setSelectedForecastKey] = useState<string | null>(null);
   const selectedForecastIndex = selectedForecastKey ? bannerForecastItems.findIndex((item) => item.key === selectedForecastKey) : -1;
@@ -176,12 +172,10 @@ export function HomeHeroBanner({
   // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, firstDayTemperatures]);
-  const infoSlideCount = infoSlides.length;
-  const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
-  const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
-  if (!loading && !visibleSlideLabels.every((label) => revealedSlides.has(label))) {
-    setRevealedSlides(new Set([...revealedSlides, ...visibleSlideLabels]));
-  }
+  const temperatureSlide = infoSlides.find((slide) => slide.label === '기온');
+  const metricSlides = infoSlides.filter((slide) => slide.label !== '기온');
+  const infoSlideCount = metricSlides.length;
+  const carouselSlides = [metricSlides[infoSlideCount - 1], ...metricSlides, metricSlides[0]];
   // 지역을 바꾸면(뼈대 로딩) 고른 시간과 "이미 본 슬라이드"를 처음 상태로 돌립니다.
   const bannerOpacity = useState(() => new Animated.Value(1))[0];
   const wasLoading = useRef(loading);
@@ -190,7 +184,6 @@ export function HomeHeroBanner({
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 로딩 시작 때 고른 값을 비우면서 배너 투명도도 함께 맞춘다(애니메이션과 같은 때)
       setSelectedForecastKey(null);
       setSelectedForecastDate(null);
-      setRevealedSlides(new Set());
       // 배너가 다시 나타날 때 한 프레임이라도 그대로 보이지 않게 미리 투명하게 둡니다.
       if (!reduceMotion) bannerOpacity.setValue(0);
     } else if (wasLoading.current) {
@@ -205,15 +198,13 @@ export function HomeHeroBanner({
       if (infoSlideCount < 2 || Date.now() < pauseCarouselUntil.current) return;
       const next = Math.min(carouselIndexRef.current + 1, infoSlideCount + 1);
       carouselIndexRef.current = next;
-      setCarouselIndex(next);
       setActiveInfoSlide((next - 1) % infoSlideCount);
-      infoCarouselRef.current?.scrollTo({ animated: true, x: next * infoSlideWidth });
+      infoCarouselRef.current?.scrollTo({ animated: true, x: next * slideWidth });
       if (next === infoSlideCount + 1) {
         if (carouselResetTimer.current) clearTimeout(carouselResetTimer.current);
         carouselResetTimer.current = setTimeout(() => {
-          infoCarouselRef.current?.scrollTo({ animated: false, x: infoSlideWidth });
+          infoCarouselRef.current?.scrollTo({ animated: false, x: slideWidth });
           carouselIndexRef.current = 1;
-          setCarouselIndex(1);
           setActiveInfoSlide(0);
         }, 650);
       }
@@ -222,10 +213,10 @@ export function HomeHeroBanner({
       clearInterval(timer);
       if (carouselResetTimer.current) clearTimeout(carouselResetTimer.current);
     };
-  }, [infoSlideCount, infoSlideWidth]);
+  }, [infoSlideCount, slideWidth]);
   useEffect(() => {
-    infoCarouselRef.current?.scrollTo({ animated: false, x: carouselIndexRef.current * infoSlideWidth });
-  }, [infoSlideWidth]);
+    infoCarouselRef.current?.scrollTo({ animated: false, x: carouselIndexRef.current * slideWidth });
+  }, [slideWidth]);
   const nowHour = now.getHours();
   const bestOutingText = bestOutingWindow ? bestOutingWindowText(bestOutingWindow, whoDust) : null;
   const hasHourlyForecast = bannerForecastItems.length > 0;
@@ -262,60 +253,47 @@ export function HomeHeroBanner({
           <View style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
           <SceneInkContext.Provider value={bannerInk}>
             <HomeBannerScene animate={!reduceMotion} precipitation={{ mm: peekForecast ? peekForecast.rainMm : weather?.rainMm, windSpeed: bannerWindSpeed }} scene={{ background: weatherBackgroundKind, hazy: bannerHazy, motion: weatherMotionKind }} />
-          <View style={[styles.homeInfoCarouselViewport, { height: infoSlideHeight }]}>
+          <View style={[styles.homeInfoCarouselViewport, styles.homeBannerRow, { height: infoSlideHeight }]}>
+            {temperatureSlide && <HomeTemperatureBlock animate={!reduceMotion} slide={temperatureSlide} weatherLabel={bannerWeatherLabel} />}
+            <View style={[styles.homeMetricColumn, { width: slideWidth }]}>
             <ScrollView
               ref={infoCarouselRef}
-              contentOffset={{ x: infoSlideWidth, y: 0 }}
+              contentOffset={{ x: slideWidth, y: 0 }}
               horizontal
               pagingEnabled
               onTouchStart={() => {
                 pauseCarouselUntil.current = Date.now() + 15000;
               }}
-              // 손으로 밀기 시작하면 양옆 슬라이드를 미리 채웁니다. 멈춘 뒤에야 차오르면 넘기는 동안 값이 비어 보여서.
-              onScrollBeginDrag={() => {
-                const neighbors = [carouselSlides[carouselIndexRef.current - 1]?.label, carouselSlides[carouselIndexRef.current + 1]?.label]
-                  .filter((label): label is string => !!label);
-                setRevealedSlides((current) => (neighbors.every((label) => current.has(label)) ? current : new Set([...current, ...neighbors])));
-              }}
-              style={[styles.homeInfoCarousel, { height: infoSlideHeight, width: infoSlideWidth }]}
+              style={[styles.homeInfoCarousel, { height: infoSlideHeight, width: slideWidth }]}
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={(event) => {
-                const next = Math.round(event.nativeEvent.contentOffset.x / infoSlideWidth);
+                const next = Math.round(event.nativeEvent.contentOffset.x / slideWidth);
                 if (carouselResetTimer.current) clearTimeout(carouselResetTimer.current);
                 if (next === 0) {
-                  infoCarouselRef.current?.scrollTo({ animated: false, x: infoSlideCount * infoSlideWidth });
+                  infoCarouselRef.current?.scrollTo({ animated: false, x: infoSlideCount * slideWidth });
                   carouselIndexRef.current = infoSlideCount;
-                  setCarouselIndex(infoSlideCount);
                   setActiveInfoSlide(infoSlideCount - 1);
                   return;
                 }
                 if (next === infoSlideCount + 1) {
-                  infoCarouselRef.current?.scrollTo({ animated: false, x: infoSlideWidth });
+                  infoCarouselRef.current?.scrollTo({ animated: false, x: slideWidth });
                   carouselIndexRef.current = 1;
-                  setCarouselIndex(1);
                   setActiveInfoSlide(0);
                   return;
                 }
                 carouselIndexRef.current = next;
-                setCarouselIndex(next);
                 setActiveInfoSlide(next - 1);
               }}
             >
               {carouselSlides.map((slide, index) => (
-                <HomeInfoGaugeSlide
-                  key={`${slide.label}-${index}`}
-                  {...slide}
-                  animate={!reduceMotion}
-                  revealed={revealedSlides.has(slide.label)}
-                  slideHeight={infoSlideHeight}
-                  width={infoSlideWidth}
-                />
+                <HomeInfoMetricSlide key={`${slide.label}-${index}`} animate={!reduceMotion} height={infoSlideHeight} slide={slide} width={slideWidth} />
               ))}
             </ScrollView>
             <View pointerEvents="none" style={styles.homeInfoCarouselDots}>
               {Array.from({ length: infoSlideCount }, (_, index) => (
                 <View key={`info-dot-${index}`} style={[styles.homeInfoCarouselDot, { backgroundColor: bannerInk.faint }, index === activeInfoSlide && { backgroundColor: bannerInk.main, width: 15 }]} />
               ))}
+            </View>
             </View>
           </View>
           </SceneInkContext.Provider>
@@ -325,7 +303,7 @@ export function HomeHeroBanner({
               <>
                 <View style={styles.homeForecastDayRow}>
                   {forecastDays.map((day) => {
-                    const expanded = selectedForecastDate === day.date;
+                    const expanded = shownForecastDate === day.date;
                     const minimum = day.temperatures.length ? Math.round(Math.min(...day.temperatures)) : null;
                     const maximum = day.temperatures.length ? Math.round(Math.max(...day.temperatures)) : null;
                     return (
@@ -337,7 +315,7 @@ export function HomeHeroBanner({
                         onPress={() => {
                           // 날짜를 바꾸거나 접으면 배너도 "지금"으로 돌립니다. 안 보이는 시각이 배너에 남지 않게.
                           setSelectedForecastKey(null);
-                          setSelectedForecastDate(expanded ? null : day.date);
+                          setSelectedForecastDate(selectedForecastDate === day.date ? null : day.date);
                         }}
                         style={[styles.homeForecastDay, expanded && styles.homeForecastDaySelected]}
                       >
@@ -358,15 +336,15 @@ export function HomeHeroBanner({
                     );
                   })}
                 </View>
-                {selectedForecastDate && (() => {
+                {(() => {
                   const dayItems = bannerForecastItems
                     .map((item, index) => ({ ...item, index }))
                     // 지난 시간은 시간별 줄에서 뺍니다(오늘 최저·최고 기온 계산에는 그대로 씀).
-                    .filter((item) => item.date === selectedForecastDate && !item.isPast);
+                    .filter((item) => item.date === shownForecastDate && !item.isPast);
                   if (!dayItems.length) return <Text style={styles.homeHeroBannerForecastEmptyText}>이 날짜의 시간별 예보가 아직 없어요.</Text>;
                   return (
                     <HomeForecastHourStrip
-                      dayKey={selectedForecastDate}
+                      dayKey={shownForecastDate}
                       items={dayItems}
                       onSelect={selectForecastIndex}
                       selectedIndex={shownForecastIndex}
