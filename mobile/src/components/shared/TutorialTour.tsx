@@ -167,7 +167,8 @@ export function OnboardingStart({ busy, motion, onLater, onStart, scene }: { bus
   );
 }
 
-// 첫 일정을 넣은 바로 뒤, 일정 알림 권한을 묻기 전에 한 번 보여 준다. "확인"을 누르면 OS 알림 권한 창이 뜬다(일정 알림 예약이 그때 시작됨).
+// 첫 일정을 넣은 바로 뒤, 알림 권한을 묻기 전에 한 번 보여 준다. "확인"을 누르면 OS 알림 권한 창이 뜬다.
+// 앱은 이 화면과 설정에서 알림을 켤 때 말고는 스스로 알림 권한을 묻지 않는다(useNotificationSettings).
 export function NotifyIntro({ motion, onDone, scene }: { motion: HomeWeatherMotionKind; onDone: () => void; scene: WeatherScene }) {
   return (
     <Modal animationType="fade" navigationBarTranslucent onRequestClose={onDone} statusBarTranslucent visible>

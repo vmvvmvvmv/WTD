@@ -160,6 +160,7 @@ export function AppContent() {
   const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
   const {
+    askPermission: askNotificationPermission,
     settings: notificationSettings,
     hydrate: hydrateNotificationSettings,
     isSaving: isSavingNotificationSettings,
@@ -470,8 +471,8 @@ export function AppContent() {
           onStart={() => void afterDeferredLocation(startFirstEvent)}
         />
       )}
-      {/* 확인을 누르면 일정 알림 예약이 시작되며 OS 알림 권한 창이 뜬다(위 useCalendarReminderSync는 이 화면 동안 멈춰 있음). */}
-      {tutorialMode === 'notify' && <NotifyIntro motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)} onDone={finishTutorial} scene={topScene} />}
+      {/* 확인을 누르면 OS 알림 권한 창을 띄우고, 답한 뒤에 일정 알림 예약을 시작한다(useCalendarReminderSync는 이 화면 동안 멈춰 있어 권한 창이 두 번 뜨지 않음). */}
+      {tutorialMode === 'notify' && <NotifyIntro motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)} onDone={() => void askNotificationPermission().then(finishTutorial)} scene={topScene} />}
       {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && !firstEventPending && <CalendarTip onDone={dismissCalendarTip} />}
     </>
   );

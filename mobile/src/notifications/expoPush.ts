@@ -50,20 +50,28 @@ export async function configureDustNotifications() {
   }
 }
 
-async function ensureNotificationPermission() {
+// ask가 false면 이미 받은 권한만 보고, OS 권한 창을 띄우지 않는다(앱이 스스로 도는 동기화용).
+async function ensureNotificationPermission(ask = true) {
   await configureDustNotifications();
   const Notifications = await import('expo-notifications');
   const currentPermission = await Notifications.getPermissionsAsync();
   const currentStatus = currentPermission as { granted?: boolean; status?: string };
   if (currentStatus.granted || currentStatus.status === 'granted') return true;
+  if (!ask) return false;
   const requestedPermission = await Notifications.requestPermissionsAsync();
   const requestedStatus = requestedPermission as { granted?: boolean; status?: string };
   return !!requestedStatus.granted || requestedStatus.status === 'granted';
 }
 
-export async function requestDustPushToken() {
+// 사용자가 알림을 켜겠다고 한 순간(첫 시작의 알림 안내 "확인", 설정에서 알림 켜기)에만 부른다.
+export async function requestNotificationPermission() {
+  if (IS_EXPO_GO) return false;
+  return ensureNotificationPermission();
+}
+
+export async function requestDustPushToken({ ask }: { ask: boolean }) {
   if (IS_EXPO_GO || !EAS_PROJECT_ID) return null;
-  const hasPermission = await ensureNotificationPermission();
+  const hasPermission = await ensureNotificationPermission(ask);
   if (!hasPermission) return null;
   const Notifications = await import('expo-notifications');
   const token = await Notifications.getExpoPushTokenAsync({ projectId: EAS_PROJECT_ID });
