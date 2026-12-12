@@ -8,6 +8,8 @@ import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { onAccentChange, recolorStyles } from '../../theme/appTheme';
 import { AppActionIcon } from './AppActionIcon';
 import { WeatherIcon } from './WeatherIcon';
+import { HomeBannerScene, type HomeWeatherMotionKind } from '../home/HomeWeatherScene';
+import { sceneInk, type WeatherScene } from '../../theme/weatherTheme';
 
 // 첫 시작 흐름: 시작 화면 → (첫 일정 적어 보기) 캘린더 일정 입력 창 → 일정을 저장하면 알림 안내 → OS 알림 권한 창.
 // "나중에"를 고르면 캘린더를 처음 열 때 오늘 날짜를 가리키는 말풍선(CalendarTip)만 한 번 뜬다. 손가락으로 가리키며 설명하는 투어는 두지 않는다.
@@ -94,7 +96,7 @@ function Bubble({ children, frame, rect, visible }: { children: ReactNode; frame
 }
 
 // 시작 화면 위쪽 그림: 일정 → 그때 날씨 → 옷차림 순서로 한 번만 떠오른다. 동작 줄이기면 바로 다 보인다.
-function WelcomeMotion() {
+function WelcomeMotion({ arrowColor }: { arrowColor: string }) {
   const reduceMotion = useReducedMotion();
   const steps = useState(() => [0, 1, 2].map(() => new Animated.Value(reduceMotion ? 1 : 0)))[0];
   useEffect(() => {
@@ -102,9 +104,9 @@ function WelcomeMotion() {
     Animated.stagger(450, steps.map((value) => Animated.timing(value, { delay: 200, duration: 320, easing: Easing.out(Easing.back(1.6)), toValue: 1, useNativeDriver: true }))).start();
   }, [reduceMotion, steps]);
   const tiles = [
-    <AppActionIcon key="schedule" name="schedule" size={30} />,
-    <WeatherIcon key="rain" kind="rain" size={30} />,
-    <AppActionIcon key="outfit" name="outfit" size={30} />,
+    <AppActionIcon key="schedule" name="schedule" size={34} />,
+    <WeatherIcon key="rain" kind="rain" size={34} />,
+    <AppActionIcon key="outfit" name="outfit" size={34} />,
   ];
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.motionRow}>
@@ -112,7 +114,7 @@ function WelcomeMotion() {
         <View key={index} style={styles.motionItem}>
           {index > 0 && (
             <Animated.View style={[styles.motionArrow, { opacity: steps[index] }]}>
-              <DoodleIcon color={textColors.disabled} name="chevron-forward" size={18} />
+              <DoodleIcon color={arrowColor} name="chevron-forward" size={20} />
             </Animated.View>
           )}
           <Animated.View style={[styles.sheetIcon, { opacity: steps[index], transform: [{ translateY: steps[index].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: steps[index].interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
@@ -126,13 +128,28 @@ function WelcomeMotion() {
 
 /// 첫 시작 화면(전체 화면). 설명 대신 바로 첫 일정을 적어 보게 한다: "첫 일정 적어 보기"를 누르면 캘린더의 일정 입력 창이 열리고,
 // 저장하면 그날 창에서 그 일정의 날씨를 바로 본다. AI 일정 등록은 하루 한도를 쓰므로 여기서 열지 않는다. "나중에"는 그냥 홈으로. 위치 권한은 처음 실행할 때만 두 버튼 중 하나를 누른 뒤에 묻는다.
-export function OnboardingStart({ busy, onLater, onStart }: { busy: boolean; onLater: () => void; onStart: () => void }) {
+// 시작·알림 안내 화면 위쪽 띠: 홈 배너와 같은 지금 날씨 장면(구름·비 움직임). 글자는 띠 밖(아래 흰 바탕)에만 둔다.
+function IntroBand({ children, motion, scene }: { children: ReactNode; motion: HomeWeatherMotionKind; scene: WeatherScene }) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <View style={styles.introBand}>
+      <HomeBannerScene animate={!reduceMotion} scene={{ background: scene, motion }} />
+      {children}
+    </View>
+  );
+}
+
+export function OnboardingStart({ busy, motion, onLater, onStart, scene }: { busy: boolean; motion: HomeWeatherMotionKind; onLater: () => void; onStart: () => void; scene: WeatherScene }) {
   return (
     <Modal animationType="fade" navigationBarTranslucent onRequestClose={onLater} statusBarTranslucent visible>
+      <View style={styles.introScreen}>
+      <IntroBand motion={motion} scene={scene}>
+        <WelcomeMotion arrowColor={sceneInk(scene).main} />
+      </IntroBand>
       <View style={styles.intro}>
-        <WelcomeMotion />
         <Text accessibilityRole="header" style={styles.introTitle}>일정에 맞춰{'\n'}날씨를 챙겨 드려요</Text>
-        <Text style={styles.introBody}>일정을 하나 적으면 그 시간·장소의 날씨를 바로 보여 드려요.{'\n'}예) 토요일 2시 한강 피크닉</Text>
+        <Text style={styles.introBody}>일정을 하나 적으면 그 시간·장소의 날씨를 바로 보여 드려요.</Text>
+        <Text style={styles.introExample}>예) 토요일 2시 한강 피크닉</Text>
         <View style={styles.introRow}>
           <AppActionIcon name="location" size={24} />
           <Text style={styles.introRowBody}>지금 있는 곳의 날씨를 보려고 위치를 물어봐요. 위치는 휴대폰 안에서만 쓰고 서버로 보내지 않아요. 허용하지 않아도 지역 검색으로 고를 수 있어요.</Text>
@@ -145,22 +162,29 @@ export function OnboardingStart({ busy, onLater, onStart }: { busy: boolean; onL
           <Text style={styles.secondary}>나중에</Text>
         </Pressable>
       </View>
+      </View>
     </Modal>
   );
 }
 
 // 첫 일정을 넣은 바로 뒤, 일정 알림 권한을 묻기 전에 한 번 보여 준다. "확인"을 누르면 OS 알림 권한 창이 뜬다(일정 알림 예약이 그때 시작됨).
-export function NotifyIntro({ onDone }: { onDone: () => void }) {
+export function NotifyIntro({ motion, onDone, scene }: { motion: HomeWeatherMotionKind; onDone: () => void; scene: WeatherScene }) {
   return (
     <Modal animationType="fade" navigationBarTranslucent onRequestClose={onDone} statusBarTranslucent visible>
+      <View style={styles.introScreen}>
+      <IntroBand motion={motion} scene={scene}>
+        <View style={styles.motionRow}>
+          <View style={styles.sheetIcon}><AppActionIcon name="notification" size={34} /></View>
+        </View>
+      </IntroBand>
       <View style={styles.intro}>
-        <AppActionIcon name="notification" size={40} />
-        <Text accessibilityRole="header" style={[styles.introTitle, styles.introTitleGap]}>일정 전에{'\n'}날씨를 알려 드릴게요</Text>
+        <Text accessibilityRole="header" style={styles.introTitle}>일정 전에{'\n'}날씨를 알려 드릴게요</Text>
         <Text style={styles.introBody}>방금 넣은 일정 시간에 비가 오거나 미세먼지가 나쁘면 미리 알려 드려요. 다음 창에서 알림을 허용해 주세요.{'\n'}알림은 설정에서 언제든 끌 수 있어요.</Text>
         <View style={styles.introSpacer} />
         <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.sheetPrimary, pressed && styles.pressed]}>
           <Text style={[styles.primaryText, styles.sheetPrimaryText]}>확인</Text>
         </Pressable>
+      </View>
       </View>
     </Modal>
   );
@@ -208,22 +232,25 @@ const baseStyles = StyleSheet.create({
   arrow: { borderLeftColor: 'transparent', borderLeftWidth: 8, borderRightColor: 'transparent', borderRightWidth: 8, position: 'absolute' },
   arrowDown: { borderTopColor: bauhausColors.white, borderTopWidth: 10, bottom: -10 },
   arrowUp: { borderBottomColor: bauhausColors.white, borderBottomWidth: 10, top: -10 },
-  intro: { backgroundColor: bauhausColors.white, flex: 1, paddingBottom: 48, paddingHorizontal: 28, paddingTop: 96 },
+  intro: { flex: 1, paddingBottom: 40, paddingHorizontal: 28, paddingTop: 30 },
+  introBand: { height: 300, justifyContent: 'flex-end', overflow: 'hidden', paddingBottom: 30, paddingHorizontal: 28 },
+  introExample: { color: accent, fontSize: 15, fontWeight: '800', marginTop: 10 },
+  introScreen: { backgroundColor: bauhausColors.white, flex: 1 },
   introBody: { color: textColors.secondary, fontSize: 15, fontWeight: '600', lineHeight: 23 },
   introLater: { alignItems: 'center', justifyContent: 'center', marginTop: 8, minHeight: 44 },
   introRow: { alignItems: 'flex-start', borderTopColor: bauhausColors.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 14, marginTop: 28, paddingTop: 20 },
   introRowBody: { color: textColors.secondary, flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 20 },
   introSpacer: { flex: 1 },
   introTitle: { color: textColors.heading, fontSize: 28, fontWeight: '900', lineHeight: 36, marginBottom: 14 },
-  introTitleGap: { marginTop: 24 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] }, // 앱 공통 pressedFeedback과 같게.
   primary: { alignItems: 'center', backgroundColor: accent, borderRadius: 999, justifyContent: 'center', minHeight: 42, paddingHorizontal: 20 },
   primaryText: { color: bauhausColors.white, fontSize: 14, fontWeight: '700' },
   secondary: { color: textColors.secondary, fontSize: 14, fontWeight: '700' },
   motionArrow: { marginHorizontal: 8 },
   motionItem: { alignItems: 'center', flexDirection: 'row' },
-  motionRow: { alignItems: 'center', flexDirection: 'row', marginBottom: 18 },
-  sheetIcon: { alignItems: 'center', backgroundColor: bauhausColors.blueSoft, borderRadius: 18, height: 56, justifyContent: 'center', width: 56 },
+  motionRow: { alignItems: 'center', flexDirection: 'row' },
+  // 날씨 띠 위에 뜬 동그란 그림 자리(밤 장면에서도 남색 그림이 보이게 흰 바탕).
+  sheetIcon: { alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.94)', borderRadius: 34, height: 68, justifyContent: 'center', width: 68 },
   sheetPrimary: { alignItems: 'center', backgroundColor: accent, borderRadius: 999, justifyContent: 'center', minHeight: 52 },
   sheetPrimaryText: { fontSize: 16 },
   title: { color: textColors.heading, fontSize: 18, fontWeight: '900', lineHeight: 24, marginTop: 10 },

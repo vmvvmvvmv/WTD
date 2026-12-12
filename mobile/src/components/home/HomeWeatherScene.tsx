@@ -11,7 +11,7 @@ import { WEATHER_SCENE_COLORS, weatherScene, type WeatherScene } from '../../the
 import { weatherIconKind } from '../shared/WeatherIcon';
 import { fallTiltDegrees, rainDropCount, snowFlakeCount } from './precipitationMotion';
 
-type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
+export type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
 
 // 위젯과 같은 납작한 일러스트(배경색은 theme/weatherTheme). 비·눈·해·별은 아래 모션이 그린다.
 const HOME_BANNER_BACKGROUNDS: Record<WeatherScene, number> = {

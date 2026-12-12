@@ -46,6 +46,7 @@ import { useTodayLabel } from '../utils/useTodayLabel';
 import { toIsoDate } from '../utils/date';
 import { useAppMapUrls } from './useAppMapUrls';
 import { useAppNavigationEvents } from './useAppNavigationEvents';
+import { getHomeWeatherMotionKind } from '../components/home/HomeWeatherScene';
 import { useAppTutorial } from './useAppTutorial';
 import { useToast } from './useToast';
 import { accentTone, applyAccentPalette } from '../theme/appTheme';
@@ -463,12 +464,14 @@ export function AppContent() {
       {tutorialMode === 'start' && (
         <OnboardingStart
           busy={onboardingBusy}
+          motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)}
+          scene={topScene}
           onLater={() => void afterDeferredLocation(skipTutorialForNow)}
           onStart={() => void afterDeferredLocation(startFirstEvent)}
         />
       )}
       {/* 확인을 누르면 일정 알림 예약이 시작되며 OS 알림 권한 창이 뜬다(위 useCalendarReminderSync는 이 화면 동안 멈춰 있음). */}
-      {tutorialMode === 'notify' && <NotifyIntro onDone={finishTutorial} />}
+      {tutorialMode === 'notify' && <NotifyIntro motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)} onDone={finishTutorial} scene={topScene} />}
       {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && !firstEventPending && <CalendarTip onDone={dismissCalendarTip} />}
     </>
   );
