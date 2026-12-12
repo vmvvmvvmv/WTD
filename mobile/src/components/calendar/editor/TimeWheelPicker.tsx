@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { styles } from '../../../styles/appStyles';
 import { parseTimeParts } from '../calendarUtils';
 import { accentTone } from '../../../theme/appTheme';
+import type { ScrollViewInstance } from 'react-native';
 
 const TIME_WHEEL_ITEM_HEIGHT = 56;
 
@@ -12,7 +13,7 @@ function TimeWheelColumn({ labels, onSelect, selectedIndex }: {
   onSelect: (index: number) => void;
   selectedIndex: number;
 }) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(selectedIndex);
   const hasPositionedRef = useRef(false);
   const isUserDragRef = useRef(false);

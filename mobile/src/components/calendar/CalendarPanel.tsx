@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Alert, Animated, BackHandler, InteractionManager, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
@@ -187,8 +187,9 @@ export function CalendarPanel({
   // 달 전체 날씨 배지 계산은 무거워서, 화면 전환 애니메이션이 끝난 뒤에 합니다(처음 열 때 덜컹거림 방지).
   const [isTransitionDone, setIsTransitionDone] = useState(false);
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => setIsTransitionDone(true));
-    return () => task.cancel();
+    // RN 0.88에서 InteractionManager가 없어져 JS가 한가할 때(전환 애니메이션 뒤)로 미룹니다.
+    const task = requestIdleCallback(() => setIsTransitionDone(true));
+    return () => cancelIdleCallback(task);
   }, []);
   // 달력 칸 구석 날씨 배지와, 비·눈·천둥이 예보된 일정('일정id:날짜') 목록. 일정 선 앞에 우산을 그립니다.
   const { rainyEventKeys, weatherRiskByDate } = useMemo(() => {

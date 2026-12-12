@@ -1,11 +1,12 @@
 import { Pressable, Text, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../shared/WebView';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { AppActionIcon } from '../shared/AppActionIcon';
+import type { ViewInstance } from 'react-native';
 
 const MAP_PREVIEW_MIN_HEIGHT = 156;
 const MAP_PREVIEW_BOTTOM_RESERVE = 44 + 8;
@@ -13,7 +14,7 @@ const MAP_PREVIEW_BOTTOM_RESERVE = 44 + 8;
 // 홈 '날씨 지도' 탭: 지도 미리보기(실패하면 최대 3번 다시 불러옴). 누르면 전체 지도로 갑니다.
 export function HomeMapPreview({ active, mapPreviewUrl, onOpenMap, tabBarTop }: { active: boolean; mapPreviewUrl: string; onOpenMap: () => void; tabBarTop?: number }) {
   // 지도 탭을 열면 지도가 하단 탭 바 바로 위까지 닿도록, 화면에서 지도가 시작하는 위치를 재서 높이를 정합니다.
-  const mapPaneRef = useRef<View>(null);
+  const mapPaneRef = useRef<ViewInstance>(null);
   const [mapFrameHeight, setMapFrameHeight] = useState(MAP_PREVIEW_MIN_HEIGHT);
   const measureMapPane = useCallback(() => {
     if (tabBarTop === undefined) return;

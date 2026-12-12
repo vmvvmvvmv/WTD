@@ -23,6 +23,7 @@ import { isRepeatMemo, memoEventToCalendarEvent, memoSuggestions, withMemoHistor
 import type { CalendarRiskResult } from './calendarRiskEvaluator';
 import { dayLabel } from './calendarUtils';
 import { COPY } from '../../constants/copy';
+import type { TextInputInstance } from 'react-native';
 
 const MAX_LENGTH = 500;
 const CAUTIONS = [
@@ -133,7 +134,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
 }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   // 안드로이드의 투명 모달은 키보드가 떠도 창이 줄지 않아서, 키보드 높이만큼 시트를 직접 올립니다.
   // 이때 알려 주는 키보드 높이에는 아래 내비게이션 영역이 빠져 있어 insets.bottom을 더합니다.
   const keyboardHeight = useKeyboardHeight();
@@ -302,7 +303,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
     <Modal
       animationType="slide"
       // 모달이 화면에 뜬 뒤에 포커스해야 키보드가 올라옵니다(autoFocus는 모달 안에서 무시됨).
-      onShow={() => setTimeout(() => inputRef.current?.focus(), 80)}
+      onShow={() => { setTimeout(() => inputRef.current?.focus(), 80); }}
       onRequestClose={handleRequestClose}
       navigationBarTranslucent
       statusBarTranslucent

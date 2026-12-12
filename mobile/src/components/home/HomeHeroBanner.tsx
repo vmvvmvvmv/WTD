@@ -24,6 +24,7 @@ import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherSce
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
 import { COPY } from '../../constants/copy';
 import { accentTone } from '../../theme/appTheme';
+import type { ScrollViewInstance } from 'react-native';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
 function comparedToNow(value: number | undefined, nowValue: number | undefined, unit: string, decimals: number) {
@@ -74,7 +75,7 @@ export function HomeHeroBanner({
   yesterdayWeather?: WeatherState | null;
 }) {
   const { width: windowWidth } = useWindowDimensions();
-  const infoCarouselRef = useRef<ScrollView>(null);
+  const infoCarouselRef = useRef<ScrollViewInstance>(null);
   const carouselIndexRef = useRef(1);
   const pauseCarouselUntil = useRef(0);
   const carouselResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

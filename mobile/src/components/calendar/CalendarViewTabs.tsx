@@ -6,6 +6,7 @@ import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpr
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { useSceneInk } from '../../theme/weatherTheme';
+import type { ViewInstance } from 'react-native';
 
 type Tab<Key extends string> = { key: Key; label: string };
 
@@ -29,7 +30,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
   const indicatorStyle = useAnimatedStyle(() => ({ left: indicatorX.value, width: indicatorWidth.value }));
   const [isMeasured, setIsMeasured] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const rowRef = useRef<View>(null);
+  const rowRef = useRef<ViewInstance>(null);
   const rowPageX = useRef(0);
   const currentKey = useRef(value);
   const onChangeRef = useRef(onChange);

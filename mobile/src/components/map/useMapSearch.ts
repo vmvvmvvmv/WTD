@@ -11,6 +11,7 @@ import { useRegionPlaceSearch } from '../../features/region/useRegionPlaceSearch
 import { stationForRegion, stationIdentity } from '../../features/stations/stationUtils';
 import { normalizeLatLng } from '../../utils/geo';
 import { COPY } from '../../constants/copy';
+import type { TextInputInstance } from 'react-native';
 
 export function useMapSearch(
   mapStations: StationDustItem[],
@@ -29,8 +30,8 @@ export function useMapSearch(
   const [selectedStationWeather, setSelectedStationWeather] = useState<WeatherState | null>(null);
   const [mapViewKey, setMapViewKey] = useState(0);
   const mapWebViewRef = useRef<WebViewType>(null);
-  const mapSearchInputRef = useRef<TextInput | null>(null);
-  const mapSearchOverlayInputRef = useRef<TextInput | null>(null);
+  const mapSearchInputRef = useRef<TextInputInstance | null>(null);
+  const mapSearchOverlayInputRef = useRef<TextInputInstance | null>(null);
   const mapSearchOverlayOpacity = useRef(new Animated.Value(0)).current;
   const mapSearchOverlayTranslateY = useRef(new Animated.Value(18)).current;
 

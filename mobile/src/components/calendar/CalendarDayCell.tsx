@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DoodleIcon } from '../shared/DoodleIcon';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { StyleProp, ViewInstance, ViewStyle } from 'react-native';
 import { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Reanimated, { FadeIn, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -36,7 +36,7 @@ type Props = {
   onLayout?: () => void;
   onLongPress: () => void;
   onPress: () => void;
-  onRef?: (ref: View | null) => void;
+  onRef?: (ref: ViewInstance | null) => void;
   rainyEventKeys?: ReadonlySet<string>;
   range?: CalendarRange | null;
   style?: StyleProp<ViewStyle>;
@@ -87,7 +87,7 @@ export function CalendarDayCell({
 
   return (
     <Pressable
-      ref={(ref) => onRef?.(ref as View | null)}
+      ref={onRef}
       delayLongPress={320}
       onLongPress={onLongPress}
       onLayout={onLayout}

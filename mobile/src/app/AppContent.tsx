@@ -51,6 +51,7 @@ import { useToast } from './useToast';
 import { accentTone, applyAccentPalette } from '../theme/appTheme';
 import { SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
 import { weatherIconKind } from '../components/shared/WeatherIcon';
+import type { ScrollViewInstance } from 'react-native';
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
 // 데이터와 상태는 기능별 훅이 관리합니다: 지역(useRegions), 측정소(useStations), 홈 데이터(useDashboardData),
@@ -194,7 +195,7 @@ export function AppContent() {
     weatherMidTermItems,
   }, statusBarWeatherOn);
   // 스크롤 제어와 탭 이동 감지를 위한 ref입니다.
-  const mainScrollRef = useRef<ScrollView>(null);
+  const mainScrollRef = useRef<ScrollViewInstance>(null);
   const previousTabRef = useRef<TabKey>(activeTab);
 
   // 홈의 즐겨찾기/지역 검색 패널 등장 애니메이션 값입니다.

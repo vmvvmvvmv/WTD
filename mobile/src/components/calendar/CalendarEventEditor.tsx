@@ -3,7 +3,7 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import type { SearchNear } from '../../features/places/naverPlaces';
