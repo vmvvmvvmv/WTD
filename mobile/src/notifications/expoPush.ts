@@ -145,7 +145,7 @@ function isWindyExpectedForNotification(risk?: CalendarNotificationRisk) {
 }
 
 function notificationRiskKinds(risk?: CalendarNotificationRisk) {
-  const kinds: Array<'thunder' | 'coldSnow' | 'heat' | 'rain' | 'wind'> = [];
+  const kinds: ('thunder' | 'coldSnow' | 'heat' | 'rain' | 'wind')[] = [];
   // One notification leads with one risk. Keep the product priority stable across screens.
   if (isSnowExpectedForNotification(risk) || isColdExpectedForNotification(risk)) kinds.push('coldSnow');
   if (isThunderExpectedForNotification(risk)) kinds.push('thunder');

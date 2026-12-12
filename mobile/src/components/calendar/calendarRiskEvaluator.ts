@@ -224,12 +224,12 @@ function selectWeatherPoints(event: CalendarEvent, points: WeatherPoint[]) {
     : { basis: '', points: [] };
 }
 
-function maxValue(values: Array<number | undefined>) {
+function maxValue(values: (number | undefined)[]) {
   const numbers = values.filter((value): value is number => typeof value === 'number');
   return numbers.length > 0 ? Math.max(...numbers) : undefined;
 }
 
-function minValue(values: Array<number | undefined>) {
+function minValue(values: (number | undefined)[]) {
   const numbers = values.filter((value): value is number => typeof value === 'number');
   return numbers.length > 0 ? Math.min(...numbers) : undefined;
 }
@@ -456,7 +456,7 @@ function isThunderLabel(label?: string) {
   return isThunderWeather(label);
 }
 
-function buildAdviceLines(lines: Array<string | undefined>) {
+function buildAdviceLines(lines: (string | undefined)[]) {
   return lines.filter((line): line is string => !!line).join('\n');
 }
 

@@ -23,7 +23,7 @@ type Props = {
   date: string;
   day: number;
   eventCount: number;
-  eventItems: Array<CalendarEvent | null>;
+  eventItems: (CalendarEvent | null)[];
   fillsParent?: boolean;
   // 칸이 낮아(날짜 창을 열었을 때 등) 공휴일 이름이 잘리면 숨깁니다. 빨간 날짜는 그대로 둡니다.
   hideHolidayName?: boolean;

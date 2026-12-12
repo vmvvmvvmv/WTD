@@ -5,7 +5,7 @@ import { askExactAlarmIfNeeded } from '../../../notifications/exactAlarm';
 import { styles } from '../../../styles/appStyles';
 import { accentTone } from '../../../theme/appTheme';
 
-const notificationLeadOptions: Array<{ label: string; value: number | null }> = [
+const notificationLeadOptions: { label: string; value: number | null }[] = [
   { label: '\uC5C6\uC74C', value: null },
   { label: '30\uBD84 \uC804', value: 0.5 },
   { label: '1\uC2DC\uAC04 \uC804', value: 1 },

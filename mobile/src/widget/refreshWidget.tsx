@@ -7,8 +7,11 @@ import { statusBarWeatherContent } from './widgetSummary';
 // quick: 날씨를 새로 받지 않고 마지막 값으로 바로 다시 그린다(위젯 설정을 바꿨을 때).
 export async function refreshWidget({ quick = false } = {}) {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Expo Go에는 위젯 네이티브 모듈이 없어 try 안에서 늦게 불러야 함
     const { requestWidgetUpdate } = require('react-native-android-widget') as typeof import('react-native-android-widget');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Expo Go에는 위젯 네이티브 모듈이 없어 try 안에서 늦게 불러야 함
     const { renderTodayWidget, WIDGET_NAMES } = require('./TodayWidget') as typeof import('./TodayWidget');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Expo Go에는 위젯 네이티브 모듈이 없어 try 안에서 늦게 불러야 함
     const { loadWidgetData, loadWidgetDataQuick } = require('./widgetData') as typeof import('./widgetData');
     // 크기별 위젯이 여럿이어도, 알림창 날씨까지 데이터는 한 번만 받는다.
     let data: Promise<Awaited<ReturnType<typeof loadWidgetData>>> | undefined;

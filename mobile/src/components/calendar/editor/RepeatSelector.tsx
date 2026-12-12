@@ -9,7 +9,7 @@ import { animatePickerLayout, formatMonthDay, pickerUnits } from './pickerShared
 import type { DateTimeUnit } from './pickerShared';
 import { accentSoftTone, accentTone } from '../../../theme/appTheme';
 
-const repeatOptions: Array<{ label: string; value: CalendarRepeatMode }> = [
+const repeatOptions: { label: string; value: CalendarRepeatMode }[] = [
   { label: '안 함', value: 'none' },
   { label: '매년', value: 'yearly' },
   { label: '매월', value: 'monthly' },

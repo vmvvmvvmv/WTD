@@ -15,7 +15,7 @@ import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calen
 type Props = {
   dailyWeatherByDate?: Record<string, CalendarDailyWeather | undefined>;
   eventCountByDate: Record<string, number>;
-  eventItemsByDate: Record<string, Array<CalendarEvent | null>>;
+  eventItemsByDate: Record<string, (CalendarEvent | null)[]>;
   getEventTone: (event: CalendarEvent) => string;
   monthCells: CalendarMonthCell[];
   monthTitle: string;

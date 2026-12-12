@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, TextInput } from 'react-native';
+import { Animated, Keyboard } from 'react-native';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import { loadStoredWeather, weatherStateFromStation } from '../../features/weather/weatherData';

@@ -20,12 +20,12 @@ export type OutfitRecommendation = {
   generated_at: string;
   layering_tip: string;
   occasion?: 'running' | 'sport' | 'formal' | 'casual' | 'unknown' | string;
-  must_have: Array<{
+  must_have: {
     label: string;
     level: 'required' | 'recommended';
     reason: string;
     type: 'umbrella' | 'mask' | 'windbreaker' | 'scarf_gloves' | 'waterproof_shoes' | string;
-  }>;
+  }[];
   outfit: {
     accessories: string[];
     band: string;
@@ -35,7 +35,7 @@ export type OutfitRecommendation = {
   };
   outfit_note: string;
   source: 'rule';
-  schedule_tips?: Array<{
+  schedule_tips?: {
     items: string[];
     message: string;
     schedule_id: string;
@@ -43,7 +43,7 @@ export type OutfitRecommendation = {
     time: string;
     title: string;
     weather_condition: 'normal' | 'rain' | 'snow' | 'strong_wind' | string;
-  }>;
+  }[];
   total_schedules?: number;
   summary: string;
   valid_until: string;
