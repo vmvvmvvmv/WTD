@@ -83,12 +83,12 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
     const x = layout.x + TAB_SIDE_PADDING;
     const width = Math.max(0, layout.width - TAB_SIDE_PADDING * 2);
     if (!animated || reduceMotion) {
-      indicatorX.value = x;
-      indicatorWidth.value = width;
+      indicatorX.set(x);
+      indicatorWidth.set(width);
       return;
     }
-    indicatorX.value = withSpring(x, { damping: 18, stiffness: 220 });
-    indicatorWidth.value = withSpring(width, { damping: 18, stiffness: 220 });
+    indicatorX.set(withSpring(x, { damping: 18, stiffness: 220 }));
+    indicatorWidth.set(withSpring(width, { damping: 18, stiffness: 220 }));
   };
 
   useEffect(() => {

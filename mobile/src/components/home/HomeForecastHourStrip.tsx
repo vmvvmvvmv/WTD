@@ -52,7 +52,7 @@ export function HomeForecastHourStrip({ dayKey, items, onSelect, selectedIndex, 
     scrollX.value = startX;
   }, [scrollX, startX, dayKey]);
   const onScroll = useAnimatedScrollHandler((event) => {
-    scrollX.value = event.contentOffset.x;
+    scrollX.set(event.contentOffset.x);
   });
   // 왼쪽에 지난 시간이 숨어 있으면 왼쪽 끝에 '‹ 지난 시간'을 띄웁니다. 누르면 00시로 갑니다.
   const scrollRef = useRef<Reanimated.ScrollView>(null);

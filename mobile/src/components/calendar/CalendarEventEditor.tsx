@@ -256,7 +256,7 @@ export function CalendarEventEditor({
     Keyboard.dismiss();
   };
 
-  const focusMapPickerPlace = (place: CalendarLocationCandidate) => {
+  function focusMapPickerPlace(place: CalendarLocationCandidate) {
     Keyboard.dismiss();
     setIsMapPickerSearchOpen(false);
     setMapPickerSearchText(place.label);
@@ -266,7 +266,7 @@ export function CalendarEventEditor({
       }
       true;
     `);
-  };
+  }
 
   const handleMapPickerMessage = (event: { nativeEvent: { data: string } }) => {
     try {

@@ -411,11 +411,11 @@ export function AppContent() {
     return () => subscription.remove();
   }, [activeTab, showFavoritePicker, showHomeRegionSearch]);
 
-  const switchTab = (nextTab: TabKey) => {
+  function switchTab(nextTab: TabKey) {
     if (nextTab === activeTab) return;
     Keyboard.dismiss();
     setActiveTab(nextTab);
-  };
+  }
 
   const tabBar = (
     <AppTabBar

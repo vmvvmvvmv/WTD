@@ -71,7 +71,7 @@ export function HomeTodayScheduleCard({
     rememberedOpen = next;
     setOpen(next);
     saveHomeTodayOpen(next);
-    progress.value = reduceMotion ? (next ? 1 : 0) : withTiming(next ? 1 : 0, { duration: 240, easing: EASING });
+    progress.set(reduceMotion ? (next ? 1 : 0) : withTiming(next ? 1 : 0, { duration: 240, easing: EASING }));
   };
   const lineStyle = useAnimatedStyle(() => ({ height: progress.value * LINE_HEIGHT, opacity: progress.value }));
   const handleIconStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(progress.value, [0, 1], [0, 180])}deg` }] }));
