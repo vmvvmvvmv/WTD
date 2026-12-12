@@ -20,7 +20,7 @@ const THEMES: { label: string; value: WidgetMonthTheme }[] = [
 const SWATCH = 28;
 // 미리보기 아래 설정(색 견본 한 줄 + 투명도)이 차지하는 높이(dp). 미리보기는 남은 높이에 맞춰 줄인다.
 const OPTIONS_HEIGHT = 260;
-const LINE = '#E7EDF5';
+const LINE = '#ECECEF';
 
 // onConfirmed: 확인을 누르면 저장하지 않고 save를 넘긴다. 부른 쪽이 알맞은 때(홈 화면에 실제로 올라간 뒤 등) 저장한다.
 type Props = { onClose: () => void; onConfirmed?: (save: () => Promise<void>) => void; widget?: WidgetName };

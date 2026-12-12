@@ -213,7 +213,7 @@ export function RegionPanel({
                 accessibilityLabel="알림 지역 검색"
                 onChangeText={notificationRegionSearch.onChangeText}
                 placeholder={COPY.searchPlaceholder}
-                placeholderTextColor="#8a94a3"
+                placeholderTextColor="#8E9096"
                 returnKeyType="search"
                 style={styles.homeRegionSearchInput}
                 value={notificationRegionSearch.text}

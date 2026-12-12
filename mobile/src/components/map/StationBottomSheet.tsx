@@ -264,7 +264,7 @@ function getTemperatureTone(value?: number) {
 }
 
 function getTemperatureSoftTone(value?: number) {
-  if (typeof value !== 'number') return '#eef1f5';
+  if (typeof value !== 'number') return '#F0F0F2';
   if (value <= 0) return '#eaf3ff';
   if (value >= 33) return '#fdecec';
   if (value >= 27) return '#fff7df';

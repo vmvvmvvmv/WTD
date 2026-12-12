@@ -13,6 +13,6 @@ export function DoodleIcon({ accessibilityLabel, color, name, noSpark, size = 20
   // noSpark: 귀퉁이 반짝이를 빼 그림이 칸 가운데에 오게 한다(탭 바처럼 가운데 정렬이 눈에 띄는 곳).
   const raw = doodleGlyphSvg(name, color, solid);
   const xml = raw && noSpark ? raw.replace(/<path d="M[\d.]+ [\d.]+Q[^"]*Z" fill="[^"]*"\/>/g, '') : raw;
-  if (!xml) return <Ionicons color={color ?? '#1E2350'} name={name} size={size} style={style} accessibilityLabel={accessibilityLabel} />;
+  if (!xml) return <Ionicons color={color ?? '#1C1C22'} name={name} size={size} style={style} accessibilityLabel={accessibilityLabel} />;
   return <View accessibilityLabel={accessibilityLabel} accessible={!!accessibilityLabel} style={style}><SvgXml height={size} width={size} xml={xml} /></View>;
 }

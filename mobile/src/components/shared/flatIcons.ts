@@ -2,7 +2,7 @@ import { recolorText } from '../../theme/appTheme';
 // 앱 아이콘(SVG 문자열, 24x24). 손그림 느낌: 남색 선 + 선에서 살짝 어긋난 파란 면 + 살구색·노랑 포인트 + 반짝이(✦).
 const CLOUD = 'M7 18.5a4.5 4.5 0 0 1-.6-8.96A5.5 5.5 0 0 1 17 8.6a4 4 0 0 1 .5 7.97V16.6c0 1.05-.85 1.9-1.9 1.9Z';
 
-const INK = '#1E2350';
+const INK = '#1C1C22';
 const ROYAL = '#3E63E6';
 const PEACH = '#F6C3AF';
 const ink = (d: string, width = 1.2) => `<path d="${d}" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;

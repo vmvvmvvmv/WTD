@@ -372,7 +372,7 @@ export function CalendarEventEditor({
                 multiline
                 onChangeText={onChangeTitle}
                 placeholder="일정을 입력해 주세요."
-                placeholderTextColor="#8a94a3"
+                placeholderTextColor="#8E9096"
                 style={styles.calendarSheetTitleInput}
                 value={title}
               />
@@ -508,7 +508,7 @@ export function CalendarEventEditor({
                 multiline
                 onChangeText={onChangeMemo}
                 placeholder="메모"
-                placeholderTextColor="#8a94a3"
+                placeholderTextColor="#8E9096"
                 style={[styles.calendarSheetTextInput, styles.calendarMemoInput]}
                 textAlignVertical="top"
                 value={memo}
@@ -579,7 +579,7 @@ export function CalendarEventEditor({
                     Keyboard.dismiss();
                   }}
                   placeholder={COPY.searchPlaceholder}
-                  placeholderTextColor="#8a94a3"
+                  placeholderTextColor="#8E9096"
                   returnKeyType="search"
                   style={styles.calendarMapPickerSearchInput}
                   value={mapPickerSearchText}

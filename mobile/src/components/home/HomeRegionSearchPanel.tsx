@@ -64,7 +64,7 @@ export function HomeRegionSearchPanel({
               value={searchText}
               onChangeText={onChangeText}
               placeholder={COPY.searchPlaceholder}
-              placeholderTextColor="#8a94a3"
+              placeholderTextColor="#8E9096"
               onSubmitEditing={submitSearch}
               returnKeyType="search"
               style={styles.homeRegionSearchInput}

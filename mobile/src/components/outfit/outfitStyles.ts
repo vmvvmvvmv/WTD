@@ -6,7 +6,7 @@ import { onAccentChange, recolorStyles } from '../../theme/appTheme';
 
 const token = semanticColors.outfit;
 // 앱 전체에서 쓰는 옅은 구분선 색.
-const DIVIDER = '#E7EDF5';
+const DIVIDER = '#ECECEF';
 
 const baseOutfitStyles = StyleSheet.create({
   // 상자 없이 위 구분선과 글자로만 나눈다(앱의 다른 화면과 같은 방식).

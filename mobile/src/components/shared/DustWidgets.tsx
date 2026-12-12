@@ -23,7 +23,7 @@ export function NotificationToggleRow({ description, disabled, label, onValueCha
         disabled={disabled}
         onValueChange={onValueChange}
         thumbColor={value ? '#ffffff' : '#f8f9fa'}
-        trackColor={{ false: '#d9dee5', true: accentTone }}
+        trackColor={{ false: '#DDDDE1', true: accentTone }}
         value={value}
       />
     </View>
