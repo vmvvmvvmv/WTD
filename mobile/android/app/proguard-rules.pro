@@ -18,8 +18,9 @@
 -keep class expo.modules.notifications.** { *; }
 # expo는 앱이 꺼져 있을 때 JS를 띄우는 로더를 이름으로 찾는다(Class.forName). 줄이기가 이 클래스를 지워 백그라운드 작업이 돌지 못했다.
 -keep class expo.modules.adapters.react.apploader.** { *; }
-# SDK 58의 최적화 설정(proguard-android-optimize.txt)에서 R8이 expo-background-task의 "이미 예약됐으면 건너뜀" 가드를 지웠다.
-# 그러면 앱이 깨어날 때마다 백그라운드 작업이 취소되고 30분 뒤로 다시 밀린다. 이 모듈과 WorkManager 상태 클래스는 최적화하지 않는다.
--keep class expo.modules.backgroundtask.** { *; }
--keep class androidx.work.WorkInfo { *; }
--keep enum androidx.work.WorkInfo$State { *; }
+# SDK 58(AGP 9)부터 기본이 최적화 설정(proguard-android-optimize.txt)인데, 최적화를 켜니 R8이 WorkManager 데이터베이스 생성자를 지워
+# 앱이 켜자마자 죽었고 expo-background-task의 "이미 예약됐으면 건너뜀" 가드도 지웠다. SDK 57까지처럼 줄이기·이름 바꾸기만 하고 최적화는 끈다.
+-dontoptimize
+# WorkManager 2.10.5(SDK 58)는 자기 데이터베이스(WorkDatabase_Impl) keep 규칙을 빼고 Room에 맡기는데, 같이 들어온 room-runtime 2.6.1 규칙은
+# 클래스만 남기고 생성자는 안 지켜서 줄이기가 생성자를 지웠다. WorkManager가 시작하지 못해 앱이 켜자마자 죽었다.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
