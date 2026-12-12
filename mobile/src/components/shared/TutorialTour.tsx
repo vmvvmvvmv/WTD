@@ -9,7 +9,7 @@ import { onAccentChange, recolorStyles } from '../../theme/appTheme';
 import { AppActionIcon } from './AppActionIcon';
 import { WeatherIcon } from './WeatherIcon';
 
-// 첫 시작 흐름: 시작 화면 → (첫 일정 적어 보기) 캘린더 AI 일정 등록 → 일정을 넣으면 알림 안내 → OS 알림 권한 창.
+// 첫 시작 흐름: 시작 화면 → (첫 일정 적어 보기) 캘린더 일정 입력 창 → 일정을 저장하면 알림 안내 → OS 알림 권한 창.
 // "나중에"를 고르면 캘린더를 처음 열 때 오늘 날짜를 가리키는 말풍선(CalendarTip)만 한 번 뜬다. 손가락으로 가리키며 설명하는 투어는 두지 않는다.
 // 말풍선이 가리킬 요소에는 ref={tutorialTarget('이름')}을 붙인다.
 
@@ -124,8 +124,8 @@ function WelcomeMotion() {
   );
 }
 
-/// 첫 시작 화면(전체 화면). 설명 대신 바로 첫 일정을 적어 보게 한다: "첫 일정 적어 보기"를 누르면 캘린더의 AI 일정 등록이 열리고,
-// 미리보기에서 그 일정의 날씨를 바로 본다. "나중에"는 그냥 홈으로. 위치 권한은 처음 실행할 때만 두 버튼 중 하나를 누른 뒤에 묻는다.
+/// 첫 시작 화면(전체 화면). 설명 대신 바로 첫 일정을 적어 보게 한다: "첫 일정 적어 보기"를 누르면 캘린더의 일정 입력 창이 열리고,
+// 저장하면 그날 창에서 그 일정의 날씨를 바로 본다. AI 일정 등록은 하루 한도를 쓰므로 여기서 열지 않는다. "나중에"는 그냥 홈으로. 위치 권한은 처음 실행할 때만 두 버튼 중 하나를 누른 뒤에 묻는다.
 export function OnboardingStart({ busy, onLater, onStart }: { busy: boolean; onLater: () => void; onStart: () => void }) {
   return (
     <Modal animationType="fade" navigationBarTranslucent onRequestClose={onLater} statusBarTranslucent visible>

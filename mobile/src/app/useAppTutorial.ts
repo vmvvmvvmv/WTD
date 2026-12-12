@@ -3,18 +3,17 @@ import { useState } from 'react';
 import { saveCalendarTipSeen, saveTutorialSeen } from '../storage/appStorage';
 import type { TabKey } from '../types/navigation';
 
-// 첫 시작 흐름: 시작 화면('start') → "첫 일정 적어 보기"면 캘린더 AI 일정 등록을 열고, 거기서 일정을 넣으면 알림 안내('notify').
+// 첫 시작 흐름: 시작 화면('start') → "첫 일정 적어 보기"면 캘린더의 일정 입력 창을 열고, 거기서 저장하면 알림 안내('notify').
 // "나중에"면 바로 끝. 캘린더 말풍선은 첫 일정을 넣지 않은 사람에게만 캘린더를 처음 열 때 보여 줍니다. 저장된 값은 앱 시작 때 hydrate로 채웁니다.
-export function useAppTutorial({ notify, switchTab }: {
+export function useAppTutorial({ notify, openCalendarAdd, switchTab }: {
   notify: (message: string) => void;
+  openCalendarAdd: () => void;
   switchTab: (tab: TabKey) => void;
 }) {
   const [tutorialMode, setTutorialMode] = useState<'none' | 'start' | 'notify'>('none');
   const [calendarTipSeen, setCalendarTipSeen] = useState(true);
-  // 시작 화면에서 연 AI 일정 등록이 아직 열려 있는 동안 true. 그때 일정을 넣으면 알림 안내로 이어집니다.
-  const [memoFromStart, setMemoFromStart] = useState(false);
-  // 캘린더 탭에 AI 일정 등록을 열어 달라는 신호. CalendarPanel이 연 뒤에 끕니다.
-  const [openCalendarMemo, setOpenCalendarMemo] = useState(false);
+  // 시작 화면에서 연 일정 입력 창이 아직 열려 있는 동안 true. 그때 저장하면 알림 안내로 이어집니다.
+  const [firstEventPending, setFirstEventPending] = useState(false);
   const hydrate = (stored: { calendarTipSeen: boolean; tutorialSeen: boolean }) => {
     setTutorialMode(stored.tutorialSeen ? 'none' : 'start');
     setCalendarTipSeen(stored.calendarTipSeen);
@@ -25,9 +24,9 @@ export function useAppTutorial({ notify, switchTab }: {
   };
   const startFirstEvent = () => {
     finishTutorial();
-    setMemoFromStart(true);
+    setFirstEventPending(true);
     switchTab('calendar');
-    setOpenCalendarMemo(true);
+    openCalendarAdd();
   };
   const skipTutorialForNow = () => {
     finishTutorial();
@@ -37,9 +36,10 @@ export function useAppTutorial({ notify, switchTab }: {
     void saveCalendarTipSeen();
     setCalendarTipSeen(true);
   };
-  // AI 일정 등록에서 일정을 넣었을 때. 시작 화면에서 온 거면 알림 안내를 띄우고, 이미 일정을 넣었으니 캘린더 말풍선은 넘깁니다.
-  const onMemoAdded = () => {
-    if (!memoFromStart) return;
+  // 일정 입력 창에서 저장했을 때. 시작 화면에서 온 거면 알림 안내를 띄우고, 이미 일정을 넣었으니 캘린더 말풍선은 넘깁니다.
+  const onEventSaved = () => {
+    if (!firstEventPending) return;
+    setFirstEventPending(false);
     dismissCalendarTip();
     setTutorialMode('notify');
   };
@@ -47,12 +47,10 @@ export function useAppTutorial({ notify, switchTab }: {
     calendarTipSeen,
     dismissCalendarTip,
     finishTutorial,
+    firstEventPending,
     hydrate,
-    memoFromStart,
-    onMemoAdded,
-    onMemoClosed: () => setMemoFromStart(false),
-    openCalendarMemo,
-    clearOpenCalendarMemo: () => setOpenCalendarMemo(false),
+    onEditorClosed: () => setFirstEventPending(false),
+    onEventSaved,
     setTutorialMode,
     skipTutorialForNow,
     startFirstEvent,

@@ -77,9 +77,9 @@ export function AppContent() {
   const locationDeferredRef = useRef(false);
   const [onboardingBusy, setOnboardingBusy] = useState(false);
   const {
-    calendarTipSeen, clearOpenCalendarMemo, dismissCalendarTip, finishTutorial, hydrate: hydrateTutorial, memoFromStart,
-    onMemoAdded, onMemoClosed, openCalendarMemo, setTutorialMode, skipTutorialForNow, startFirstEvent, tutorialMode,
-  } = useAppTutorial({ notify: setNotificationMessage, switchTab: (tab) => switchTab(tab) });
+    calendarTipSeen, dismissCalendarTip, finishTutorial, firstEventPending, hydrate: hydrateTutorial,
+    onEditorClosed, onEventSaved, setTutorialMode, skipTutorialForNow, startFirstEvent, tutorialMode,
+  } = useAppTutorial({ notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
     openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())),
     openCalendarDate: setCalendarOpenDate,
@@ -469,7 +469,7 @@ export function AppContent() {
       )}
       {/* 확인을 누르면 일정 알림 예약이 시작되며 OS 알림 권한 창이 뜬다(위 useCalendarReminderSync는 이 화면 동안 멈춰 있음). */}
       {tutorialMode === 'notify' && <NotifyIntro onDone={finishTutorial} />}
-      {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && !openCalendarMemo && !memoFromStart && <CalendarTip onDone={dismissCalendarTip} />}
+      {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && !firstEventPending && <CalendarTip onDone={dismissCalendarTip} />}
     </>
   );
 
@@ -533,10 +533,8 @@ export function AppContent() {
           <View style={styles.tabPageContent}>
             <CalendarPanel
               openAddDate={calendarAddDate}
-              openMemo={openCalendarMemo}
-              onOpenedMemo={clearOpenCalendarMemo}
-              onMemoAdded={onMemoAdded}
-              onMemoClosed={onMemoClosed}
+              onEventSaved={onEventSaved}
+              onEditorClosed={onEditorClosed}
               onOpenedAddDate={() => setCalendarAddDate(null)}
               openDate={calendarOpenDate}
               onOpenedDate={() => setCalendarOpenDate(null)}
