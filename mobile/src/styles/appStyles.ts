@@ -121,7 +121,8 @@ const appStyles = StyleSheet.create({
   homeForecastPastHintText: { color: bauhausColors.blueText, fontSize: 10, fontWeight: '700' },
   homeForecastDayRow: { flexDirection: 'row', gap: 4 },
   homeForecastDay: { alignItems: 'center', borderRadius: 14, flex: 1, gap: 5, minWidth: 0, paddingHorizontal: 2, paddingVertical: 9 },
-  homeForecastDaySelected: { backgroundColor: '#EAF3FF' },
+  // 고른 날짜는 상자 대신 강조색 밑줄로 표시한다(앱 전체가 상자 없는 화면).
+  homeForecastDaySelected: { borderBottomColor: bauhausColors.blue, borderBottomWidth: 2, borderRadius: 0 },
   homeForecastDayTitle: { color: textColors.secondary, fontSize: 12, fontWeight: '600' },
   homeForecastDayTemp: { color: textColors.heading, flexShrink: 1, fontSize: 11, fontWeight: '600' },
   // 글자를 크게 키운 폰에서도 칸 밖으로 넘치지 않고 숫자가 '…'로 줄게.
