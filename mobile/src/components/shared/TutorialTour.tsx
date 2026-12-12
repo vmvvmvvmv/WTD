@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, type LayoutChangeEvent, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { DoodleIcon } from './DoodleIcon';
@@ -110,11 +110,10 @@ export function TutorialTour({ hasHourlyForecast, onContinueCalendar, onFinish, 
   const frame = useOverlayFrame();
   const { height: screenHeight, width: screenWidth } = frame.size;
   // 단계 목록은 예보 결과가 처음 나왔을 때 한 번만 정한다. 투어 도중에 단계 수가 바뀌지 않게.
-  const stepsRef = useRef<typeof TOUR_STEPS | null>(null);
-  if (!stepsRef.current && hasHourlyForecast !== undefined) {
-    stepsRef.current = hasHourlyForecast ? TOUR_STEPS : TOUR_STEPS.filter((item) => item.target !== 'homeHourly');
+  const [steps, setSteps] = useState<typeof TOUR_STEPS | null>(null);
+  if (!steps && hasHourlyForecast !== undefined) {
+    setSteps(hasHourlyForecast ? TOUR_STEPS : TOUR_STEPS.filter((item) => item.target !== 'homeHourly'));
   }
-  const steps = stepsRef.current;
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const [bubbleVisible, setBubbleVisible] = useState(false);

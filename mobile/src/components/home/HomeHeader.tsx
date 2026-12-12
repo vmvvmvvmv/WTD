@@ -1,6 +1,6 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import * as Haptics from 'expo-haptics';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -72,7 +72,8 @@ export function HomeHeader({
     !!region && list.findIndex((other) => !!other && isSameRegion(other, region)) === index
   ));
   const swipeRef = useRef({ apply: onApplyRegion, regions: swipeRegions, selected: selectedRegion });
-  swipeRef.current = { apply: onApplyRegion, regions: swipeRegions, selected: selectedRegion };
+  useLayoutEffect(() => { swipeRef.current = { apply: onApplyRegion, regions: swipeRegions, selected: selectedRegion }; });
+  // eslint-disable-next-line react-hooks/refs -- PanResponder 핸들러는 터치할 때만 ref를 읽는데, 컴파일러는 렌더 중에 읽는다고 봄
   const regionSwipe = useState(() => PanResponder.create({
     // 버튼이 터치를 먼저 잡으므로, 옆으로 미는 게 분명하면 그 터치를 가로챕니다(그냥 누르면 원래대로 버튼).
     onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 2,

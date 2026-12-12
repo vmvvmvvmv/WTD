@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Modal, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { WidgetPreview } from 'react-native-android-widget';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -173,10 +173,11 @@ export function WidgetSettingsBody({ onClose, onConfirmed, widget = 'TodayMonthW
 function PercentSlider({ onChange, value }: { onChange: (value: number, done: boolean) => void; value: number }) {
   const [width, setWidth] = useState(0);
   const latest = useRef({ onChange, width });
-  latest.current = { onChange, width };
+  useLayoutEffect(() => { latest.current = { onChange, width }; });
   const toValue = (x: number) => Math.round(Math.max(0, Math.min(1, x / Math.max(1, latest.current.width))) * 20) * 5;
   // 손가락이 막대 밖으로 나가도 맞게, 처음 누른 자리에서 움직인 거리(dx)로 계산한다.
   const startX = useRef(0);
+  // eslint-disable-next-line react-hooks/refs -- PanResponder 핸들러는 터치할 때만 ref를 읽는데, 컴파일러는 렌더 중에 읽는다고 봄
   const responder = useState(() => PanResponder.create({
     onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: (event) => {

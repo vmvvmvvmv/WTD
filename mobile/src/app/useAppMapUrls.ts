@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 
 import type { StationDustItem } from '../types/dust';
 import type { TabKey } from '../types/navigation';
@@ -29,15 +29,15 @@ export function useAppMapUrls({
     ? buildMobileMapUrl({ lat: homeMapPreviewCoords.lat, lng: homeMapPreviewCoords.lng, mode: 'weather', zoom: 11, view: 'preview' })
     : buildMobileMapUrl({ mode: 'weather', view: 'preview' });
   // 지도 탭에 들어온 순간의 주소를 고정해, 머무는 동안 WebView가 다시 로드되지 않게 합니다.
-  const fullMapUrlRef = useRef<string | null>(null);
-  if (activeTab === 'map' && !fullMapUrlRef.current) {
-    fullMapUrlRef.current = homeMapPreviewCoords
+  const [pinnedFullMapUrl, setPinnedFullMapUrl] = useState<string | null>(null);
+  if (activeTab === 'map' && !pinnedFullMapUrl) {
+    setPinnedFullMapUrl(homeMapPreviewCoords
       ? buildMobileMapUrl({ lat: homeMapPreviewCoords.lat, lng: homeMapPreviewCoords.lng, mode: mapMarkerMode, zoom: 11, view: 'full' })
-      : buildMobileMapUrl({ mode: mapMarkerMode, view: 'full' });
-  } else if (activeTab !== 'map') {
-    fullMapUrlRef.current = null;
+      : buildMobileMapUrl({ mode: mapMarkerMode, view: 'full' }));
+  } else if (activeTab !== 'map' && pinnedFullMapUrl) {
+    setPinnedFullMapUrl(null);
   }
-  const fullMapUrl = fullMapUrlRef.current ?? buildMobileMapUrl({ mode: mapMarkerMode, view: 'full' });
+  const fullMapUrl = pinnedFullMapUrl ?? buildMobileMapUrl({ mode: mapMarkerMode, view: 'full' });
   const calendarMapPickerUrl = calendarMapPickerCoords
     ? buildMobileMapUrl({ lat: calendarMapPickerCoords.lat, lng: calendarMapPickerCoords.lng, zoom: 15, view: 'picker' })
     : buildMobileMapUrl({ view: 'picker' });

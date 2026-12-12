@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -34,7 +34,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
   const rowPageX = useRef(0);
   const currentKey = useRef(value);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useLayoutEffect(() => { onChangeRef.current = onChange; });
   useEffect(() => { currentKey.current = value; }, [value]);
 
   const dragHandlers = useMemo(() => {
@@ -61,6 +61,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
       Haptics.selectionAsync().catch(() => {});
       onChangeRef.current(key);
     };
+    // eslint-disable-next-line react-hooks/refs -- PanResponder 핸들러는 터치할 때만 ref를 읽는데, 컴파일러는 렌더 중에 읽는다고 봄
     return PanResponder.create({
       // 그냥 누르면 탭(Pressable)이 받고, 옆으로 조금이라도 밀면 줄 전체가 받아 끌기로 바꿉니다.
       onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 6,

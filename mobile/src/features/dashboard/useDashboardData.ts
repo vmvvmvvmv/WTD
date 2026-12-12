@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { ApiHttpError, getCurrentDust } from '../../api/dustEndpoints';
@@ -47,13 +47,13 @@ export function useDashboardData({
 
   // 비동기 응답이 도착했을 때 지금 선택된 지역과 같은지 비교하기 위한 최신 값입니다.
   const selectedRegionRef = useRef(selectedRegion);
-  selectedRegionRef.current = selectedRegion;
+  useLayoutEffect(() => { selectedRegionRef.current = selectedRegion; });
   // 응답을 기다리는 사이 지역이 바뀌었다면 이전 지역 데이터로 화면을 덮어쓰지 않습니다.
   const isStaleRegion = (region: NonNullable<typeof selectedRegion>) => !selectedRegionRef.current || !isSameRegion(selectedRegionRef.current, region);
   // 같은 지역에서 자동 갱신과 직접 조회가 겹치면, 가장 나중에 시작한 조회의 응답만 화면에 반영합니다.
   const dashboardRequestRef = useRef(0);
   const onSettledRef = useRef(onSettled);
-  onSettledRef.current = onSettled;
+  useLayoutEffect(() => { onSettledRef.current = onSettled; });
 
   // 지역을 바꿀 때 이전 지역 값이 잠깐이라도 보이지 않도록 비웁니다.
   const clear = () => {
@@ -192,7 +192,7 @@ export function useDashboardData({
   };
 
   const loadDashboardRef = useRef(loadDashboard);
-  loadDashboardRef.current = loadDashboard;
+  useLayoutEffect(() => { loadDashboardRef.current = loadDashboard; });
   const refresh = () => {
     void loadDashboardRef.current(true);
   };

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BackHandler, Keyboard, Linking } from 'react-native';
 
 import type { TabKey } from '../types/navigation';
@@ -37,7 +37,7 @@ export function useAppNavigationEvents(
   // 다른 탭이면 홈으로, 홈이면 한 번은 토스트로 알리고 2초 안에 한 번 더 누르면 나갑니다.
   // 한 번만 등록합니다. 뒤로가기 처리는 나중에 등록한 것부터 불리므로, 패널·시트·지도처럼 그때그때 등록되는 처리가 먼저 받습니다.
   const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
+  useLayoutEffect(() => { activeTabRef.current = activeTab; });
   const lastHomeBackAtRef = useRef(0);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {

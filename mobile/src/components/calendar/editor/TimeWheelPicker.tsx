@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { styles } from '../../../styles/appStyles';
@@ -81,7 +81,7 @@ export function TimeWheelPicker({ onChange, value }: {
   value: string;
 }) {
   const latestValueRef = useRef(value);
-  latestValueRef.current = value;
+  useLayoutEffect(() => { latestValueRef.current = value; });
   const parts = parseTimeParts(value);
   const hour24 = Number(parts.hour);
   const minute = Number(parts.minute);
