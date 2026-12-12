@@ -1,4 +1,4 @@
-// 홈 배너 값: 왼쪽에 고정한 지금 기온과 오른쪽에서 넘어가는 지표. 숫자는 자리마다 굴러갑니다(둥근 게이지는 뺌).
+// 홈 배너 값: 지금 기온. 숫자는 자리마다 굴러갑니다(둥근 게이지는 뺌).
 import { ActivityIndicator, Animated, Easing, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
 
@@ -83,29 +83,8 @@ export function HomeTemperatureBlock({ animate, slide, weatherLabel }: { animate
           : <HomeRollingValue animate={animate} fontSize={58} lineHeight={64} style={[styles.homeTempValue, { color: ink.main }]} value={slide.value} />}
         <Text style={[styles.homeTempUnit, { color: ink.main }]}>°</Text>
       </View>
-      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.homeInfoSlideComparison, { color: ink.sub, marginTop: 0 }]}>{slide.comparison}</Text>
-      {!!slide.todayRange && <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.homeInfoSlideRange, { color: ink.sub }]}>{slide.todayRange}</Text>}
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.homeInfoSlideComparison, { color: ink.sub, marginTop: 0 }]}>{[slide.todayRange?.replace('오늘 ', ''), slide.comparison].filter(Boolean).join(' · ')}</Text>
     </View>
   );
 }
 
-// 배너 오른쪽에서 넘어가는 지표 한 장: 이름, 값, 상태(색 점), 한 줄 설명.
-export function HomeInfoMetricSlide({ animate, height, slide, width }: { animate: boolean; height: number; slide: HomeMetricSlideData; width: number }) {
-  const ink = useSceneInk();
-  return (
-    <View style={[styles.homeMetricSlide, { height, width }]}>
-      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.homeMetricSlideTitle, { color: ink.sub }]}>{slide.title}</Text>
-      <View style={styles.homeTempValueRow}>
-        {slide.pending
-          ? <ActivityIndicator accessibilityLabel="불러오는 중" color={ink.main} size="small" />
-          : <HomeRollingValue animate={animate} fontSize={30} lineHeight={36} style={[styles.homeTempValue, { color: ink.main }]} value={slide.value} />}
-        {!slide.pending && <Text style={[styles.homeMetricSlideUnit, { color: ink.sub }]}>{slide.unit}</Text>}
-      </View>
-      <View style={styles.homeSplitGaugeStatusRow}>
-        <View style={[styles.homeSplitGaugeStatusDot, { backgroundColor: slide.tone, borderColor: ink.main }]} />
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.homeMetricSlideStatus, { color: ink.main }]}>{slide.status}</Text>
-      </View>
-      <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.homeInfoSlideComparison, { color: ink.sub, marginTop: 4 }]}>{slide.comparison}</Text>
-    </View>
-  );
-}
