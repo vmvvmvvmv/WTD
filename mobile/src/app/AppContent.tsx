@@ -21,7 +21,7 @@ import { refreshStatusBarWeather, refreshWidget } from '../widget/refreshWidget'
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { LocationGate } from '../components/shared/LocationGate';
-import { CalendarTip, TutorialTour, tutorialTarget, WelcomeSheet } from '../components/shared/TutorialTour';
+import { CalendarTip, PermissionIntro, TutorialTour, tutorialTarget, WelcomeSheet } from '../components/shared/TutorialTour';
 import { ScreenTransition, WeatherBackdrop } from '../components/shared/ScreenChrome';
 import { IS_EXPO_GO } from '../config/runtime';
 import { DEFAULT_OUTFIT_SETTINGS } from '../constants/dust';
@@ -351,6 +351,9 @@ export function AppContent() {
   useEffect(() => {
     if (!hasLoadedRegionStore || hasTriedInitialLocationRef.current) return;
     hasTriedInitialLocationRef.current = true;
+    // 첫 실행이면 권한 안내 화면에서 "계속"을 누른 뒤에 위치를 묻는다.
+    if (tutorialMode === 'permission') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장값을 불러온 직후 한 번 위치를 찾는 일이라 효과 안에서 시작한다(로딩 표시를 켜는 setState가 함께 불림)
     applyNearestGpsRegion();
     // 저장값을 불러온 뒤 한 번만 찾으므로 applyNearestGpsRegion이 바뀌어도 다시 돌리지 않습니다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -441,6 +444,9 @@ export function AppContent() {
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
       {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
       <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
+      {tutorialMode === 'permission' && (
+        <PermissionIntro onContinue={() => { setTutorialMode('welcome'); void applyNearestGpsRegion(); }} />
+      )}
       {activeTab === 'home' && tutorialMode === 'welcome' && (
         <WelcomeSheet onLater={skipTutorialForNow} onStart={() => setTutorialMode('tour')} />
       )}

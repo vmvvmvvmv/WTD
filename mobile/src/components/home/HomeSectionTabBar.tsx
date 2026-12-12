@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
-import { tutorialTarget } from '../shared/TutorialTour';
 
 export type HomeSectionKey = 'guide' | 'outfit' | 'map' | 'news';
 
@@ -57,7 +56,7 @@ export function HomeSectionTabBar({
     else Animated.timing(sectionIndicatorX, { duration: 250, easing: Easing.out(Easing.cubic), toValue: x, useNativeDriver: true }).start();
   }, [activeIndex, reduceMotion, sectionIndicatorX, sectionTabWidth]);
   return (
-    <View accessibilityRole="tablist" onLayout={(event) => setSectionTabRowWidth(event.nativeEvent.layout.width)} ref={tutorialTarget('homeSections')} style={styles.homeSectionTabRow}>
+    <View accessibilityRole="tablist" onLayout={(event) => setSectionTabRowWidth(event.nativeEvent.layout.width)} style={styles.homeSectionTabRow}>
       {tabs.map((tab, index) => {
         const selected = tab.key === activeKey;
         return (

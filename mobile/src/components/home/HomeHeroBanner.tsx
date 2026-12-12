@@ -260,7 +260,7 @@ export function HomeHeroBanner({
     >
       <View style={styles.homeHeroBannerImage}>
         <View style={styles.homeHeroBannerBottom}>
-          <View ref={tutorialTarget('homeBanner')} style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
+          <View style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
           <SceneInkContext.Provider value={bannerInk}>
             <HomeBannerScene animate={!reduceMotion} precipitation={{ mm: peekForecast ? peekForecast.rainMm : weather?.rainMm, windSpeed: bannerWindSpeed }} scene={{ background: weatherBackgroundKind, hazy: bannerHazy, motion: weatherMotionKind }} />
           <View style={[styles.homeInfoCarouselViewport, { height: infoSlideHeight }]}>

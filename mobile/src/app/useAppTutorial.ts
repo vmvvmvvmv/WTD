@@ -3,16 +3,16 @@ import { useState } from 'react';
 import { saveCalendarTipSeen, saveTutorialSeen } from '../storage/appStorage';
 import type { TabKey } from '../types/navigation';
 
-// 튜토리얼: 첫 실행이면 환영 시트를 먼저 띄우고, "둘러보기"를 고른 사람만 홈 투어를 봅니다.
+// 튜토리얼: 첫 실행이면 권한 안내 화면 → 환영 시트 순서로 띄우고, "둘러보기"를 고른 사람만 홈 투어를 봅니다.
 // 캘린더 말풍선은 캘린더를 처음 열 때만 보여 줍니다. 저장된 값은 앱 시작 때 hydrate로 채웁니다.
 export function useAppTutorial({ notify, switchTab }: {
   notify: (message: string) => void;
   switchTab: (tab: TabKey) => void;
 }) {
-  const [tutorialMode, setTutorialMode] = useState<'none' | 'welcome' | 'tour'>('none');
+  const [tutorialMode, setTutorialMode] = useState<'none' | 'permission' | 'welcome' | 'tour'>('none');
   const [calendarTipSeen, setCalendarTipSeen] = useState(true);
   const hydrate = (stored: { calendarTipSeen: boolean; tutorialSeen: boolean }) => {
-    setTutorialMode(stored.tutorialSeen ? 'none' : 'welcome');
+    setTutorialMode(stored.tutorialSeen ? 'none' : 'permission');
     setCalendarTipSeen(stored.calendarTipSeen);
   };
   const finishTutorial = () => {

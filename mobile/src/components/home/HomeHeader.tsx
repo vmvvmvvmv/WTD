@@ -12,7 +12,6 @@ import { formatCurrentBasis } from '../../features/dashboard/currentBasis';
 import { isSameRegion } from '../../features/region/regionUtils';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
-import { tutorialTarget } from '../shared/TutorialTour';
 import { accentTone } from '../../theme/appTheme';
 import { useReducedMotion } from 'react-native-reanimated';
 import { HomeHeaderMotion } from './HomeWeatherScene';
@@ -91,7 +90,7 @@ export function HomeHeader({
   return (
     <View style={[styles.homeHeader, { backgroundColor: themeColor, borderBottomColor: themeColor, overflow: 'hidden' }]}>
       {!reduceMotion && <HomeHeaderMotion label={weather?.label} rainMm={weather?.rainMm} windSpeed={weather?.windSpeed} />}
-      <View ref={tutorialTarget('homeRegion')} style={[styles.homeTitleRow, isCompactHeader && styles.homeTitleRowCompact]}>
+      <View style={[styles.homeTitleRow, isCompactHeader && styles.homeTitleRowCompact]}>
         {/* 바깥 View가 옆으로 미는 손짓을 먼저 가로챕니다(버튼 위에 직접 걸면 버튼이 터치를 가져감). */}
         <View {...regionSwipe.panHandlers} style={styles.homeTitleSwipeArea}>
         <Pressable

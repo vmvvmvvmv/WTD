@@ -9,16 +9,14 @@ import { onAccentChange, recolorStyles } from '../../theme/appTheme';
 import { AppActionIcon } from './AppActionIcon';
 import { WeatherIcon } from './WeatherIcon';
 
-// 튜토리얼 스토리보드: 환영 시트 → 홈 투어(시간별 예보가 있으면 6단계, 없으면 5단계) → 캘린더 오늘 날짜 말풍선.
+// 튜토리얼 스토리보드: 권한 안내 화면 → 환영 시트 → 홈 투어(시간별 예보가 있으면 3단계, 없으면 2단계) → 캘린더 오늘 날짜 말풍선.
+// 투어는 보기만 해서는 모르는 기능(접힌 오늘 일정, 날짜 눌러 시간별 예보, 캘린더)만 가리킨다. 지역 이름·섹션 탭처럼 보이면 아는 건 뺐다.
 // 움직임은 말풍선 페이드만. 강조 영역은 다음 자리로 바로 옮기고, 단계 사이에 화면을 다시 덮지 않는다.
 // 강조할 요소에는 ref={tutorialTarget('이름')}을 붙인다.
 
 const TOUR_STEPS = [
-  { body: '지역 이름을 눌러 바꾸고, 지역 검색에서 다른 곳을 찾아볼 수 있어요.', target: 'homeRegion', title: '지역 바꾸기·검색' },
   { body: '누르면 오늘 가장 가까운 일정과 그때 날씨가 한 줄로 열려요.\n일정이 없으면 여기서 바로 추가할 수 있어요.', target: 'homeToday', title: '오늘 일정' },
-  { body: '지금 날씨와 미세먼지를 보여 드려요.\n옆으로 밀면 다른 정보도 볼 수 있어요.', target: 'homeBanner', title: '날씨 배너' },
   { body: '날짜를 누르면 시간별 예보가 열려요.\n시간을 고르면 위 배너가 바뀌어요.', target: 'homeHourly', title: '4일 예보' },
-  { body: '일정 가이드, 날씨 뉴스, 추천 옷차림, 날씨 지도를 여기서 골라 볼 수 있어요.', target: 'homeSections', title: '홈에서 골라 보기' },
   { body: '이어서 캘린더를 열어 볼게요.\n일정을 적으면 그때 날씨도 같이 볼 수 있어요.', target: 'tabCalendar', title: '캘린더에서 일정 추가' },
 ];
 
@@ -198,7 +196,37 @@ export function TutorialTour({ hasHourlyForecast, onContinueCalendar, onFinish, 
   );
 }
 
-// 첫 실행 때 홈 위로 올라오는 환영 시트. 원하는 사람만 투어를 본다.
+// 첫 실행 때 맨 먼저 보이는 권한 안내 화면. OS 권한 창을 띄우기 전에 왜 필요한지 먼저 알린다.
+// 위치는 "계속"을 누른 뒤에 묻고, 알림은 알림을 켤 때 묻는다(useNotificationSettings).
+export function PermissionIntro({ onContinue }: { onContinue: () => void }) {
+  const rows = [
+    { body: '지금 있는 곳의 날씨를 바로 보여 드려요.\n위치는 휴대폰 안에서만 쓰고 서버로 보내지 않아요.', icon: 'location' as const, title: '위치 (선택)' },
+    { body: '비·미세먼지와 일정 날씨를 미리 알려 드려요.\n알림을 켤 때 따로 물어봐요.', icon: 'notification' as const, title: '알림 (선택)' },
+  ];
+  return (
+    <Modal animationType="fade" navigationBarTranslucent onRequestClose={onContinue} statusBarTranslucent visible>
+      <View style={styles.intro}>
+        <Text accessibilityRole="header" style={styles.introTitle}>정확한 날씨를 위해{'\n'}이런 권한을 써요</Text>
+        {rows.map((row) => (
+          <View key={row.icon} style={styles.introRow}>
+            <AppActionIcon name={row.icon} size={26} />
+            <View style={styles.introRowText}>
+              <Text style={styles.introRowTitle}>{row.title}</Text>
+              <Text style={styles.introRowBody}>{row.body}</Text>
+            </View>
+          </View>
+        ))}
+        <Text style={styles.introNote}>허용하지 않아도 앱을 쓸 수 있어요. 지역은 지역 검색에서 직접 고를 수 있어요.</Text>
+        <View style={styles.introSpacer} />
+        <Pressable accessibilityRole="button" onPress={onContinue} style={({ pressed }) => [styles.sheetPrimary, pressed && styles.pressed]}>
+          <Text style={[styles.primaryText, styles.sheetPrimaryText]}>계속</Text>
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
+// 권한 안내 다음에 홈 위로 올라오는 환영 시트. 원하는 사람만 투어를 본다.
 // 환영 시트 위쪽 그림: 일정 → 그때 날씨 → 옷차림 순서로 한 번만 떠오른다. 동작 줄이기면 바로 다 보인다.
 function WelcomeMotion() {
   const reduceMotion = useReducedMotion();
@@ -302,6 +330,14 @@ const baseStyles = StyleSheet.create({
   arrowUp: { borderBottomColor: bauhausColors.white, borderBottomWidth: 10, top: -10 },
   counter: { alignSelf: 'flex-start', backgroundColor: bauhausColors.blueSoft, borderRadius: 8, color: accent, fontSize: 11, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 5 },
   dim: { backgroundColor: 'rgba(15, 20, 30, 0.68)', position: 'absolute' },
+  intro: { backgroundColor: bauhausColors.white, flex: 1, paddingBottom: 48, paddingHorizontal: 28, paddingTop: 96 },
+  introNote: { color: textColors.secondary, fontSize: 14, fontWeight: '600', lineHeight: 21, marginTop: 28 },
+  introRow: { alignItems: 'flex-start', borderBottomColor: bauhausColors.border, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 16, paddingVertical: 20 },
+  introRowBody: { color: textColors.secondary, fontSize: 14, fontWeight: '600', lineHeight: 21, marginTop: 4 },
+  introRowText: { flex: 1 },
+  introRowTitle: { color: textColors.heading, fontSize: 17, fontWeight: '800' },
+  introSpacer: { flex: 1 },
+  introTitle: { color: textColors.heading, fontSize: 24, fontWeight: '900', lineHeight: 32, marginBottom: 20 },
   loading: { alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] }, // 앱 공통 pressedFeedback과 같게.
   primary: { alignItems: 'center', backgroundColor: accent, borderRadius: 999, justifyContent: 'center', minHeight: 42, paddingHorizontal: 20 },
