@@ -1,18 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { type StyleProp, View, type ViewStyle } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
-import { doodleGlyphSvg } from './flatIcons';
+import { textColors } from '../../theme/bauhaus';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
-// Ionicons 자리에 그대로 끼우는 손그림 아이콘. 그림이 없는 이름은 Ionicons로 그린다.
-// color를 빼면 기본 남색·파랑으로 그린다. 파란 강조색을 넘기면 파란 면과 겹쳐 흐려지니 빼고 쓴다.
-export function DoodleIcon({ accessibilityLabel, color, name, noSpark, size = 20, solid, style }: { accessibilityLabel?: string; color?: string; noSpark?: boolean; solid?: boolean; name: IoniconName; size?: number; style?: StyleProp<ViewStyle> }) {
-  // noSpark: 귀퉁이 반짝이를 빼 그림이 칸 가운데에 오게 한다(탭 바처럼 가운데 정렬이 눈에 띄는 곳).
-  const raw = doodleGlyphSvg(name, color, solid);
-  const xml = raw && noSpark ? raw.replace(/<path d="M[\d.]+ [\d.]+Q[^"]*Z" fill="[^"]*"\/>/g, '') : raw;
-  if (!xml) return <Ionicons color={color ?? '#1C1C22'} name={name} size={size} style={style} accessibilityLabel={accessibilityLabel} />;
-  return <View accessibilityLabel={accessibilityLabel} accessible={!!accessibilityLabel} style={style}><SvgXml height={size} width={size} xml={xml} /></View>;
+// 앱 전체 아이콘은 한 가지 스타일(Ionicons 선 아이콘, 한 가지 색)로 그린다. 손그림·여러 색 아이콘은 쓰지 않는다.
+// 이름에 -outline 짝이 있으면 선 아이콘으로 바꾼다. solid: 색 바탕 위 '선택됨' 표시용으로 꽉 찬 아이콘을 그린다.
+// noSpark는 예전 손그림 아이콘의 반짝이를 빼던 옵션이라 지금은 아무 일도 하지 않는다(부르는 곳을 그대로 두려고 남김).
+export function lineIconName(name: IoniconName, solid = false): IoniconName {
+  const base = name.replace(/-(outline|sharp)$/, '') as IoniconName;
+  if (solid) return base in Ionicons.glyphMap ? base : name;
+  const outline = `${base}-outline` as IoniconName;
+  return outline in Ionicons.glyphMap ? outline : name;
+}
+
+export function DoodleIcon({ accessibilityLabel, color, name, size = 20, solid, style }: { accessibilityLabel?: string; color?: string; noSpark?: boolean; solid?: boolean; name: IoniconName; size?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Ionicons
+      accessibilityLabel={accessibilityLabel}
+      color={color ?? (solid ? '#FFFFFF' : textColors.primary)}
+      name={lineIconName(name, solid)}
+      size={size}
+      style={style as StyleProp<TextStyle>}
+    />
+  );
 }

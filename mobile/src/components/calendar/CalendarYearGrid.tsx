@@ -55,7 +55,7 @@ export function CalendarYearGrid({ eventDates, onGoToday, onMoveYear, onSelectMo
                             index % 7 === 0 && styles.calendarWeekTextSunday,
                             index % 7 === 6 && styles.calendarWeekTextSaturday,
                             !!holidays[cell.date] && styles.calendarHolidayText,
-                            cell.date === todayDateLabel && { color: accentTone, fontWeight: '900' },
+                            cell.date === todayDateLabel && { color: accentTone, fontWeight: '700' },
                           ]}>{cell.day}</Text>
                         )}
                         {cell && eventDates.has(cell.date) && <View style={[styles.calendarYearDot, { backgroundColor: accentTone }]} />}

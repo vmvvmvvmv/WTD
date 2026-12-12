@@ -9,7 +9,8 @@ const ink = (d: string, width = 1.2) => `<path d="${d}" stroke="${INK}" stroke-w
 // 파란 면을 왼쪽 아래로 어긋나게 깔고 그 위에 선을 긋는다. fill을 주면 선 안쪽을 그 색으로 덮는다.
 const inked = (d: string, fill = 'none') => `<path d="${d}" fill="${ROYAL}" transform="translate(-0.9 0.9)"/><path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
 const outlined = (d: string, fill = '#FFFFFF') => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
-const spark = (x: number, y: number, r: number) => `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="${INK}"/>`;
+// 반짝이 장식은 그리지 않는다(아이콘을 깔끔하게). 그림 정의는 그대로 두고 여기서만 끈다.
+const spark = (_x: number, _y: number, _r: number) => '';
 const dot = (x: number, y: number, r: number, fill = '#FFFFFF') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
 const peachDot = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${PEACH}" stroke="${INK}" stroke-width="1.1"/>`;
 
@@ -52,79 +53,3 @@ export function flatIconSvg(name: FlatIconName) {
 
 export const FLAT_ICON_NAMES = Object.keys(ICON_BODIES) as FlatIconName[];
 
-// 작은 글리프(화살표·X·체크 등)와 일정 화면용 아이콘. Ionicons 이름 그대로 키를 써서 바꿔 끼우기 쉽게 했다.
-// 선 글리프: 파란 선을 왼쪽 아래로 어긋나게 깔고 남색 선을 위에 긋는다.
-const line = (d: string) => `<path d="${d}" stroke="${ROYAL}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.55" transform="translate(-0.9 0.9)"/>${ink(d, 2)}`;
-const CIRCLE = 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z';
-
-const GLYPH_BODIES: Record<string, string> = {
-  add: line('M12 5v14M5 12h14'),
-  close: line('M6.5 6.5l11 11M17.5 6.5l-11 11'),
-  checkmark: line('M5 12.5l4.5 4.5L19 7.5'),
-  'chevron-down': line('M6 9.5l6 6 6-6'),
-  'chevron-up': line('M6 14.5l6-6 6 6'),
-  'chevron-back': line('M14.5 6l-6 6 6 6'),
-  'chevron-forward': line('M9.5 6l6 6-6 6'),
-  stop: inked('M7.5 6.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z', '#FFFFFF'),
-  'time-outline': `${inked(CIRCLE, '#FFFFFF')}${ink('M12 7.5V12l3 2', 1.6)}${peachDot(12, 12, 1.1)}`,
-  sparkles: `${outlined('M10 3.5Q10.6 9.4 16.5 10 10.6 10.6 10 16.5 9.4 10.6 3.5 10 9.4 9.4 10 3.5Z', YELLOW)}${spark(18, 17.5, 2.6)}${spark(19, 4.5, 1.3)}`,
-  'repeat-outline': line('M5 11.5V10a3.5 3.5 0 0 1 3.5-3.5H18M15.5 4 18 6.5 15.5 9M19 12.5V14a3.5 3.5 0 0 1-3.5 3.5H6M8.5 20 6 17.5 8.5 15'),
-  'compass-outline': `${inked(CIRCLE, '#FFFFFF')}${outlined('M15 9l-2 4h-2Z', PEACH)}${outlined('M9 15l2-2h2Z', ROYAL)}${spark(21, 3.6, 1.2)}`,
-  'document-text-outline': `${inked('M6.5 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z', '#FFFFFF')}${outlined('M13.5 3.5v4h4', PEACH)}${ink('M8 11.5h6M8 14.5h6M8 17.5h3.5', 1.2)}`,
-  'lock-closed-outline': `${ink('M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5', 1.6)}${inked('M6 10.5h12v9H6Z', '#FFFFFF')}${peachDot(12, 15, 1.4)}`,
-  mic: `${inked('M9 4.5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Z', '#FFFFFF')}${ink('M6 10.5a6 6 0 0 0 12 0M12 16.5v3.5M9 20h6', 1.6)}${spark(20.5, 4, 1.2)}`,
-  'alert-circle-outline': `${inked(CIRCLE, '#FFFFFF')}${ink('M12 7.8v5', 2)}<circle cx="12" cy="16" r="1.1" fill="${INK}"/>`,
-  leaf: `${inked('M5 19C5 10 10 5 19 5c0 9-5 14-14 14Z')}${ink('M5 19 13 11', 1.2)}${dot(14.5, 8.5, 0.9, PEACH)}`,
-  'leaf-outline': `${inked('M5 19C5 10 10 5 19 5c0 9-5 14-14 14Z')}${ink('M5 19 13 11', 1.2)}${dot(14.5, 8.5, 0.9, PEACH)}`,
-  thermometer: `${inked('M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z', '#FFFFFF')}<circle cx="12" cy="17.5" r="2" fill="${PEACH}" stroke="${INK}" stroke-width="1.1"/>${ink('M12 15.5V9', 1.6)}`,
-  'warning-outline': `${inked('M12 4 21 19.5H3Z', '#FFFFFF')}${ink('M12 9.5v4.5', 2)}<circle cx="12" cy="16.9" r="1.1" fill="${INK}"/>`,
-  'thermometer-outline': `${inked('M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z', '#FFFFFF')}<circle cx="12" cy="17.5" r="2" fill="${PEACH}" stroke="${INK}" stroke-width="1.1"/>${ink('M12 15.5V9', 1.6)}`,
-  star: `${inked('M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6L12 16.5l-5 2.6 1-5.6-4-4 5.6-.8Z', YELLOW)}${dot(10.3, 9.8, 0.9, '#FFFFFF')}${spark(20.6, 4, 1.4)}`,
-  'star-outline': line('M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6L12 16.5l-5 2.6 1-5.6-4-4 5.6-.8Z'),
-  'heart-outline': `${inked('M12 19.5S4 14.8 4 9.3A4 4 0 0 1 12 7.6a4 4 0 0 1 8 1.7c0 5.5-8 10.2-8 10.2Z')}${dot(8.2, 9.4, 1, PEACH)}${spark(20.8, 4, 1.3)}`,
-  'information-circle': `${inked(CIRCLE, '#FFFFFF')}${ink('M12 11v5.2', 2)}<circle cx="12" cy="8" r="1.1" fill="${INK}"/>${spark(21, 3.6, 1.2)}`,
-  'options-outline': `${line('M4 7h16M4 12h16M4 17h16')}${peachDot(9, 7, 1.9)}${peachDot(15, 12, 1.9)}${peachDot(8, 17, 1.9)}`,
-  settings: `${inked('M21.3 12.6L20.8 15.0L18.5 15.1L17.4 16.8L18.2 19.0L16.1 20.4L14.4 18.8L12.4 19.2L11.4 21.3L9.0 20.8L8.9 18.5L7.2 17.4L5.0 18.2L3.6 16.1L5.2 14.4L4.8 12.4L2.7 11.4L3.2 9.0L5.5 8.9L6.6 7.2L5.8 5.0L7.9 3.6L9.6 5.2L11.6 4.8L12.6 2.7L15.0 3.2L15.1 5.5L16.8 6.6L19.0 5.8L20.4 7.9L18.8 9.6L19.2 11.6Z')}${outlined('M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', PEACH)}${spark(21.6, 2.6, 1.2)}`,
-  home: ICON_BODIES.activityIndoor,
-  calendar: ICON_BODIES.schedule,
-  search: ICON_BODIES.search,
-  'cloud-offline-outline': `${cloud(0, -1, '#FFFFFF')}${ink('M4 4l16 16', 1.8)}`,
-  locate: `${inked('M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')}${outlined('M14.2 12a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z', PEACH)}${ink('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3', 1.6)}`,
-  'locate-outline': `${outlined('M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')}${dot(12, 12, 1.8, ROYAL)}${ink('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3', 1.6)}`,
-  'umbrella-outline': `${inked('M12 4a8.5 8.5 0 0 1 8.5 8.5h-17A8.5 8.5 0 0 1 12 4Z')}${ink('M12 12.5v6a2 2 0 0 1-4 0', 1.6)}${ink('M12 4v8.5', 1.1)}${drop(19, 16)}`,
-  'shield-checkmark-outline': `${inked('M12 3.5 19 6v5.5c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6Z', '#FFFFFF')}${ink('M8.8 12.2l2.2 2.2 4.2-4.4', 1.8)}`,
-  'flag-outline': `${ink('M6 21V4', 1.8)}${inked('M6 4.5c3-1.5 5 1.5 8 0s4 0 4 0v8s-1-1.5-4 0-5-1.5-8 0Z')}${spark(21, 18, 1.3)}`,
-  'footsteps-outline': ICON_BODIES.activityOutdoor,
-  'calendar-outline': ICON_BODIES.schedule,
-  'calendar-clear': ICON_BODIES.schedule,
-  'location-sharp': ICON_BODIES.location,
-  'home-outline': ICON_BODIES.activityIndoor,
-  'walk-outline': ICON_BODIES.activityOutdoor,
-  'bus-outline': ICON_BODIES.activityTransit,
-  'sunny-outline': ICON_BODIES.clear,
-  'rainy-outline': ICON_BODIES.rain,
-  'snow-outline': ICON_BODIES.snow,
-  'thunderstorm-outline': ICON_BODIES.thunder,
-};
-
-// 손그림 글리프가 있으면 SVG를, 없으면 null. color를 주면 남색 선을 그 색으로 바꾸고, 흰색이면 파란 면도 흐린 흰색으로 바꾼다(파란 바탕 위).
-// solid: 파란 바탕 위 '선택됨' 표시용. 어긋난 면 없이 흰 면 + 파란 점으로 또렷하게 그린다.
-export function doodleGlyphSvg(name: string, color?: string, solid = false) {
-  const body = GLYPH_BODIES[name];
-  if (!body) return null;
-  let xml = body;
-  if (solid) {
-    xml = xml.split(' transform="translate(-0.9 0.9)"').join('')
-      .split('fill="#FFFFFF"').join('fill="@R"')
-      .split(ROYAL).join('#FFFFFF')
-      .split('@R').join(ROYAL)
-      .split(INK).join('#FFFFFF');
-    return recolorText(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`);
-  }
-  if (color) {
-    const white = /^#?f{3}(f{3})?$/i.test(color) || color.toLowerCase() === 'white';
-    xml = xml.split(INK).join(color);
-    if (white) xml = xml.split(ROYAL).join('rgba(255,255,255,0.45)').split('fill="#FFFFFF"').join('fill="none"');
-  }
-  return recolorText(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${xml}</svg>`);
-}

@@ -86,10 +86,10 @@ const local = StyleSheet.create({
   credit: { color: textColors.muted, fontSize: 10, marginTop: 10 },
   divider: { borderTopColor: bauhausColors.border, borderTopWidth: StyleSheet.hairlineWidth },
   message: { alignItems: 'center', flexDirection: 'row', paddingVertical: 14 },
-  meta: { color: textColors.muted, fontSize: 11, fontWeight: '600', marginTop: 4 },
+  meta: { color: textColors.muted, fontSize: 11, fontWeight: '500', marginTop: 4 },
   retry: { fontWeight: '700' },
   photo: { backgroundColor: bauhausColors.muted, borderRadius: 6, height: 60, width: 84 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingVertical: 12 },
   text: { flex: 1 },
-  title: { color: textColors.primary, fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  title: { color: textColors.primary, fontSize: 14, fontWeight: '600', lineHeight: 20 },
 });

@@ -228,25 +228,25 @@ const accent = semanticColors.outfit.accent;
 
 const baseStyles = StyleSheet.create({
   actions: { alignItems: 'center', flexDirection: 'row', gap: 18, justifyContent: 'flex-end', marginTop: 18 },
-  body: { color: textColors.secondary, fontSize: 14, fontWeight: '600', lineHeight: 21, marginTop: 8 },
+  body: { color: textColors.secondary, fontSize: 14, fontWeight: '500', lineHeight: 21, marginTop: 8 },
   bubble: { backgroundColor: bauhausColors.white, borderColor: bauhausColors.border, borderRadius: 14, borderWidth: 1, elevation: 8, left: 20, padding: 18, position: 'absolute', shadowColor: bauhausColors.foreground, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.12, shadowRadius: 16 },
   arrow: { borderLeftColor: 'transparent', borderLeftWidth: 8, borderRightColor: 'transparent', borderRightWidth: 8, position: 'absolute' },
   arrowDown: { borderTopColor: bauhausColors.white, borderTopWidth: 10, bottom: -10 },
   arrowUp: { borderBottomColor: bauhausColors.white, borderBottomWidth: 10, top: -10 },
   intro: { flex: 1, paddingBottom: 40, paddingHorizontal: 28, paddingTop: 30 },
   introBand: { height: 300, justifyContent: 'flex-end', overflow: 'hidden', paddingBottom: 30, paddingHorizontal: 28 },
-  introExample: { color: accent, fontSize: 15, fontWeight: '800', marginTop: 10 },
+  introExample: { color: accent, fontSize: 15, fontWeight: '700', marginTop: 10 },
   introScreen: { backgroundColor: bauhausColors.white, flex: 1 },
   introBody: { color: textColors.secondary, fontSize: 15, fontWeight: '600', lineHeight: 23 },
   introLater: { alignItems: 'center', justifyContent: 'center', marginTop: 8, minHeight: 44 },
   introRow: { alignItems: 'flex-start', borderTopColor: bauhausColors.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 14, marginTop: 28, paddingTop: 20 },
-  introRowBody: { color: textColors.secondary, flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 20 },
+  introRowBody: { color: textColors.secondary, flex: 1, fontSize: 13, fontWeight: '500', lineHeight: 20 },
   introSpacer: { flex: 1 },
-  introTitle: { color: textColors.heading, fontSize: 28, fontWeight: '900', lineHeight: 36, marginBottom: 14 },
+  introTitle: { color: textColors.heading, fontSize: 28, fontWeight: '700', lineHeight: 36, marginBottom: 14 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] }, // 앱 공통 pressedFeedback과 같게.
   primary: { alignItems: 'center', backgroundColor: accent, borderRadius: 999, justifyContent: 'center', minHeight: 42, paddingHorizontal: 20 },
-  primaryText: { color: bauhausColors.white, fontSize: 14, fontWeight: '700' },
-  secondary: { color: textColors.secondary, fontSize: 14, fontWeight: '700' },
+  primaryText: { color: bauhausColors.white, fontSize: 14, fontWeight: '600' },
+  secondary: { color: textColors.secondary, fontSize: 14, fontWeight: '600' },
   motionArrow: { marginHorizontal: 8 },
   motionItem: { alignItems: 'center', flexDirection: 'row' },
   motionRow: { alignItems: 'center', flexDirection: 'row' },
@@ -254,7 +254,7 @@ const baseStyles = StyleSheet.create({
   sheetIcon: { alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.94)', borderRadius: 34, height: 68, justifyContent: 'center', width: 68 },
   sheetPrimary: { alignItems: 'center', backgroundColor: accent, borderRadius: 999, justifyContent: 'center', minHeight: 52 },
   sheetPrimaryText: { fontSize: 16 },
-  title: { color: textColors.heading, fontSize: 18, fontWeight: '900', lineHeight: 24, marginTop: 10 },
+  title: { color: textColors.heading, fontSize: 18, fontWeight: '700', lineHeight: 24, marginTop: 10 },
 });
 // 장면 색이 바뀌면 강조색만 바꾼 스타일로 갈아 끼운다.
 let styles = baseStyles;

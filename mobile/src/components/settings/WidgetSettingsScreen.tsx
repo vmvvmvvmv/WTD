@@ -110,7 +110,7 @@ export function WidgetSettingsBody({ onClose, onConfirmed, widget = 'TodayMonthW
         </Pressable>
         <Text style={styles.calendarEditorHeaderTitle}>위젯 설정</Text>
         <Pressable accessibilityLabel="위젯 설정 저장" accessibilityRole="button" disabled={!prefs} onPress={() => { void confirm(); }} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
-          <Text style={{ color: accentTone, fontSize: 17, fontWeight: '900' }}>확인</Text>
+          <Text style={{ color: accentTone, fontSize: 17, fontWeight: '700' }}>확인</Text>
         </Pressable>
       </View>
       {/* 투명도가 보이도록 앱 강조색의 옅은 판 위에 미리보기를 올린다. */}
@@ -156,7 +156,7 @@ export function WidgetSettingsBody({ onClose, onConfirmed, widget = 'TodayMonthW
             <Text style={styles.outfitSensitivityLabel}>배경 투명도</Text>
           </View>
           <View style={{ alignItems: 'center', flexDirection: 'row', minHeight: 48 }}>
-            <Text style={{ color: accentTone, fontSize: 15, fontWeight: '900', width: 52 }}>{`${prefs.opacity}%`}</Text>
+            <Text style={{ color: accentTone, fontSize: 15, fontWeight: '700', width: 52 }}>{`${prefs.opacity}%`}</Text>
             <PercentSlider onChange={(opacity) => change({ opacity })} value={prefs.opacity} />
           </View>
           {/* 크기별로 저장돼 같은 크기 위젯이 함께 바뀌는 걸 미리 알린다. */}
