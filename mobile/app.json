@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/weather-todo-icon-v2.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/weather-todo-adaptive.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F4F8FC"
-    },
     "ios": {
       "supportsTablet": true
     },
