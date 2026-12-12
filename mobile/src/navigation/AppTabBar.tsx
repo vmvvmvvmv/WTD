@@ -3,7 +3,6 @@ import { useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tutorialTarget } from '../components/shared/TutorialTour';
 import { styles } from '../styles/appStyles';
 import type { TabKey } from '../types/navigation';
 import { tabRoutes } from './routes';
@@ -45,7 +44,6 @@ export function AppTabBar({
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             onPress={() => onNavigate(route.key)}
-            ref={route.key === 'calendar' ? tutorialTarget('tabCalendar') : undefined}
             style={({ pressed }) => [
               styles.tabItem,
               route.key === 'calendar' && styles.calendarTabItem,

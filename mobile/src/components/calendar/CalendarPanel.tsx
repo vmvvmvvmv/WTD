@@ -40,6 +40,10 @@ export function CalendarPanel({
   onAddEvents,
   onOpenedAddDate,
   openAddDate,
+  openMemo,
+  onOpenedMemo,
+  onMemoAdded,
+  onMemoClosed,
   openDate,
   onOpenedDate,
   onRemoveEvent,
@@ -67,6 +71,11 @@ export function CalendarPanel({
   // 날짜가 오면 그 날짜 창과 일정 입력 창을 펼친 채로 시작하고 onOpenedAddDate를 부릅니다.
   onOpenedAddDate?: () => void;
   openAddDate?: string | null;
+  // 켜지면 AI 일정 등록을 연다(첫 시작 화면의 "첫 일정 적어 보기"). 연 뒤에 onOpenedMemo로 끈다.
+  openMemo?: boolean;
+  onOpenedMemo?: () => void;
+  onMemoAdded?: () => void;
+  onMemoClosed?: () => void;
   // 달력 위젯에서 누른 날짜. 열고 나면 onOpenedDate로 비운다.
   openDate?: string | null;
   onOpenedDate?: () => void;
@@ -286,6 +295,17 @@ export function CalendarPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAddDate]);
 
+  // 탭 전환이 끝난 뒤에 연다. 다 연 뒤에 끈다(먼저 끄면 예약이 취소된다).
+  useEffect(() => {
+    if (!openMemo) return;
+    const openSheet = setTimeout(() => {
+      setIsMemoOpen(true);
+      onOpenedMemo?.();
+    }, 450);
+    return () => clearTimeout(openSheet);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openMemo]);
+
   const saveEvent = () => {
     draft.saveEvent({
       onAddEvent,
@@ -308,6 +328,7 @@ export function CalendarPanel({
     else added.forEach(onAddEvent);
     selectDate(added.map((event) => event.date).sort()[0]);
     setAddedNotice({ ids: added.map((event) => event.id), key: Date.now() });
+    onMemoAdded?.();
   };
 
   const editMemoEvent = (event: CalendarEvent, onSaved: () => void) => {
@@ -471,7 +492,10 @@ export function CalendarPanel({
         calendarEvents={events}
         isOpen={isMemoOpen}
         onAdd={addMemoEvents}
-        onClose={() => setIsMemoOpen(false)}
+        onClose={() => {
+          setIsMemoOpen(false);
+          onMemoClosed?.();
+        }}
         onEditEvent={editMemoEvent}
         riskByEvent={memoRiskByEvent}
         todayDateLabel={todayDateLabel}

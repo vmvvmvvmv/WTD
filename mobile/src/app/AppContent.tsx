@@ -21,7 +21,7 @@ import { refreshStatusBarWeather, refreshWidget } from '../widget/refreshWidget'
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { LocationGate } from '../components/shared/LocationGate';
-import { CalendarTip, PermissionIntro, TutorialTour, tutorialTarget, WelcomeSheet } from '../components/shared/TutorialTour';
+import { CalendarTip, NotifyIntro, OnboardingStart, tutorialTarget } from '../components/shared/TutorialTour';
 import { ScreenTransition, WeatherBackdrop } from '../components/shared/ScreenChrome';
 import { IS_EXPO_GO } from '../config/runtime';
 import { DEFAULT_OUTFIT_SETTINGS } from '../constants/dust';
@@ -73,9 +73,12 @@ export function AppContent() {
   const { showToast: setNotificationMessage, toast } = useToast();
   const [hasLoadedRegionStore, setHasLoadedRegionStore] = useState(false);
   const hasTriedInitialLocationRef = useRef(false);
+  // 첫 실행이라 위치 확인을 시작 화면의 버튼 뒤로 미뤘으면 true.
+  const locationDeferredRef = useRef(false);
+  const [onboardingBusy, setOnboardingBusy] = useState(false);
   const {
-    calendarTipSeen, continueTutorialInCalendar, dismissCalendarTip, finishTutorial,
-    hydrate: hydrateTutorial, setTutorialMode, skipTutorialForNow, tutorialMode,
+    calendarTipSeen, clearOpenCalendarMemo, dismissCalendarTip, finishTutorial, hydrate: hydrateTutorial, memoFromStart,
+    onMemoAdded, onMemoClosed, openCalendarMemo, setTutorialMode, skipTutorialForNow, startFirstEvent, tutorialMode,
   } = useAppTutorial({ notify: setNotificationMessage, switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
     openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())),
@@ -182,7 +185,7 @@ export function AppContent() {
       if (error instanceof Error) setNotificationMessage(error.message);
     });
   }, [hasLoadedRegionStore, setNotificationMessage, statusBarWeatherOn]);
-  useCalendarReminderSync(calendarEvents, hasLoadedRegionStore, notificationSettings.enabled && notificationSettings.calendarReminders, {
+  useCalendarReminderSync(calendarEvents, hasLoadedRegionStore, notificationSettings.enabled && notificationSettings.calendarReminders && tutorialMode !== 'notify', {
     currentPm10,
     eventLocationForecasts: calendarLocationForecasts,
     hourlyItems,
@@ -268,6 +271,16 @@ export function AppContent() {
     const region = await locateNearestRegion({ ensureMapStations, fresh });
     if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 바꿨어요.`);
   };
+  // 시작 화면의 버튼: 첫 실행이면 미뤄 둔 위치 확인을 먼저 끝내고(권한 창이 다음 화면과 겹치지 않게) 다음으로 넘어간다.
+  const afterDeferredLocation = async (next: () => void) => {
+    if (locationDeferredRef.current) {
+      locationDeferredRef.current = false;
+      setOnboardingBusy(true);
+      await applyNearestGpsRegion().catch(() => {});
+      setOnboardingBusy(false);
+    }
+    next();
+  };
 
   // 홈 상단 지역명을 눌렀을 때 즐겨찾기 선택 패널을 여닫습니다.
   const toggleFavoritePicker = () => {
@@ -351,8 +364,11 @@ export function AppContent() {
   useEffect(() => {
     if (!hasLoadedRegionStore || hasTriedInitialLocationRef.current) return;
     hasTriedInitialLocationRef.current = true;
-    // 첫 실행이면 권한 안내 화면에서 "계속"을 누른 뒤에 위치를 묻는다.
-    if (tutorialMode === 'permission') return;
+    // 첫 실행이면 시작 화면에서 버튼을 누른 뒤에 위치를 묻는다.
+    if (tutorialMode === 'start') {
+      locationDeferredRef.current = true;
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장값을 불러온 직후 한 번 위치를 찾는 일이라 효과 안에서 시작한다(로딩 표시를 켜는 setState가 함께 불림)
     applyNearestGpsRegion();
     // 저장값을 불러온 뒤 한 번만 찾으므로 applyNearestGpsRegion이 바뀌어도 다시 돌리지 않습니다.
@@ -444,16 +460,16 @@ export function AppContent() {
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
       {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
       <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
-      {tutorialMode === 'permission' && (
-        <PermissionIntro onContinue={() => { setTutorialMode('welcome'); void applyNearestGpsRegion(); }} />
+      {tutorialMode === 'start' && (
+        <OnboardingStart
+          busy={onboardingBusy}
+          onLater={() => void afterDeferredLocation(skipTutorialForNow)}
+          onStart={() => void afterDeferredLocation(startFirstEvent)}
+        />
       )}
-      {activeTab === 'home' && tutorialMode === 'welcome' && (
-        <WelcomeSheet onLater={skipTutorialForNow} onStart={() => setTutorialMode('tour')} />
-      )}
-      {activeTab === 'home' && tutorialMode === 'tour' && (
-        <TutorialTour hasHourlyForecast={weatherHourlyItems.length > 0 ? true : weatherForecastResolved ? false : undefined}onContinueCalendar={continueTutorialInCalendar} onFinish={finishTutorial} scrollHome={(y) => mainScrollRef.current?.scrollTo({ animated: true, y })} />
-      )}
-      {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && <CalendarTip onDone={dismissCalendarTip} />}
+      {/* 확인을 누르면 일정 알림 예약이 시작되며 OS 알림 권한 창이 뜬다(위 useCalendarReminderSync는 이 화면 동안 멈춰 있음). */}
+      {tutorialMode === 'notify' && <NotifyIntro onDone={finishTutorial} />}
+      {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && !openCalendarMemo && !memoFromStart && <CalendarTip onDone={dismissCalendarTip} />}
     </>
   );
 
@@ -517,6 +533,10 @@ export function AppContent() {
           <View style={styles.tabPageContent}>
             <CalendarPanel
               openAddDate={calendarAddDate}
+              openMemo={openCalendarMemo}
+              onOpenedMemo={clearOpenCalendarMemo}
+              onMemoAdded={onMemoAdded}
+              onMemoClosed={onMemoClosed}
               onOpenedAddDate={() => setCalendarAddDate(null)}
               openDate={calendarOpenDate}
               onOpenedDate={() => setCalendarOpenDate(null)}
@@ -692,10 +712,7 @@ export function AppContent() {
               text: notificationRegionSearchText,
             }}
             onUpdateOutfitSetting={updateOutfitSetting}
-            onOpenTutorial={() => {
-              setActiveTab('home');
-              setTutorialMode('tour');
-            }}
+            onOpenTutorial={() => setTutorialMode('start')}
             onUseCurrentLocation={() => applyNearestGpsRegion()}
             selectedRegion={selectedRegion}
           />

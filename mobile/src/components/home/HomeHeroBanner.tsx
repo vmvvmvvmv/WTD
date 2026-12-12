@@ -15,7 +15,6 @@ import { bestOutingWindowText, type findBestOutingWindow } from '../../features/
 import { buildHomeMetricSlides, rainOutlookText } from '../../features/dashboard/homeMetricPresenter';
 import { getWeatherVisualKind } from '../../utils/weather';
 import { AppActionIcon } from '../shared/AppActionIcon';
-import { tutorialTarget } from '../shared/TutorialTour';
 import { WeatherIcon, weatherIconKind, type WeatherIconKind } from '../shared/WeatherIcon';
 import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
@@ -321,7 +320,7 @@ export function HomeHeroBanner({
           </View>
           </SceneInkContext.Provider>
           </View>
-          <View ref={tutorialTarget('homeHourly')} style={styles.homeHeroBannerForecastSection}>
+          <View style={styles.homeHeroBannerForecastSection}>
             {hasHourlyForecast ? (
               <>
                 <View style={styles.homeForecastDayRow}>
