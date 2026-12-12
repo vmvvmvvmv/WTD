@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/weather-todo-icon-v2.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/weather-todo-adaptive.png",
       "resizeMode": "contain",
@@ -21,7 +20,6 @@
         "foregroundImage": "./assets/weather-todo-icon-v2.png",
         "backgroundColor": "#2F7BEA"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
