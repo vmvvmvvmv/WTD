@@ -24,6 +24,7 @@ function useRotation(count: number, active: boolean, withGap: boolean, resetKey:
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState<number | null>(0);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 돌리기 타이머를 새로 걸 때 처음 번호로 돌리는 것이라 타이머와 함께 둔다
     setIndex(0);
     if (!active || reduceMotion || (count < 2 && !withGap)) return;
     let step = 0;

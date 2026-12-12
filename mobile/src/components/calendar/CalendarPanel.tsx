@@ -96,14 +96,15 @@ export function CalendarPanel({
   const sheet = useCalendarDaySheet(panelHeight);
   const [isMemoOpen, setIsMemoOpen] = useState(false);
   // Android 뒤로가기: 날짜 시트가 열려 있으면 닫고, 닫혀 있으면 앱 쪽 처리(홈으로)로 넘깁니다.
+  const { isOpen: isSheetOpen, setIsOpen: setSheetOpen } = sheet;
   useEffect(() => {
-    if (!sheet.isOpen) return;
+    if (!isSheetOpen) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      sheet.setIsOpen(false);
+      setSheetOpen(false);
       return true;
     });
     return () => subscription.remove();
-  }, [sheet.isOpen, sheet.setIsOpen]);
+  }, [isSheetOpen, setSheetOpen]);
 
   // AI 일정 등록으로 추가한 뒤 잠깐 띄우는 알림. '되돌리기'를 누르면 방금 넣은 일정을 모두 뺍니다.
   const [addedNotice, setAddedNotice] = useState<{ ids: string[]; key: number } | null>(null);

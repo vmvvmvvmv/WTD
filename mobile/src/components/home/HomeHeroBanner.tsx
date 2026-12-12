@@ -148,6 +148,7 @@ export function HomeHeroBanner({
   const peekForecast = selectedForecastIndex >= 0 && selectedForecastIndex !== nowForecastIndex ? bannerForecastItems[selectedForecastIndex] : undefined;
   // 강수량 칸 한 줄: 지금부터 24시간 안에 비·눈이 언제 오거나 그치는지.
   const rainOutlook = rainOutlookText(bannerForecastItems.filter((item) => !item.isPast), now, weather ?? undefined);
+  const firstDayTemperatures = forecastDays[0]?.temperatures.join(',');
   const infoSlides = useMemo(() => buildHomeMetricSlides({
     currentO3,
     currentPm10,
@@ -175,24 +176,19 @@ export function HomeHeroBanner({
     return { ...slide, title: `${slide.title} · 지금` };
   // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, firstDayTemperatures]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
-  const visibleSlideKey = visibleSlideLabels.join('|');
-  useEffect(() => {
-    if (loading) return;
-    setRevealedSlides((current) => (visibleSlideLabels.every((label) => current.has(label))
-      ? current
-      : new Set([...current, ...visibleSlideLabels])));
-    // visibleSlideKey가 visibleSlideLabels를 대신합니다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, visibleSlideKey]);
+  if (!loading && !visibleSlideLabels.every((label) => revealedSlides.has(label))) {
+    setRevealedSlides(new Set([...revealedSlides, ...visibleSlideLabels]));
+  }
   // 지역을 바꾸면(뼈대 로딩) 고른 시간과 "이미 본 슬라이드"를 처음 상태로 돌립니다.
   const bannerOpacity = useState(() => new Animated.Value(1))[0];
   const wasLoading = useRef(loading);
   useEffect(() => {
     if (loading) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 로딩 시작 때 고른 값을 비우면서 배너 투명도도 함께 맞춘다(애니메이션과 같은 때)
       setSelectedForecastKey(null);
       setSelectedForecastDate(null);
       setRevealedSlides(new Set());

@@ -131,11 +131,9 @@ export function CalendarEventEditor({
 }: Props) {
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
+  if (!isOpen && modalVisible) setModalVisible(false);
   useEffect(() => {
-    if (!isOpen) {
-      setModalVisible(false);
-      return;
-    }
+    if (!isOpen) return;
     const timer = setTimeout(() => setModalVisible(true), 30);
     return () => clearTimeout(timer);
   }, [isOpen]);
@@ -197,6 +195,7 @@ export function CalendarEventEditor({
     if (!isMapPickerOpen || !isMapPickerSearchOpen) return;
     const query = mapPickerSearchText.trim();
     if (query.length < 1) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 검색어가 바뀔 때 이전 결과를 비우고 늦춘 검색을 거는 효과(검색 취소와 묶여 있음)
       setMapPickerSearchResults([]);
       setMapPickerSearchMessage('');
       return;

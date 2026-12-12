@@ -29,11 +29,9 @@ type Props = { onClose: () => void; onConfirmed?: (save: () => Promise<void>) =>
 export function WidgetSettingsScreen({ open, ...props }: Props & { open: boolean }) {
   // 안드로이드 모달은 뜨는 순간의 상태 표시줄 색을 베껴 가므로, 글자를 짙게 바꾼 뒤에 띄운다.
   const [modalVisible, setModalVisible] = useState(false);
+  if (!open && modalVisible) setModalVisible(false);
   useEffect(() => {
-    if (!open) {
-      setModalVisible(false);
-      return;
-    }
+    if (!open) return;
     const timer = setTimeout(() => setModalVisible(true), 50);
     return () => clearTimeout(timer);
   }, [open]);

@@ -72,7 +72,7 @@ export function AppContent() {
   const [outfitSettings, setOutfitSettings] = useState<OutfitSettings>(DEFAULT_OUTFIT_SETTINGS);
   const { showToast: setNotificationMessage, toast } = useToast();
   const [hasLoadedRegionStore, setHasLoadedRegionStore] = useState(false);
-  const [hasTriedInitialLocation, setHasTriedInitialLocation] = useState(false);
+  const hasTriedInitialLocationRef = useRef(false);
   const {
     calendarTipSeen, continueTutorialInCalendar, dismissCalendarTip, finishTutorial,
     hydrate: hydrateTutorial, setTutorialMode, skipTutorialForNow, tutorialMode,
@@ -336,6 +336,8 @@ export function AppContent() {
     return () => {
       cancelled = true;
     };
+    // 저장값은 앱을 켤 때 한 번만 불러옵니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -347,10 +349,12 @@ export function AppContent() {
 
   // 저장값을 불러온 뒤 한 번, 현재 위치 기준 지역을 찾습니다.
   useEffect(() => {
-    if (!hasLoadedRegionStore || hasTriedInitialLocation) return;
-    setHasTriedInitialLocation(true);
+    if (!hasLoadedRegionStore || hasTriedInitialLocationRef.current) return;
+    hasTriedInitialLocationRef.current = true;
     applyNearestGpsRegion();
-  }, [hasLoadedRegionStore, hasTriedInitialLocation]);
+    // 저장값을 불러온 뒤 한 번만 찾으므로 applyNearestGpsRegion이 바뀌어도 다시 돌리지 않습니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLoadedRegionStore]);
 
   // 현재 탭과 선택 지역에 맞는 데이터를 불러옵니다.
   // 홈은 지역이 바뀌었거나 아직 데이터가 없을 때만 다시 불러옵니다. 다른 탭에서 돌아올 때마다 다시 불러오면
@@ -364,6 +368,8 @@ export function AppContent() {
     }
     if (activeTab === 'map' && stationItems.length === 0) loadStations();
     if (activeTab === 'calendar' && (!currentItem || !prediction || pastItems.length === 0)) loadDashboard();
+    // 탭과 지역이 바뀔 때만 불러옵니다(데이터가 바뀔 때마다 다시 부르지 않게).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedRegion]);
 
   // 홈 탭을 떠날 때 검색·즐겨찾기 패널을 닫습니다(지도 탭 정리는 useMapTabLifecycle).

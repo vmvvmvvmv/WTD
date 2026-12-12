@@ -123,6 +123,7 @@ export function TutorialTour({ hasHourlyForecast, onContinueCalendar, onFinish, 
   useEffect(() => {
     if (!step) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 단계마다 말풍선을 감추고 대상을 다시 잰 뒤 띄우는 순서라 한 효과 안에 둔다
     setBubbleVisible(false); // 말풍선만 잠깐 감추고, 어두운 막과 이전 강조 자리는 그대로 둔다.
     (async () => {
       if (stepIndex === 0) {

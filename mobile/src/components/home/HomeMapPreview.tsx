@@ -27,10 +27,13 @@ export function HomeMapPreview({ active, mapPreviewUrl, onOpenMap, tabBarTop }: 
   }, [active, measureMapPane]);
   const [mapPreviewFailed, setMapPreviewFailed] = useState(false);
   const [mapPreviewRetryCount, setMapPreviewRetryCount] = useState(0);
-  useEffect(() => {
+  // 지도 주소가 바뀌면 실패·재시도 횟수를 처음으로 돌립니다.
+  const [retryUrl, setRetryUrl] = useState(mapPreviewUrl);
+  if (retryUrl !== mapPreviewUrl) {
+    setRetryUrl(mapPreviewUrl);
     setMapPreviewFailed(false);
     setMapPreviewRetryCount(0);
-  }, [mapPreviewUrl]);
+  }
   useEffect(() => {
     if (!mapPreviewFailed || mapPreviewRetryCount >= 3) return;
     const retryDelays = [1200, 3000, 6000];

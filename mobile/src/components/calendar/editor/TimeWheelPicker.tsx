@@ -18,8 +18,14 @@ function TimeWheelColumn({ labels, onSelect, selectedIndex }: {
   const hasPositionedRef = useRef(false);
   const isUserDragRef = useRef(false);
 
-  useEffect(() => {
+  // 고른 값이 바뀌면 강조 칸도 맞춥니다.
+  const [syncedIndex, setSyncedIndex] = useState(selectedIndex);
+  if (syncedIndex !== selectedIndex) {
+    setSyncedIndex(selectedIndex);
     setHighlightedIndex(selectedIndex);
+  }
+
+  useEffect(() => {
     // 처음에는 바로 맞추고, 그 뒤(시작↔종료 전환 등)에는 새 값까지 부드럽게 굴러갑니다.
     scrollRef.current?.scrollTo({ animated: hasPositionedRef.current, y: selectedIndex * TIME_WHEEL_ITEM_HEIGHT });
     hasPositionedRef.current = true;

@@ -158,6 +158,7 @@ export function useMapSearch(
   useEffect(() => {
     const coords = normalizeLatLng(selectedStation?.lat, selectedStation?.lng);
     if (!coords) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 측정소가 바뀔 때마다 날씨를 불러오는 효과라, 측정소가 없을 때 비우는 것도 같은 곳에서 한다
       setSelectedStationWeather(null);
       return;
     }

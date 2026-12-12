@@ -504,6 +504,7 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
   useEffect(() => {
     if (sceneKey === shown.key) return;
     if (!animate) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 장면 전환 애니메이션을 시작·취소하는 효과 안의 분기라 따로 떼면 순서가 꼬인다
       setShown({ current: scene, key: sceneKey });
       return;
     }

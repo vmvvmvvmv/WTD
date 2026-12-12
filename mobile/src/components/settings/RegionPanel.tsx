@@ -1,6 +1,6 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import Constants from 'expo-constants';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { API_URL } from '../../config/runtime';
@@ -89,9 +89,8 @@ export function RegionPanel({
   const canGoPrevFavoritePage = currentFavoritePage > 0;
   const canGoNextFavoritePage = currentFavoritePage < favoritePageCount - 1;
 
-  useEffect(() => {
-    setFavoritePageIndex((page) => Math.min(page, Math.max(0, favoritePageCount - 1)));
-  }, [favoritePageCount]);
+  // 즐겨찾기가 줄어 지금 쪽이 없어지면 마지막 쪽으로 당깁니다.
+  if (favoritePageIndex > favoritePageCount - 1) setFavoritePageIndex(favoritePageCount - 1);
 
   return (
     <>

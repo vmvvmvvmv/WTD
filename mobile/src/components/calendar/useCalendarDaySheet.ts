@@ -39,14 +39,15 @@ export function useCalendarDaySheet(panelHeight: number) {
     sizeProgress.value = 0;
   };
 
+  if (isOpen && !shouldRender) setShouldRender(true);
   useEffect(() => {
     if (isOpen) {
-      setShouldRender(true);
       progress.value = reduceMotion ? 1 : withTiming(1, { duration: 220, easing: EASING });
       return;
     }
     if (reduceMotion) {
       progress.value = 0;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- '애니메이션 줄이기'면 닫는 애니메이션 없이 그 자리에서 정리한다(애니메이션이 끝날 때 부르는 정리와 같은 함수)
       finishClose();
       return;
     }

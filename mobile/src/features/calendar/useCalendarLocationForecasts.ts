@@ -76,6 +76,7 @@ export function useCalendarLocationForecasts(
     const uniqueEvents = Array.from(new Map(eventsWithLocation.map((event) => [calendarEventLocationKey(event), event])).values());
     const activeKeys = new Set(uniqueEvents.map((event) => calendarEventLocationKey(event)));
     // 더 이상 없는 장소만 지우고, 남은 장소는 새 예보가 올 때까지 이전 값을 유지합니다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 새 예보를 받기 전에 없어진 장소만 지우는 정리라 불러오기와 같은 때에 해야 한다
     setCalendarLocationForecasts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => activeKeys.has(key))));
 
     // 장소마다 받는 대로 바로 반영합니다(가장 느린 장소를 기다리지 않음).

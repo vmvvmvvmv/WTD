@@ -54,10 +54,13 @@ export function StationBottomSheet({
         if (gesture.dy > 36) setExpanded(false);
       },
     }),
+    // 펼침 상태가 바뀔 때만 새로 만듭니다(끄는 도중에 손짓 처리기가 바뀌지 않게, closeWithAnimation은 뺌).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [expanded],
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 측정소가 바뀌면 접기와 올라오는 애니메이션을 함께 처음부터 다시 한다
     setExpanded(false);
     slideAnim.setValue(80);
     opacityAnim.setValue(0);

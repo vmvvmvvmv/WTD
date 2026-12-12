@@ -19,6 +19,7 @@ export function useRegionPlaceSearch(searchText: string, stations: StationDustIt
   useEffect(() => {
     const query = searchText.trim();
     if (!query) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 검색어를 지우면 결과를 비우고, 아니면 같은 효과에서 늦춘 검색을 건다(검색 취소와 묶여 있음)
       setResults([]);
       setIsSearching(false);
       return;
