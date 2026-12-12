@@ -17,6 +17,14 @@ import { loadCalendarLocationForecast } from './useCalendarLocationForecasts';
 export const CALENDAR_REMINDER_TASK = 'calendar-reminder-refresh';
 const MINIMUM_INTERVAL_MINUTES = 30;
 
+// 위젯 갱신도 이걸 부른다(위젯이 앱을 깨우면 expo가 이 작업을 30분 뒤로 다시 미루기 때문).
+// 위젯이 여럿이면 한꺼번에 불려서, 도는 중이면 그 실행을 같이 기다린다(알림이 겹쳐 예약되지 않게).
+let reminderRefresh: Promise<void> | null = null;
+export function refreshCalendarRemindersOnce() {
+  reminderRefresh ??= refreshCalendarRemindersInBackground().finally(() => { reminderRefresh = null; });
+  return reminderRefresh;
+}
+
 export async function refreshCalendarRemindersInBackground() {
   const state = await loadStoredAppState();
   const remindersEnabled = state.notificationSettings.enabled && state.notificationSettings.calendarReminders;
@@ -68,7 +76,7 @@ export function defineCalendarReminderTask() {
     try {
       // 알림창 날씨가 실패해도 일정 알림은 갱신한다.
       await refreshStatusBarWeather().catch((error) => console.warn('백그라운드에서 알림창 날씨를 갱신하지 못했습니다.', error));
-      await refreshCalendarRemindersInBackground();
+      await refreshCalendarRemindersOnce();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch (error) {
       console.warn('백그라운드에서 일정 알림을 갱신하지 못했습니다.', error);
