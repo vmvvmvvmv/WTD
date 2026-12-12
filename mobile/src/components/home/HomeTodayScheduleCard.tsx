@@ -91,7 +91,7 @@ export function HomeTodayScheduleCard({
   const peekText = peekIndex === null ? null : peekTexts[peekIndex % peekTexts.length];
 
   return (
-    <View ref={tutorialTarget('homeToday')} style={styles.homeTodayWrap}>
+    <View style={styles.homeTodayWrap}>
       <Reanimated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.homeTodayLineWrap, lineStyle]}>
         {shown ? (
           <Pressable
@@ -124,7 +124,9 @@ export function HomeTodayScheduleCard({
       </Reanimated.View>
       {/* 손잡이 탭: 띠 아래 가운데에 매달려 배너 윗부분만 살짝(20) 덮습니다. 접혀 있으면 5초마다 일정이 탭 안에 잠깐 보입니다. */}
       <View pointerEvents="box-none" style={styles.homeTodayTabRow}>
+        {/* 튜토리얼은 손잡이 탭을 가리킨다. 접혀 있으면 바깥 View는 높이가 0이라 재지 못하고 단계를 건너뛰었다. */}
         <Pressable
+          ref={tutorialTarget('homeToday')}
           accessibilityLabel={open ? '오늘 일정 접기' : `오늘 일정 펼치기. ${peekTexts.join(', ')}`}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
