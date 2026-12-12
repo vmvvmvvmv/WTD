@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Animated, Easing, ImageBackground, View } from 'react-native';
+import { Animated, Easing, Image, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
 import { getWeatherVisualKind } from '../../utils/weather';
@@ -16,10 +16,10 @@ const HOME_WEATHER_BACKGROUNDS = {
 export function WeatherBackdrop({ label }: { label?: string }) {
   return (
     <View pointerEvents="none" style={styles.weatherScreenBackdrop}>
-      <ImageBackground
+      <Image
+        resizeMode="cover"
         source={HOME_WEATHER_BACKGROUNDS[getWeatherVisualKind(label)]}
         style={styles.weatherScreenBackdropImage}
-        imageStyle={styles.weatherScreenBackdropImageStyle}
       />
     </View>
   );
