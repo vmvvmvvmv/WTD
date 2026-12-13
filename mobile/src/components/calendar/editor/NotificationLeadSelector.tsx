@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { askExactAlarmIfNeeded } from '../../../notifications/exactAlarm';
 import { styles } from '../../../styles/appStyles';
 import { accentTone } from '../../../theme/appTheme';
 
-const notificationLeadOptions: Array<{ label: string; value: number | null }> = [
+const notificationLeadOptions: { label: string; value: number | null }[] = [
   { label: '\uC5C6\uC74C', value: null },
   { label: '30\uBD84 \uC804', value: 0.5 },
   { label: '1\uC2DC\uAC04 \uC804', value: 1 },
@@ -25,11 +25,15 @@ export function NotificationLeadSelector({
     typeof notificationHoursBefore === 'number' ? String(Math.max(1, Math.round(notificationHoursBefore * 60))) : '60'
   ));
 
-  useEffect(() => {
-    if (typeof notificationHoursBefore !== 'number') return;
-    setCustomMinutes(String(Math.max(1, Math.round(notificationHoursBefore * 60))));
-    if (!notificationLeadOptions.some((option) => option.value === notificationHoursBefore)) setShowCustomInput(true);
-  }, [notificationHoursBefore]);
+  // 밖에서 알림 시간이 바뀌면 직접 입력 칸도 맞춥니다.
+  const [syncedHoursBefore, setSyncedHoursBefore] = useState(notificationHoursBefore);
+  if (syncedHoursBefore !== notificationHoursBefore) {
+    setSyncedHoursBefore(notificationHoursBefore);
+    if (typeof notificationHoursBefore === 'number') {
+      setCustomMinutes(String(Math.max(1, Math.round(notificationHoursBefore * 60))));
+      if (!isQuickOption) setShowCustomInput(true);
+    }
+  }
 
   const applyCustomMinutes = (text: string) => {
     const digits = text.replace(/[^0-9]/g, '').slice(0, 5);

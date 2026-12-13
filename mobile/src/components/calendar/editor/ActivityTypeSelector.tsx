@@ -8,7 +8,7 @@ import { accentTone } from '../../../theme/appTheme';
 
 export type CalendarActivityInput = CalendarEvent['activityType'];
 
-const activityOptions: Array<{ icon: keyof typeof Ionicons.glyphMap; label: string; value: CalendarActivityInput }> = [
+const activityOptions: { icon: keyof typeof Ionicons.glyphMap; label: string; value: CalendarActivityInput }[] = [
   { icon: 'home-outline', label: '실내', value: 'indoor' },
   { icon: 'walk-outline', label: '실외', value: 'outdoor' },
 ];

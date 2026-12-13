@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { bestOutingWindowText, findBestOutingWindow } = await import('./bestOutingWindow.ts');
+const { bestOutingWindowText, dustGradeLabel, findBestOutingWindow } = await import('./bestOutingWindow.ts');
 
 const today = '2026-10-10';
 const hour = (h, overrides = {}) => ({ date: today, hour: `${String(h).padStart(2, '0')}:00`, label: '맑음', rain_probability: 10, temperature: 19, wind_speed: 2, ...overrides });
@@ -35,4 +35,14 @@ test('민감군은 미세먼지 보통인 시간을 뺀다', () => {
   assert.equal(findBestOutingWindow({ dustItems, nowHour: 14, todayDateLabel: today, weatherItems }).startHour, 14);
   const sensitive = findBestOutingWindow({ dustItems, nowHour: 14, sensitive: true, todayDateLabel: today, weatherItems });
   assert.deepEqual([sensitive.startHour, sensitive.endHour], [16, 17]);
+});
+
+test('WHO 기준은 미세먼지 50을 넘는 시간을 빼고 등급도 WHO 표로 적는다', () => {
+  const weatherItems = [hour(14), hour(15), hour(16), hour(17)];
+  const dustItems = [[14, 60], [15, 60], [16, 40], [17, 40]].map(([h, pm10Value]) => ({ date: today, hour: `${h}:00`, pm10Value }));
+  assert.equal(findBestOutingWindow({ dustItems, nowHour: 14, todayDateLabel: today, weatherItems }).startHour, 14);
+  const who = findBestOutingWindow({ dustItems, nowHour: 14, todayDateLabel: today, weatherItems, whoDust: true });
+  assert.deepEqual([who.startHour, who.endHour], [16, 18]);
+  assert.equal(dustGradeLabel(60), '보통');
+  assert.equal(dustGradeLabel(60, true), '나쁨');
 });

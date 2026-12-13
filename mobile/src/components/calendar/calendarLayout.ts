@@ -11,7 +11,7 @@ export function buildCalendarEventCounts(monthCells: CalendarMonthCell[], events
 }
 
 export function buildCalendarEventLanes(monthCells: CalendarMonthCell[], events: CalendarEvent[]) {
-  const items: Record<string, Array<CalendarEvent | null>> = {};
+  const items: Record<string, (CalendarEvent | null)[]> = {};
   // Multi-day events reserve the same lane across all included dates so bars do not break when another event exists.
   const eventsForLanes = [...events].sort((a, b) => {
     const rangeDiff = eventRangeLength(b) - eventRangeLength(a);

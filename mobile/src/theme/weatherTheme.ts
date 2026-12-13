@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 
 import type { AccentPalette } from './appTheme';
+import { badAirAbove } from '../features/airQuality/airQualityGrade';
 
 import { WIDGET_TEXT, widgetBackground, type WidgetBackground } from '../widget/widgetSummary';
 
@@ -13,19 +14,22 @@ type Hex = `#${string}`;
 export const weatherScene = widgetBackground;
 
 export const WEATHER_SCENE_COLORS: Record<WeatherScene, Hex> = {
-  clear: '#FF8A73',
+  // 맑음은 남녀 누구나 무난한 연두(연분홍이던 것을 바꿈, 배너 그림도 같이 칠함).
+  clear: '#BFDDB0',
   cloudy: '#5A9BE0',
   night: '#0E2A57',
-  rain: '#536E8A',
+  nightCloudy: '#152F57',
+  rain: '#214385',
   snow: '#A9C6E3',
 };
 
-// 장면별 앱 강조색(예전 파랑 자리). 배너 그림의 주된 색을 따른다: 맑음은 주황, 밤은 남색.
+// 장면별 앱 강조색(예전 파랑 자리). 배너 그림의 주된 색을 따른다: 맑음은 초록, 밤은 남색.
 export const SCENE_ACCENT: Record<WeatherScene, AccentPalette> = {
-  clear: { blue: '#F06A4B', blueLine: '#F8CFC3', blueSoft: '#FFF0EB', blueText: '#C2492E' },
+  clear: { blue: '#4E8A3E', blueLine: '#D3E6C9', blueSoft: '#F0F7EC', blueText: '#3A6B2D' },
   cloudy: { blue: '#3D8BE0', blueLine: '#C7DDF5', blueSoft: '#EAF3FC', blueText: '#2268B8' },
   night: { blue: '#2B4A80', blueLine: '#C9D2E3', blueSoft: '#EEF1F7', blueText: '#1F3B6E' },
-  rain: { blue: '#4F6E8F', blueLine: '#CDD8E3', blueSoft: '#EDF1F5', blueText: '#3E5A78' },
+  nightCloudy: { blue: '#34507F', blueLine: '#CCD4E1', blueSoft: '#EEF1F6', blueText: '#253E68' },
+  rain: { blue: '#2F5BB0', blueLine: '#C6D4EE', blueSoft: '#ECF1FA', blueText: '#23468C' },
   snow: { blue: '#4C8BD6', blueLine: '#CFE0F2', blueSoft: '#EDF4FB', blueText: '#2F6CB5' },
 };
 
@@ -41,7 +45,7 @@ export function sceneInk(scene: WeatherScene): SceneInk {
 export const SceneInkContext = createContext<SceneInk>(sceneInk('night'));
 export const useSceneInk = () => useContext(SceneInkContext);
 
-// 미세먼지 '나쁨' 이상(PM10 81 이상 또는 PM2.5 36 이상)이면 배너에 뿌연 먼지 효과를 덮는다.
-export function isDustHazy(pm10?: number, pm25?: number) {
-  return (pm10 !== undefined && pm10 > 80) || (pm25 !== undefined && pm25 > 35);
+// 미세먼지 '나쁨' 이상(환경공단 PM10 81·PM2.5 36 이상, WHO 51·26 이상)이면 배너에 뿌연 먼지 효과를 덮는다.
+export function isDustHazy(pm10?: number, pm25?: number, whoDust = false) {
+  return (pm10 !== undefined && pm10 > badAirAbove('pm10', whoDust)) || (pm25 !== undefined && pm25 > badAirAbove('pm25', whoDust));
 }

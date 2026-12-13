@@ -1,4 +1,5 @@
 import type { CalendarEvent } from '../../types/calendar';
+import type { CalendarDailyWeather } from './calendarWeatherRisk';
 
 export const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 export const minuteOptions = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, '0'));
@@ -77,6 +78,12 @@ export function dayLabel(value: string) {
   return `${month + 1}월 ${day}일 (${weekdayLabels[new Date(year, month, day).getDay()]})`;
 }
 
+// 14일(월)처럼 달 없이 짧게. 좁은 줄에 날짜 여러 개를 늘어놓을 때 쓴다.
+export function shortDayLabel(value: string) {
+  const { day, month, year } = parseDateParts(value);
+  return `${day}일(${weekdayLabels[new Date(year, month, day).getDay()]})`;
+}
+
 export function formatDateDisplay(value: string) {
   const { day, month, year } = parseDateParts(value);
   const date = new Date(year, month, day);
@@ -146,6 +153,24 @@ export function compareDateTime(startDate: string, startTime: string, endDate: s
 
 export function durationMinutes(startDate: string, startTime: string, endDate: string, endTime: string) {
   return Math.round(-compareDateTime(startDate, startTime, endDate, endTime) / 60000);
+}
+
+// 날짜만 옮길 때의 새 종료: 시각과 일정 길이는 그대로(DateTimePicker의 시작 옮기기와 같게, 길이가 0 이하면 1시간).
+export function endAfterMove(date: string, startDate: string, startTime: string, endDate: string, endTime: string) {
+  const duration = durationMinutes(startDate, startTime, endDate, endTime);
+  return addMinutesToDateTime(date, startTime, duration > 0 ? duration : 60);
+}
+
+// 매주 반복에 요일이 하나뿐이면 옮긴 날의 요일로(안 바꾸면 옮긴 날엔 일정이 안 생김). 여러 요일이면 그대로.
+export function weekdaysAfterMove(date: string, weekdays: number[]) {
+  if (weekdays.length !== 1) return weekdays;
+  const { day, month, year } = parseDateParts(date);
+  return [new Date(year, month, day).getDay()];
+}
+
+// 날짜별 날씨에서 맑은 날(맑음·구름 조금)만 가까운 순으로. 야외 일정 입력 창의 날짜 후보로 쓴다.
+export function clearDays(byDate: Record<string, CalendarDailyWeather | undefined> = {}, limit = 4) {
+  return Object.keys(byDate).filter((date) => byDate[date]?.kind === 'clear' || byDate[date]?.kind === 'partlyCloudy').sort().slice(0, limit);
 }
 
 // 끝나는 시각만 고른 경우: 시작 시각과 같거나 이르면 다음 날로 본다(예: 23:00 시작, 01:00 종료).

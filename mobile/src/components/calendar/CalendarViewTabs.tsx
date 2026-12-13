@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { useSceneInk } from '../../theme/weatherTheme';
+import type { ViewInstance } from 'react-native';
 
 type Tab<Key extends string> = { key: Key; label: string };
 
@@ -29,11 +30,11 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
   const indicatorStyle = useAnimatedStyle(() => ({ left: indicatorX.value, width: indicatorWidth.value }));
   const [isMeasured, setIsMeasured] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const rowRef = useRef<View>(null);
+  const rowRef = useRef<ViewInstance>(null);
   const rowPageX = useRef(0);
   const currentKey = useRef(value);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useLayoutEffect(() => { onChangeRef.current = onChange; });
   useEffect(() => { currentKey.current = value; }, [value]);
 
   const dragHandlers = useMemo(() => {
@@ -60,6 +61,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
       Haptics.selectionAsync().catch(() => {});
       onChangeRef.current(key);
     };
+    // eslint-disable-next-line react-hooks/refs -- PanResponder 핸들러는 터치할 때만 ref를 읽는데, 컴파일러는 렌더 중에 읽는다고 봄
     return PanResponder.create({
       // 그냥 누르면 탭(Pressable)이 받고, 옆으로 조금이라도 밀면 줄 전체가 받아 끌기로 바꿉니다.
       onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 6,
@@ -81,12 +83,12 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
     const x = layout.x + TAB_SIDE_PADDING;
     const width = Math.max(0, layout.width - TAB_SIDE_PADDING * 2);
     if (!animated || reduceMotion) {
-      indicatorX.value = x;
-      indicatorWidth.value = width;
+      indicatorX.set(x);
+      indicatorWidth.set(width);
       return;
     }
-    indicatorX.value = withSpring(x, { damping: 18, stiffness: 220 });
-    indicatorWidth.value = withSpring(width, { damping: 18, stiffness: 220 });
+    indicatorX.set(withSpring(x, { damping: 18, stiffness: 220 }));
+    indicatorWidth.set(withSpring(width, { damping: 18, stiffness: 220 }));
   };
 
   useEffect(() => {

@@ -3,12 +3,11 @@ import { useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tutorialTarget } from '../components/shared/TutorialTour';
 import { styles } from '../styles/appStyles';
 import type { TabKey } from '../types/navigation';
 import { tabRoutes } from './routes';
 import { accentBorderTone, accentTone } from '../theme/appTheme';
-import { bauhausColors } from '../theme/bauhaus';
+import type { ViewInstance } from 'react-native';
 
 // 가운데 캘린더 동그라미가 막대 위로 솟는 높이(appStyles의 tabBarSurface top·tabItem marginTop과 같음).
 const CALENDAR_RAISE = 24;
@@ -25,7 +24,7 @@ export function AppTabBar({
   onTopMeasured,
 }: AppTabBarProps) {
   const insets = useSafeAreaInsets();
-  const barRef = useRef<View>(null);
+  const barRef = useRef<ViewInstance>(null);
   return (
     <View
       ref={barRef}
@@ -45,7 +44,6 @@ export function AppTabBar({
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             onPress={() => onNavigate(route.key)}
-            ref={route.key === 'calendar' ? tutorialTarget('tabCalendar') : undefined}
             style={({ pressed }) => [
               styles.tabItem,
               route.key === 'calendar' && styles.calendarTabItem,

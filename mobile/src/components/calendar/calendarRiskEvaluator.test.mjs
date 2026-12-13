@@ -188,3 +188,13 @@ test('moves away from bad dust only when the new time has a dust forecast', () =
   const noForecast = evaluateCalendarEventRisk(event, { ...context, dustItems: dust([10, 11], () => 120) });
   assert.equal(noForecast.rainFreeSuggestion, undefined);
 });
+
+test('WHO 기준을 고르면 미세먼지 60부터 조정, 100을 넘으면 나쁨', () => {
+  const weatherItems = [9, 10, 11, 12].map((hour) => ({ date: '2026-10-12', hour: `${String(hour).padStart(2, '0')}:00`, label: '맑음', rain_probability: 0, temperature: 20 }));
+  const dustAt = (pm10) => [10, 11].map((hour) => ({ date: '2026-10-12', hour: `${hour}:00`, pm10Value: String(pm10) }));
+  const context = { now: new Date(2026, 9, 9, 12, 0), todayDateLabel: '2026-10-09', weatherItems };
+  assert.equal(evaluateCalendarEventRisk(event, { ...context, dustItems: dustAt(60) }).level, 'good');
+  assert.equal(evaluateCalendarEventRisk(event, { ...context, dustItems: dustAt(60), whoDust: true }).level, 'adjust');
+  assert.equal(evaluateCalendarEventRisk(event, { ...context, dustItems: dustAt(110) }).level, 'adjust');
+  assert.equal(evaluateCalendarEventRisk(event, { ...context, dustItems: dustAt(110), whoDust: true }).level, 'bad');
+});

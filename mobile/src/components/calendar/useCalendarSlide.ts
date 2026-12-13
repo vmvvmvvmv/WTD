@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder } from 'react-native';
 
 // 일·주·월·년 보기가 같이 쓰는 넘김 동작: 제목이 바뀌면 옆에서 밀려 들어오고, 좌우로 밀면 한 칸 이동합니다.
 export function useCalendarSlide(title: string, direction: number, onMove: (offset: number) => void) {
-  const progress = useRef(new Animated.Value(1)).current;
+  const progress = useState(() => new Animated.Value(1))[0];
   const hasMountedRef = useRef(false);
 
   useEffect(() => {

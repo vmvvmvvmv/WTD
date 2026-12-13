@@ -42,7 +42,7 @@ export function HomeActivityGuideList({
         <View accessibilityLabel="기본 가이드. 오늘 등록된 일정이 없어서 기본 가이드를 보여 드려요. 일정을 등록하면 그 일정에 맞는 가이드로 바뀌어요" accessible style={styles.defaultGuideSourceRow}>
           <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>기본 가이드</Text>
-          <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>일정 등록 시 맞춤 가이드로 바뀌어요</Text>
+          <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>일정을 넣으면 맞춤 가이드로 바뀌어요</Text>
         </View>
       )}
       {defaultActivityGuides.length > 0 && (

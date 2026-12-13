@@ -8,7 +8,6 @@ import { accentTone } from '../../theme/appTheme';
 import type { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
 import { loadHomeTodayOpen, saveHomeTodayOpen } from '../../storage/appStorage';
 import { AppActionIcon } from '../shared/AppActionIcon';
-import { tutorialTarget } from '../shared/TutorialTour';
 import { COPY } from '../../constants/copy';
 
 const LINE_HEIGHT = 44;
@@ -24,6 +23,7 @@ function useRotation(count: number, active: boolean, withGap: boolean, resetKey:
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState<number | null>(0);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 돌리기 타이머를 새로 걸 때 처음 번호로 돌리는 것이라 타이머와 함께 둔다
     setIndex(0);
     if (!active || reduceMotion || (count < 2 && !withGap)) return;
     let step = 0;
@@ -71,7 +71,7 @@ export function HomeTodayScheduleCard({
     rememberedOpen = next;
     setOpen(next);
     saveHomeTodayOpen(next);
-    progress.value = reduceMotion ? (next ? 1 : 0) : withTiming(next ? 1 : 0, { duration: 240, easing: EASING });
+    progress.set(reduceMotion ? (next ? 1 : 0) : withTiming(next ? 1 : 0, { duration: 240, easing: EASING }));
   };
   const lineStyle = useAnimatedStyle(() => ({ height: progress.value * LINE_HEIGHT, opacity: progress.value }));
   const handleIconStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(progress.value, [0, 1], [0, 180])}deg` }] }));
@@ -90,7 +90,7 @@ export function HomeTodayScheduleCard({
   const peekText = peekIndex === null ? null : peekTexts[peekIndex % peekTexts.length];
 
   return (
-    <View ref={tutorialTarget('homeToday')} style={styles.homeTodayWrap}>
+    <View style={styles.homeTodayWrap}>
       <Reanimated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.homeTodayLineWrap, lineStyle]}>
         {shown ? (
           <Pressable

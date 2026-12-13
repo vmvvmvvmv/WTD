@@ -13,12 +13,14 @@ export function useCalendarReminderSync(
   hasLoadedStore: boolean,
   remindersEnabled: boolean,
   forecast: CalendarForecastContext,
+  // 알림창 날씨도 같은 백그라운드 작업이 새로 쓴다.
+  statusBarWeatherEnabled = false,
 ) {
   const syncVersionRef = useRef(0);
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
   const {
     currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode,
-    todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems,
+    todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust,
   } = forecast;
 
   useEffect(() => {
@@ -34,11 +36,11 @@ export function useCalendarReminderSync(
     return () => subscription.remove();
   }, []);
 
-  // 앱이 꺼져 있어도 휴대폰이 가끔 앱을 깨워 일정 알림을 최신 예보로 다시 씁니다(일정 알림을 켠 동안만).
+  // 앱이 꺼져 있어도 휴대폰이 가끔 앱을 깨워 일정 알림과 알림창 날씨를 최신 예보로 다시 씁니다(둘 중 하나를 켠 동안만).
   useEffect(() => {
     if (!hasLoadedStore) return;
-    void setCalendarReminderBackgroundTask(remindersEnabled).catch((error) => console.warn('백그라운드 갱신을 설정하지 못했습니다.', error));
-  }, [hasLoadedStore, remindersEnabled]);
+    void setCalendarReminderBackgroundTask(remindersEnabled || statusBarWeatherEnabled).catch((error) => console.warn('백그라운드 갱신을 설정하지 못했습니다.', error));
+  }, [hasLoadedStore, remindersEnabled, statusBarWeatherEnabled]);
 
   useEffect(() => {
     if (!hasLoadedStore) return;
@@ -51,7 +53,7 @@ export function useCalendarReminderSync(
       if (!isCurrent()) return;
       await syncCalendarReminders({
         events,
-        forecast: { currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems },
+        forecast: { currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust },
         isCurrent,
         remindersEnabled,
       });
@@ -72,6 +74,7 @@ export function useCalendarReminderSync(
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
+    whoDust,
     hasLoadedStore,
     remindersEnabled,
     exactAlarmAllowed,

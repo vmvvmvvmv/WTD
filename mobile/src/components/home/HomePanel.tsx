@@ -39,6 +39,7 @@ export function HomePanel({
   eventLocationForecasts,
   onDeleteCalendarEvent,
   onMoveCalendarEvent,
+  onAddForDate,
   onAddToday,
   onDeleteFollowingCalendarEvents,
   onOpenCalendar,
@@ -48,6 +49,7 @@ export function HomePanel({
   outfitFigure,
   outfitSensitivity,
   sensitiveMode = false,
+  whoDust = false,
   mapPreviewUrl,
   hourlyItems,
   todayDustItems,
@@ -73,6 +75,7 @@ export function HomePanel({
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
   // 오늘 날짜로 일정 추가(캘린더를 열고 오늘 창과 직접·AI 등록 메뉴를 펼침).
+  onAddForDate?: (date: string) => void;
   onAddToday?: () => void;
   onOpenCalendar?: () => void;
   onOpenMap: () => void;
@@ -81,6 +84,8 @@ export function HomePanel({
   outfitFigure: OutfitFigure;
   outfitSensitivity: OutfitSensitivity;
   sensitiveMode?: boolean;
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때.
+  whoDust?: boolean;
   mapPreviewUrl: string;
   hourlyItems: HourlyDustItem[];
   // 오늘 지난 측정 + 남은 예측 미세먼지(배너의 오늘 최저·최고용).
@@ -114,7 +119,8 @@ export function HomePanel({
     sensitive: sensitiveMode,
     todayDateLabel,
     weatherItems: weatherHourlyItems,
-  }), [currentPm10, hourlyItems, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems]);
+    whoDust,
+  }), [currentPm10, hourlyItems, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems, whoDust]);
   const todayCalendarEvents = useMemo(() => (calendarEvents ?? [])
     .filter((event) => isDateInEventRange(todayDateLabel, event))
     .sort((a, b) => a.time.localeCompare(b.time)), [calendarEvents, todayDateLabel]);
@@ -128,11 +134,12 @@ export function HomePanel({
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
-  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayCalendarEvents, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems]);
+    whoDust,
+  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayCalendarEvents, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust]);
   const currentTimeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const activityGuideRows = useMemo(
-    () => buildHomeActivityGuideItems(todayCalendarEvents, activityGuideRiskByEvent, todayDateLabel, currentTimeLabel, sensitiveMode),
-    [activityGuideRiskByEvent, currentTimeLabel, sensitiveMode, todayCalendarEvents, todayDateLabel],
+    () => buildHomeActivityGuideItems(todayCalendarEvents, activityGuideRiskByEvent, todayDateLabel, currentTimeLabel, sensitiveMode, whoDust),
+    [activityGuideRiskByEvent, currentTimeLabel, sensitiveMode, todayCalendarEvents, todayDateLabel, whoDust],
   );
   // 오늘 일정이 없을 때만 오늘 날씨로 실외·실내·이동 기본 가이드를 만듭니다.
   const defaultActivityGuides = useMemo(
@@ -143,8 +150,9 @@ export function HomePanel({
       sensitive: sensitiveMode,
       todayDateLabel,
       weatherItems: weatherHourlyItems,
+      whoDust,
     })),
-    [activityGuideRows.length, bestOutingWindow, currentPm10, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems],
+    [activityGuideRows.length, bestOutingWindow, currentPm10, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems, whoDust],
   );
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
@@ -194,9 +202,11 @@ export function HomePanel({
         currentO3={currentO3}
         currentPm10={currentPm10}
         currentPm25={currentPm25}
+        whoDust={whoDust}
         dataResolved={dataResolved}
         loadFailed={loadFailed}
         loading={loading}
+        onAddForDate={onAddForDate}
         pastItems={pastItems}
         todayDateLabel={todayDateLabel}
         weather={weather}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, TextInput } from 'react-native';
+import { Animated, Keyboard } from 'react-native';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import { loadStoredWeather, weatherStateFromStation } from '../../features/weather/weatherData';
@@ -11,6 +11,7 @@ import { useRegionPlaceSearch } from '../../features/region/useRegionPlaceSearch
 import { stationForRegion, stationIdentity } from '../../features/stations/stationUtils';
 import { normalizeLatLng } from '../../utils/geo';
 import { COPY } from '../../constants/copy';
+import type { TextInputInstance } from 'react-native';
 
 export function useMapSearch(
   mapStations: StationDustItem[],
@@ -29,10 +30,10 @@ export function useMapSearch(
   const [selectedStationWeather, setSelectedStationWeather] = useState<WeatherState | null>(null);
   const [mapViewKey, setMapViewKey] = useState(0);
   const mapWebViewRef = useRef<WebViewType>(null);
-  const mapSearchInputRef = useRef<TextInput | null>(null);
-  const mapSearchOverlayInputRef = useRef<TextInput | null>(null);
-  const mapSearchOverlayOpacity = useRef(new Animated.Value(0)).current;
-  const mapSearchOverlayTranslateY = useRef(new Animated.Value(18)).current;
+  const mapSearchInputRef = useRef<TextInputInstance | null>(null);
+  const mapSearchOverlayInputRef = useRef<TextInputInstance | null>(null);
+  const mapSearchOverlayOpacity = useState(() => new Animated.Value(0))[0];
+  const mapSearchOverlayTranslateY = useState(() => new Animated.Value(18))[0];
 
   // 아무 장소·주소·지역이나 찾고, 고르면 그 근처 측정소로 지도를 옮깁니다(홈 지역 검색과 같은 방식).
   // GPS 지역 측정소에서 가까운 결과부터 보여 줍니다.
@@ -157,6 +158,7 @@ export function useMapSearch(
   useEffect(() => {
     const coords = normalizeLatLng(selectedStation?.lat, selectedStation?.lng);
     if (!coords) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 측정소가 바뀔 때마다 날씨를 불러오는 효과라, 측정소가 없을 때 비우는 것도 같은 곳에서 한다
       setSelectedStationWeather(null);
       return;
     }

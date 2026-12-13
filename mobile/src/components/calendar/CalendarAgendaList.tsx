@@ -11,6 +11,7 @@ import type { CalendarEvent } from '../../types/calendar';
 import { isMultiDayEvent } from './calendarTimelineLayout';
 import { parseDateParts, weekdayLabels } from './calendarUtils';
 import { COPY } from '../../constants/copy';
+import type { ScrollViewInstance } from 'react-native';
 
 type Props = {
   events: CalendarEvent[];
@@ -39,7 +40,7 @@ function timeText(event: CalendarEvent) {
 // 삼성 캘린더 '일정' 보기처럼 모든 일정을 날짜별로 나열하고, 오늘 위치에서 엽니다(위로 올리면 지난 일정).
 export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelectDate, todayDateLabel }: Props) {
   const holidays = useHolidayNames(Number(todayDateLabel.slice(0, 4)));
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const hasScrolledRef = useRef(false);
 
   const sections = useMemo(() => {

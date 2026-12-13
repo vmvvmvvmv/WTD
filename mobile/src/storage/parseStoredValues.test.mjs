@@ -28,3 +28,10 @@ test('알림 지역 고정 값은 올바른 지역만 되살리고, 없거나 �
   assert.equal(parseStoredNotificationSettings(JSON.stringify({ enabled: false })).fixedRegion, null);
   assert.equal(parseStoredNotificationSettings(null).fixedRegion, null);
 });
+
+test('알림창 날씨는 켠 적이 없으면 꺼져 있다', () => {
+  // 다른 알림은 저장값에 없으면 켜짐이지만, 늘 떠 있는 알림은 직접 켠 사람만 받는다.
+  assert.equal(parseStoredNotificationSettings(JSON.stringify({ enabled: true })).statusBarWeather, false);
+  assert.equal(parseStoredNotificationSettings(null).statusBarWeather, false);
+  assert.equal(parseStoredNotificationSettings(JSON.stringify({ statusBarWeather: true })).statusBarWeather, true);
+});

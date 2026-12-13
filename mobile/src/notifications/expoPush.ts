@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
 import { COPY } from '../constants/copy';
+import { badAirAbove } from '../features/airQuality/airQualityGrade';
 
 export type CalendarNotificationRisk = {
   pm10?: number;
@@ -16,6 +17,9 @@ export type CalendarNotificationRisk = {
   windSpeed?: number;
   windTimeRange?: string;
 };
+
+// 알림창 날씨 알림의 id이자 채널 id.
+const STATUS_BAR_WEATHER_ID = 'status-bar-weather';
 
 export async function configureDustNotifications() {
   if (IS_EXPO_GO) return;
@@ -37,23 +41,37 @@ export async function configureDustNotifications() {
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     });
+    // 알림창 날씨는 소리·진동 없이 알림창에만 둔다.
+    await Notifications.setNotificationChannelAsync(STATUS_BAR_WEATHER_ID, {
+      name: '알림창 날씨',
+      importance: Notifications.AndroidImportance.LOW,
+      showBadge: false,
+    });
   }
 }
 
-async function ensureNotificationPermission() {
+// ask가 false면 이미 받은 권한만 보고, OS 권한 창을 띄우지 않는다(앱이 스스로 도는 동기화용).
+async function ensureNotificationPermission(ask = true) {
   await configureDustNotifications();
   const Notifications = await import('expo-notifications');
   const currentPermission = await Notifications.getPermissionsAsync();
   const currentStatus = currentPermission as { granted?: boolean; status?: string };
   if (currentStatus.granted || currentStatus.status === 'granted') return true;
+  if (!ask) return false;
   const requestedPermission = await Notifications.requestPermissionsAsync();
   const requestedStatus = requestedPermission as { granted?: boolean; status?: string };
   return !!requestedStatus.granted || requestedStatus.status === 'granted';
 }
 
-export async function requestDustPushToken() {
+// 사용자가 알림을 켜겠다고 한 순간(첫 시작의 알림 안내 "확인", 설정에서 알림 켜기)에만 부른다.
+export async function requestNotificationPermission() {
+  if (IS_EXPO_GO) return false;
+  return ensureNotificationPermission();
+}
+
+export async function requestDustPushToken({ ask }: { ask: boolean }) {
   if (IS_EXPO_GO || !EAS_PROJECT_ID) return null;
-  const hasPermission = await ensureNotificationPermission();
+  const hasPermission = await ensureNotificationPermission(ask);
   if (!hasPermission) return null;
   const Notifications = await import('expo-notifications');
   const token = await Notifications.getExpoPushTokenAsync({ projectId: EAS_PROJECT_ID });
@@ -75,6 +93,25 @@ export async function cancelCalendarEventNotifications(notificationIds: string[]
   if (IS_EXPO_GO) return;
   const Notifications = await import('expo-notifications');
   await Promise.all(notificationIds.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+}
+
+// 알림창 날씨(안드로이드만): 같은 id로 다시 보내면 떠 있는 알림 하나만 바뀐다.
+// 눌러도 안 사라지고, 안드로이드 13 이하에서는 밀어도 안 지워진다.
+export async function showStatusBarWeatherNotification(content: { body: string; subtitle: string; title: string }) {
+  if (IS_EXPO_GO || Platform.OS !== 'android') return;
+  if (!(await ensureNotificationPermission())) throw new Error('알림 권한이 꺼져 있어요.\n휴대폰 설정에서 알림을 켜 주세요.');
+  const Notifications = await import('expo-notifications');
+  await Notifications.scheduleNotificationAsync({
+    content: { ...content, autoDismiss: false, priority: Notifications.AndroidNotificationPriority.LOW, sound: false, sticky: true },
+    identifier: STATUS_BAR_WEATHER_ID,
+    trigger: { channelId: STATUS_BAR_WEATHER_ID },
+  });
+}
+
+export async function dismissStatusBarWeatherNotification() {
+  if (IS_EXPO_GO || Platform.OS !== 'android') return;
+  const Notifications = await import('expo-notifications');
+  await Notifications.dismissNotificationAsync(STATUS_BAR_WEATHER_ID);
 }
 
 function isThunderExpectedForNotification(risk?: CalendarNotificationRisk) {
@@ -116,7 +153,7 @@ function isWindyExpectedForNotification(risk?: CalendarNotificationRisk) {
 }
 
 function notificationRiskKinds(risk?: CalendarNotificationRisk) {
-  const kinds: Array<'thunder' | 'coldSnow' | 'heat' | 'rain' | 'wind'> = [];
+  const kinds: ('thunder' | 'coldSnow' | 'heat' | 'rain' | 'wind')[] = [];
   // One notification leads with one risk. Keep the product priority stable across screens.
   if (isSnowExpectedForNotification(risk) || isColdExpectedForNotification(risk)) kinds.push('coldSnow');
   if (isThunderExpectedForNotification(risk)) kinds.push('thunder');
@@ -160,7 +197,7 @@ function withTemperature(body: string, risk?: CalendarNotificationRisk) {
   return temperatureText ? `${body}\n${temperatureText}` : body;
 }
 
-function leadNotificationBody(risk?: CalendarNotificationRisk) {
+function leadNotificationBody(risk?: CalendarNotificationRisk, whoDust = false) {
   const topRisk = notificationRiskKinds(risk)[0];
   if (topRisk === 'coldSnow') {
     const body = isSnowExpectedForNotification(risk)
@@ -173,7 +210,7 @@ function leadNotificationBody(risk?: CalendarNotificationRisk) {
   if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`, risk);
   if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
-  const body = pm10 !== null && pm10 > 80
+  const body = pm10 !== null && pm10 > badAirAbove('pm10', whoDust)
     ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.`
     : COPY.fine;
   return withTemperature(body, risk);
@@ -232,7 +269,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
   });
 }
 
-export async function scheduleCalendarEventNotifications(event: CalendarEvent, risk?: CalendarNotificationRisk) {
+export async function scheduleCalendarEventNotifications(event: CalendarEvent, risk?: CalendarNotificationRisk, whoDust = false) {
   if (IS_EXPO_GO) return [];
 
   const eventStart = eventStartDate(event);
@@ -245,7 +282,7 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
     const triggerDate = isLeadTimeAlreadyPast ? eventStart : requestedTriggerDate;
     const isForecastStaleAtTrigger = triggerDate.getTime() - Date.now() > FRESH_FORECAST_WINDOW_MS;
     const notificationId = await scheduleLocalNotification({
-      body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk),
+      body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk, whoDust),
       date: triggerDate,
       event,
       title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${isLeadTimeAlreadyPast

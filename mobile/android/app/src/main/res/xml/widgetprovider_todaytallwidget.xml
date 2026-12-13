@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="180dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="3"
+
+
+
+    android:resizeMode="horizontal|vertical"
+
+
+    android:initialLayout="@layout/rn_widget"
+    android:previewImage="@drawable/todaytallwidget_preview"
+    
+
+
+    android:configure="com.xkvk11.DusthealthAIMobile.WidgetConfigurationActivity"
+    android:widgetFeatures="reconfigurable"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen">
+</appwidget-provider>

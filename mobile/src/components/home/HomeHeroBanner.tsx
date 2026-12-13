@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
 import type { HourlyDustItem, PastDustItem } from '../../types/dust';
@@ -11,10 +12,9 @@ import { toNumber } from '../../utils/format';
 import { addDays, toIsoDate } from '../../utils/date';
 import { weekdayLabels } from '../calendar/calendarUtils';
 import { bestOutingWindowText, type findBestOutingWindow } from '../../features/dashboard/bestOutingWindow';
-import { buildHomeMetricSlides } from '../../features/dashboard/homeMetricPresenter';
+import { buildHomeMetricSlides, rainOutlookText } from '../../features/dashboard/homeMetricPresenter';
 import { getWeatherVisualKind } from '../../utils/weather';
 import { AppActionIcon } from '../shared/AppActionIcon';
-import { tutorialTarget } from '../shared/TutorialTour';
 import { WeatherIcon, weatherIconKind, type WeatherIconKind } from '../shared/WeatherIcon';
 import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
@@ -22,6 +22,8 @@ import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
 import { COPY } from '../../constants/copy';
+import { accentTone } from '../../theme/appTheme';
+import type { ScrollViewInstance } from 'react-native';
 
 // 시간별 예보에서 고른 시간의 값을 "지금"과 비교하는 문구입니다.
 function comparedToNow(value: number | undefined, nowValue: number | undefined, unit: string, decimals: number) {
@@ -38,10 +40,12 @@ export function HomeHeroBanner({
   currentO3,
   currentPm10,
   currentPm25,
+  whoDust = false,
   dataResolved = true,
   dustHourlyItems = [],
   loadFailed,
   loading,
+  onAddForDate,
   pastItems,
   todayDateLabel,
   weather,
@@ -53,11 +57,15 @@ export function HomeHeroBanner({
   currentO3?: number;
   currentPm10?: number;
   currentPm25?: number;
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때(등급·먼지 효과·외출 시간 글자).
+  whoDust?: boolean;
   // 첫 불러오기가 끝났는지. 끝나기 전 빈 값은 '불러오는 중'(게이지가 돌아감), 끝난 뒤 빈 값은 '자료 없음'.
   dataResolved?: boolean;
   dustHourlyItems?: HourlyDustItem[];
   loadFailed: boolean;
   loading: boolean;
+  // 날씨 줄에서 펼친 날짜로 일정 입력 창 열기(캘린더 탭으로 이동).
+  onAddForDate?: (date: string) => void;
   pastItems: PastDustItem[];
   todayDateLabel: string;
   weather?: WeatherState | null;
@@ -66,7 +74,7 @@ export function HomeHeroBanner({
   yesterdayWeather?: WeatherState | null;
 }) {
   const { width: windowWidth } = useWindowDimensions();
-  const infoCarouselRef = useRef<ScrollView>(null);
+  const infoCarouselRef = useRef<ScrollViewInstance>(null);
   const carouselIndexRef = useRef(1);
   const pauseCarouselUntil = useRef(0);
   const carouselResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -128,6 +136,8 @@ export function HomeHeroBanner({
     // 오늘만 '오늘', 나머지는 날짜로 적습니다(예: 31일(토)).
     return { date, items, label: index === 0 ? '오늘' : `${day.getDate()}일(${weekdayLabels[day.getDay()]})`, precipitation, summary, temperatures };
   });
+  // 펼친 날짜 이름(예: 12일(토)). 펼친 날짜 아래 '+ 그날 일정 추가'에 쓴다.
+  const selectedDayLabel = forecastDays.find((day) => day.date === selectedForecastDate)?.label;
   // 시간별 예보 줄에서 고른 시간. null이면 "지금"입니다. 고른 시간이 지나가 목록에서 빠지면 저절로 "지금"으로 돌아갑니다.
   const [selectedForecastKey, setSelectedForecastKey] = useState<string | null>(null);
   const selectedForecastIndex = selectedForecastKey ? bannerForecastItems.findIndex((item) => item.key === selectedForecastKey) : -1;
@@ -135,12 +145,17 @@ export function HomeHeroBanner({
   // "지금" 칸이 맨 앞이 아닐 수 있습니다(직전 시각의 실측이 먼저 오는 경우). 그래서 위치가 아니라 isCurrent로 찾습니다.
   const nowForecastIndex = Math.max(0, bannerForecastItems.findIndex((item) => item.isCurrent));
   const peekForecast = selectedForecastIndex >= 0 && selectedForecastIndex !== nowForecastIndex ? bannerForecastItems[selectedForecastIndex] : undefined;
+  // 강수량 칸 한 줄: 지금부터 24시간 안에 비·눈이 언제 오거나 그치는지.
+  const rainOutlook = rainOutlookText(bannerForecastItems.filter((item) => !item.isPast), now, weather ?? undefined);
+  const firstDayTemperatures = forecastDays[0]?.temperatures.join(',');
   const infoSlides = useMemo(() => buildHomeMetricSlides({
     currentO3,
     currentPm10,
     currentPm25,
+    whoDust,
     gaugeSize: infoGaugeSize,
     pastItems,
+    rainOutlook,
     todayDateLabel,
     todayDustItems: dustHourlyItems,
     todayTemperatures: forecastDays[0]?.temperatures,
@@ -160,24 +175,19 @@ export function HomeHeroBanner({
     return { ...slide, title: `${slide.title} · 지금` };
   // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, todayDateLabel, weather, yesterdayWeather, forecastDays[0]?.temperatures.join(',')]);
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, firstDayTemperatures]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
-  const visibleSlideKey = visibleSlideLabels.join('|');
-  useEffect(() => {
-    if (loading) return;
-    setRevealedSlides((current) => (visibleSlideLabels.every((label) => current.has(label))
-      ? current
-      : new Set([...current, ...visibleSlideLabels])));
-    // visibleSlideKey가 visibleSlideLabels를 대신합니다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, visibleSlideKey]);
+  if (!loading && !visibleSlideLabels.every((label) => revealedSlides.has(label))) {
+    setRevealedSlides(new Set([...revealedSlides, ...visibleSlideLabels]));
+  }
   // 지역을 바꾸면(뼈대 로딩) 고른 시간과 "이미 본 슬라이드"를 처음 상태로 돌립니다.
-  const bannerOpacity = useRef(new Animated.Value(1)).current;
+  const bannerOpacity = useState(() => new Animated.Value(1))[0];
   const wasLoading = useRef(loading);
   useEffect(() => {
     if (loading) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 로딩 시작 때 고른 값을 비우면서 배너 투명도도 함께 맞춘다(애니메이션과 같은 때)
       setSelectedForecastKey(null);
       setSelectedForecastDate(null);
       setRevealedSlides(new Set());
@@ -217,7 +227,7 @@ export function HomeHeroBanner({
     infoCarouselRef.current?.scrollTo({ animated: false, x: carouselIndexRef.current * infoSlideWidth });
   }, [infoSlideWidth]);
   const nowHour = now.getHours();
-  const bestOutingText = bestOutingWindow ? bestOutingWindowText(bestOutingWindow) : null;
+  const bestOutingText = bestOutingWindow ? bestOutingWindowText(bestOutingWindow, whoDust) : null;
   const hasHourlyForecast = bannerForecastItems.length > 0;
   // 배너 배경과 날씨 효과도 고른 시간의 날씨를 따라갑니다.
   const bannerWeatherLabel = peekForecast ? peekForecast.label : weather?.label;
@@ -228,7 +238,7 @@ export function HomeHeroBanner({
   // 배너 글자는 배너 그림을 따른다(예보를 엿보면 머리와 다른 장면일 수 있다).
   const bannerInk = sceneInk(weatherBackgroundKind);
   // 먼지 효과는 지금 측정값 기준이라 다른 시간을 골라 보면 끈다.
-  const bannerHazy = !peekForecast && isDustHazy(currentPm10, currentPm25);
+  const bannerHazy = !peekForecast && isDustHazy(currentPm10, currentPm25, whoDust);
   // 시간별 예보 줄: 칸을 누르면 그 시간을 고릅니다. 줄은 원래대로 맨 왼쪽부터 시작합니다.
   const shownForecastIndex = selectedForecastIndex >= 0 ? selectedForecastIndex : nowForecastIndex;
   const selectForecastIndex = (index: number) => {
@@ -249,7 +259,7 @@ export function HomeHeroBanner({
     >
       <View style={styles.homeHeroBannerImage}>
         <View style={styles.homeHeroBannerBottom}>
-          <View ref={tutorialTarget('homeBanner')} style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
+          <View style={[styles.homeGaugeFeature, { backgroundColor: WEATHER_SCENE_COLORS[weatherBackgroundKind] }]}>
           <SceneInkContext.Provider value={bannerInk}>
             <HomeBannerScene animate={!reduceMotion} precipitation={{ mm: peekForecast ? peekForecast.rainMm : weather?.rainMm, windSpeed: bannerWindSpeed }} scene={{ background: weatherBackgroundKind, hazy: bannerHazy, motion: weatherMotionKind }} />
           <View style={[styles.homeInfoCarouselViewport, { height: infoSlideHeight }]}>
@@ -310,7 +320,7 @@ export function HomeHeroBanner({
           </View>
           </SceneInkContext.Provider>
           </View>
-          <View ref={tutorialTarget('homeHourly')} style={styles.homeHeroBannerForecastSection}>
+          <View style={styles.homeHeroBannerForecastSection}>
             {hasHourlyForecast ? (
               <>
                 <View style={styles.homeForecastDayRow}>
@@ -320,7 +330,7 @@ export function HomeHeroBanner({
                     const maximum = day.temperatures.length ? Math.round(Math.max(...day.temperatures)) : null;
                     return (
                       <Pressable
-                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? COPY.noForecastLabel}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
+                        accessibilityLabel={`${day.label}, ${day.date}, ${day.summary?.label ?? COPY.noForecastLabel}${minimum === null ? '' : `, 최저 ${minimum}도, 최고 ${maximum}도`}${day.precipitation ? `, ${day.precipitation === 'snow' ? '눈' : '비'} 오는 시간 있음` : ''}`}
                         accessibilityRole="button"
                         accessibilityState={{ expanded }}
                         key={day.date}
@@ -335,7 +345,15 @@ export function HomeHeroBanner({
                         {day.summary
                           ? <DayWeatherIcon main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
                           : <DoodleIcon name="time-outline" size={23} />}
-                        <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{minimum === null ? COPY.noForecastLabel : `${minimum}° / ${maximum}°`}</Text>
+                        {minimum === null || maximum === null
+                          ? <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{COPY.noForecastLabel}</Text>
+                          : (
+                            <View style={styles.homeForecastDayTempRow}>
+                              <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{`${minimum}°`}</Text>
+                              <TemperatureLine id={day.date} max={maximum} min={minimum} />
+                              <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{`${maximum}°`}</Text>
+                            </View>
+                          )}
                       </Pressable>
                     );
                   })}
@@ -356,6 +374,17 @@ export function HomeHeroBanner({
                     />
                   );
                 })()}
+                {selectedDayLabel && onAddForDate && (
+                  <Pressable
+                    accessibilityLabel={`${selectedDayLabel} ${COPY.addEvent}`}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => onAddForDate(selectedForecastDate as string)}
+                    style={({ pressed }) => [styles.homeForecastAddButton, pressed && styles.pressedFeedback]}
+                  >
+                    <Text style={[styles.homeTodayAddText, { color: accentTone }]}>{`+ ${selectedDayLabel} ${COPY.addEvent}`}</Text>
+                  </Pressable>
+                )}
               </>
             ) : (
               <View style={styles.homeHeroBannerForecastEmpty}>
@@ -403,5 +432,26 @@ function DayWeatherIcon({ main, precipitation, size }: { main: WeatherIconKind; 
         <WeatherIcon kind={precipitation} size={badge} />
       </View>
     </View>
+  );
+}
+
+// 날짜 칸 최저~최고 사이의 기온 선. 0°(파랑)·16°(초록)·27°(주황)·33°(빨강)으로 칠한 고정 색 띠에서
+// 그날 구간만 잘라 보여 줘서, 추운 날은 파란 쪽·더운 날은 빨간 쪽 색이 된다(체감 낱말 추움·선선함·따뜻함·매우 더움 기준).
+const TEMPERATURE_LINE_WIDTH = 14;
+function TemperatureLine({ id, max, min }: { id: string; max: number; min: number }) {
+  const range = Math.max(max - min, 1);
+  const x = (temperature: number) => ((temperature - min) / range) * TEMPERATURE_LINE_WIDTH;
+  return (
+    <Svg height={3} width={TEMPERATURE_LINE_WIDTH}>
+      <Defs>
+        <LinearGradient gradientUnits="userSpaceOnUse" id={`temperature-${id}`} x1={x(0)} x2={x(33)} y1={0} y2={0}>
+          <Stop offset={0} stopColor="#3E63E6" />
+          <Stop offset={16 / 33} stopColor="#2F9B69" />
+          <Stop offset={27 / 33} stopColor="#E18B2D" />
+          <Stop offset={1} stopColor="#E05263" />
+        </LinearGradient>
+      </Defs>
+      <Rect fill={`url(#temperature-${id})`} height={3} rx={1.5} width={TEMPERATURE_LINE_WIDTH} />
+    </Svg>
   );
 }

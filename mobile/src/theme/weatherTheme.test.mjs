@@ -29,3 +29,9 @@ test('dust haze only from the bad grade', () => {
   assert.equal(isDustHazy(undefined, 36), true);
   assert.equal(isDustHazy(), false);
 });
+
+test('WHO 기준이면 먼지 효과가 미세먼지 51·초미세먼지 26부터 덮인다', () => {
+  assert.equal(isDustHazy(60, undefined, true), true);
+  assert.equal(isDustHazy(50, 25, true), false);
+  assert.equal(isDustHazy(undefined, 26, true), true);
+});

@@ -36,6 +36,7 @@ export function useOutfitRecommendation({ enabled, events, sensitivity }: {
 
   useEffect(() => {
     if (!enabled || events.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 옷차림을 불러오는 효과의 시작 상태라 불러오기와 함께 둔다
       setStatus('idle');
       return;
     }

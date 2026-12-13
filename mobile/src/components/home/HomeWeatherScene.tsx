@@ -1,7 +1,7 @@
 // 홈 배너 배경과 날씨 효과(비·눈·바람·맑음·밤·구름·먼지), 장면이 바뀔 때의 페이드 전환.
 import { Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { styles } from '../../styles/appStyles';
 import { toNumber } from '../../utils/format';
@@ -11,13 +11,14 @@ import { WEATHER_SCENE_COLORS, weatherScene, type WeatherScene } from '../../the
 import { weatherIconKind } from '../shared/WeatherIcon';
 import { fallTiltDegrees, rainDropCount, snowFlakeCount } from './precipitationMotion';
 
-type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
+export type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
 
 // 위젯과 같은 납작한 일러스트(배경색은 theme/weatherTheme). 비·눈·해·별은 아래 모션이 그린다.
 const HOME_BANNER_BACKGROUNDS: Record<WeatherScene, number> = {
   clear: require('../../../assets/home-banner-clear.png'),
   cloudy: require('../../../assets/home-banner-cloudy.png'),
   night: require('../../../assets/home-banner-night.png'),
+  nightCloudy: require('../../../assets/home-banner-night-cloudy.png'),
   rain: require('../../../assets/home-banner-rain.png'),
   snow: require('../../../assets/home-banner-snow.png'),
 };
@@ -139,7 +140,7 @@ function HomeWindCloud({
   top: number;
   width: number;
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useState(() => new Animated.Value(0))[0];
   const { width: screenWidth } = useWindowDimensions();
 
   useEffect(() => {
@@ -183,7 +184,7 @@ function HomeWindCloud({
 }
 
 function HomeWindStreaks({ duration = 1400, offsetY = 0, opacity = 0.6 }: { duration?: number; offsetY?: number; opacity?: number }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useState(() => new Animated.Value(0))[0];
   const { width: screenWidth } = useWindowDimensions();
 
   useEffect(() => {
@@ -240,7 +241,7 @@ function HomeWindOverlay() {
 
 // 천둥번개: 빗줄기 위로 몇 초마다 화면이 두 번 번쩍입니다.
 function HomeLightningFlash() {
-  const flash = useRef(new Animated.Value(0)).current;
+  const flash = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const blink = (toValue: number, duration: number) => Animated.timing(flash, { duration, easing: Easing.linear, toValue, useNativeDriver: true });
     const animation = Animated.loop(Animated.sequence([
@@ -265,7 +266,7 @@ const HOME_SUN_RAY_PATHS = Array.from({ length: 12 }, (_, index) => {
 });
 
 function useLoopingValue(duration: number, mode: 'pingpong' | 'forward') {
-  const value = useRef(new Animated.Value(0)).current;
+  const value = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const timing = (toValue: number) => Animated.timing(value, {
       duration,
@@ -331,8 +332,7 @@ function HomeClearSkyOverlay() {
         </Svg>
       </Animated.View>
       {HOME_SKY_GLINTS.map((glint) => <HomeSkyGlint key={`${glint.left}-${glint.top}`} {...glint} />)}
-      <HomeWindCloud delayMs={0} duration={16000} height={70} opacity={0.2} source={HOME_WIND_CLOUDS.small} top={18} width={140} />
-      <HomeWindCloud delayMs={7000} duration={21000} height={96} opacity={0.14} source={HOME_WIND_CLOUDS.large} top={92} width={180} />
+      <FlatCloudBand clouds={DRIFT_CLOUDS} duration={90000} opacity={0.12} />
     </>
   );
 }
@@ -346,7 +346,7 @@ const HOME_SKY_GLINTS = [
 ] as const;
 
 function HomeSkyGlint({ delayMs, left, size, top }: { delayMs: number; left: `${number}%`; size: number; top: `${number}%` }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
       Animated.delay(delayMs),
@@ -379,17 +379,52 @@ function HomeSkyGlint({ delayMs, left, size, top }: { delayMs: number; left: `${
 }
 
 // 흐린 날: 구름이 바람 부는 날보다 훨씬 느리게 흘러갑니다.
-function HomeCloudDriftOverlay() {
+// 배너 바탕과 같은 둥근 플랫 구름. 겹친 부분이 진해지지 않게 투명도는 감싼 View에 준다.
+function FlatCloud({ width }: { width: number }) {
   return (
-    <>
-      <HomeWindCloud delayMs={0} duration={13000} height={110} opacity={0.28} source={HOME_WIND_CLOUDS.large} top={-10} width={200} />
-      <HomeWindCloud delayMs={4000} duration={17000} height={84} opacity={0.22} source={HOME_WIND_CLOUDS.small} top={70} width={160} />
-      <HomeWindCloud delayMs={8500} duration={15000} height={70} opacity={0.18} source={HOME_WIND_CLOUDS.large} top={34} width={130} />
-    </>
+    <Svg height={width / 2} viewBox="0 0 100 50" width={width}>
+      <Rect fill="#FFFFFF" height={15} rx={7.5} width={80} x={10} y={35} />
+      <Circle cx={27} cy={36} fill="#FFFFFF" r={14} />
+      <Circle cx={47} cy={26} fill="#FFFFFF" r={19} />
+      <Circle cx={68} cy={32} fill="#FFFFFF" r={15} />
+      <Circle cx={82} cy={39} fill="#FFFFFF" r={11} />
+    </Svg>
   );
 }
 
-// 맑은 밤: 별이 엇갈려 반짝이고 옅은 구름 하나가 아주 느리게 지나갑니다.
+// 구름 한 겹: 화면 폭만큼의 구름 띠를 세 장 이어 붙여 왼쪽으로 끊김 없이 흘려 보낸다.
+type CloudSpot = { size: number; x: number; y: number };
+function FlatCloudBand({ clouds, duration, opacity }: { clouds: readonly CloudSpot[]; duration: number; opacity: number }) {
+  const { width } = useWindowDimensions();
+  const progress = useLoopingValue(duration, 'forward');
+  const strip = (offset: number) => (
+    <View key={offset} style={{ left: offset * width, position: 'absolute', top: 0, width }}>
+      {clouds.map((cloud) => (
+        <View key={`${cloud.x}-${cloud.y}`} style={{ left: cloud.x * width, position: 'absolute', top: cloud.y }}>
+          <FlatCloud width={cloud.size} />
+        </View>
+      ))}
+    </View>
+  );
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { opacity, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -width] }) }] }]}
+    >
+      {[-1, 0, 1].map(strip)}
+    </Animated.View>
+  );
+}
+
+// 흘러가는 구름은 어느 날씨든 두 개만 위쪽으로: 바탕 그림 구름과 합쳐 많아지면 어수선하고, 가운데 글자 뒤는 비워 둔다.
+const DRIFT_CLOUDS = [{ size: 110, x: 0.1, y: 0 }, { size: 86, x: 0.6, y: 24 }] as const;
+
+// 흐림: 플랫 구름 두 개가 천천히 흘러간다.
+function HomeCloudDriftOverlay() {
+  return <FlatCloudBand clouds={DRIFT_CLOUDS} duration={60000} opacity={0.16} />;
+}
+
+// 맑은 밤: 별이 엇갈려 반짝이고 옅은 구름 띠가 아주 느리게 흘러갑니다.
 const HOME_NIGHT_STARS = [
   { delayMs: 0, left: '18%', size: 4, top: '14%' },
   { delayMs: 600, left: '36%', size: 3, top: '30%' },
@@ -403,7 +438,7 @@ function HomeNightSkyOverlay() {
   return (
     <>
       {HOME_NIGHT_STARS.map((star) => <HomeSkyGlint key={`${star.left}-${star.top}`} {...star} />)}
-      <HomeWindCloud delayMs={0} duration={24000} height={70} opacity={0.12} source={HOME_WIND_CLOUDS.small} top={60} width={150} />
+      <FlatCloudBand clouds={DRIFT_CLOUDS} duration={110000} opacity={0.07} />
     </>
   );
 }
@@ -429,7 +464,7 @@ function HomeDustHazeOverlay() {
 
 // 날씨가 바뀌거나 화면이 처음 열릴 때 효과가 갑자기 튀어나오지 않도록 서서히 보여줍니다.
 function HomeMotionLayer({ children }: { children: ReactNode }) {
-  const opacity = useRef(new Animated.Value(0)).current;
+  const opacity = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const animation = Animated.timing(opacity, { duration: 900, easing: Easing.out(Easing.quad), toValue: 1, useNativeDriver: true });
     animation.start();
@@ -465,10 +500,11 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
   const [shown, setShown] = useState<{ current: HomeBannerSceneKind; key: string; previous?: HomeBannerSceneKind & { key: string } }>(
     { current: scene, key: sceneKey },
   );
-  const progress = useRef(new Animated.Value(1)).current;
+  const progress = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
     if (sceneKey === shown.key) return;
     if (!animate) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 장면 전환 애니메이션을 시작·취소하는 효과 안의 분기라 따로 떼면 순서가 꼬인다
       setShown({ current: scene, key: sceneKey });
       return;
     }
@@ -505,11 +541,11 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
 }
 
 // 홈 헤더(지역 이름 줄) 뒤에 까는 같은 날씨 효과. 배너보다 흐리게 깔아 글자가 잘 읽히게 하고,
-// 맑은 낮에는 해가 배너에 이미 있으니 헤더에는 아무것도 그리지 않는다. 지금 날씨 기준이다.
+// 맑은 낮의 해, 흐린 날의 구름은 배너에 이미 있으니 헤더에는 그리지 않는다(구름이 겹겹이 많아지면 어수선해서). 지금 날씨 기준이다.
 export function HomeHeaderMotion({ label, rainMm, windSpeed }: { label?: string; rainMm?: number; windSpeed?: number }) {
   const motion = getHomeWeatherMotionKind(label, windSpeed);
   const night = weatherScene(weatherIconKind(label, windSpeed), new Date().getHours()) === 'night';
-  if (motion === 'clear' && !night) return null;
+  if ((motion === 'clear' && !night) || motion === 'cloudy') return null;
   const precipitation = { mm: rainMm, windSpeed };
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.55 }]}>
@@ -518,7 +554,6 @@ export function HomeHeaderMotion({ label, rainMm, windSpeed }: { label?: string;
         {motion === 'thunder' && <HomePrecipitationOverlay conditions={precipitation} kind="rain" />}
         {motion === 'wind' && <HomeWindOverlay />}
         {motion === 'clear' && <HomeNightSkyOverlay />}
-        {motion === 'cloudy' && <HomeCloudDriftOverlay />}
       </HomeMotionLayer>
     </View>
   );

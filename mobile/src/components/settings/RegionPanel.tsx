@@ -1,7 +1,7 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import Constants from 'expo-constants';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { API_URL } from '../../config/runtime';
 
@@ -18,6 +18,7 @@ import { NotificationToggleRow } from '../shared/DustWidgets';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { accentTone } from '../../theme/appTheme';
 import { COPY } from '../../constants/copy';
+import { WidgetShelf } from './WidgetShelf';
 
 // 서버가 공개로 내려주는 개인정보 처리방침 페이지(스토어에 등록하는 주소와 같음).
 const PRIVACY_POLICY_URL = `${API_URL.replace(/\/$/, '')}/privacy/`;
@@ -88,9 +89,8 @@ export function RegionPanel({
   const canGoPrevFavoritePage = currentFavoritePage > 0;
   const canGoNextFavoritePage = currentFavoritePage < favoritePageCount - 1;
 
-  useEffect(() => {
-    setFavoritePageIndex((page) => Math.min(page, Math.max(0, favoritePageCount - 1)));
-  }, [favoritePageCount]);
+  // 즐겨찾기가 줄어 지금 쪽이 없어지면 마지막 쪽으로 당깁니다.
+  if (favoritePageIndex > favoritePageCount - 1) setFavoritePageIndex(favoritePageCount - 1);
 
   return (
     <>
@@ -123,7 +123,7 @@ export function RegionPanel({
           </View>
         </View>
         <NotificationToggleRow
-          description="오늘 날씨와 일정 시간 날씨로 추천해요"
+          description="오늘 날씨와 일정 시간 날씨 기준"
           label="옷차림 추천 보기"
           value={outfitSettings.enabled}
           onValueChange={(value) => onUpdateOutfitSetting('enabled', value)}
@@ -162,10 +162,16 @@ export function RegionPanel({
           </View>
         </View>
         <NotificationToggleRow
-          description="미세먼지 '보통'부터 조심하라고 알려 드려요"
+          description="미세먼지 '보통'부터 주의 안내"
           label="민감군 모드"
           value={outfitSettings.sensitiveMode}
           onValueChange={(value) => onUpdateOutfitSetting('sensitiveMode', value)}
+        />
+        <NotificationToggleRow
+          description={"미세먼지 50 · 초미세먼지 25를 넘으면 '나쁨'\n지도 색과 나쁨 알림은 환경공단 기준"}
+          label="WHO 미세먼지 기준"
+          value={outfitSettings.whoDustStandard}
+          onValueChange={(value) => onUpdateOutfitSetting('whoDustStandard', value)}
         />
       </View>
 
@@ -207,7 +213,7 @@ export function RegionPanel({
                 accessibilityLabel="알림 지역 검색"
                 onChangeText={notificationRegionSearch.onChangeText}
                 placeholder={COPY.searchPlaceholder}
-                placeholderTextColor="#8a94a3"
+                placeholderTextColor="#8E9096"
                 returnKeyType="search"
                 style={styles.homeRegionSearchInput}
                 value={notificationRegionSearch.text}
@@ -266,36 +272,46 @@ export function RegionPanel({
         )}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable}
-          description="앱의 모든 알림을 켜고 꺼요"
+          description="모든 알림을 한 번에 켜고 끄기"
           label={'알림 받기'}
           value={notificationSettings.enabled}
           onValueChange={(value) => onToggleNotificationSetting('enabled', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="일정 전에 그 시간 날씨와 함께 알려 드려요"
+          description="일정 전, 그 시간 날씨와 함께"
           label={'일정 알림'}
           value={notificationSettings.calendarReminders}
           onValueChange={(value) => onToggleNotificationSetting('calendarReminders', value)}
         />
         {notificationSettings.enabled && notificationSettings.calendarReminders && <CalendarDefaultLeadOptions />}
+        {/* 알림을 늘 띄워 두는 건 안드로이드만 된다. */}
+        {Platform.OS === 'android' && (
+          <NotificationToggleRow
+            disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
+            description="알림창에 지금 날씨·다음 일정 고정"
+            label="알림창 날씨"
+            value={notificationSettings.statusBarWeather}
+            onValueChange={(value) => onToggleNotificationSetting('statusBarWeather', value)}
+          />
+        )}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="아침 7시 오늘 날씨, 일정 날씨가 바뀔 때, 일요일 저녁 이번 주 일정 날씨를 알려 드려요"
+          description="아침 7시 · 일정 날씨가 바뀔 때 · 일요일 저녁 주간 일정"
           label={'아침 날씨 알림'}
           value={notificationSettings.weatherMorningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherMorningAlerts', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="미세먼지가 나쁜 날 한 번 알려 드려요"
+          description="미세먼지 나쁜 날 하루 한 번"
           label="미세먼지 나쁨 알림"
           value={notificationSettings.dustSpikeAlerts}
           onValueChange={(value) => onToggleNotificationSetting('dustSpikeAlerts', value)}
         />
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable || !notificationSettings.enabled}
-          description="곧 비·눈·강풍이 올 것 같거나 특보가 나오면 알려 드려요"
+          description="비·눈·강풍 예보나 특보가 나올 때"
           label="비·눈·특보 알림"
           value={notificationSettings.weatherWarningAlerts}
           onValueChange={(value) => onToggleNotificationSetting('weatherWarningAlerts', value)}
@@ -370,6 +386,8 @@ export function RegionPanel({
           </>
         )}
       </View>
+
+      <WidgetShelf />
 
       <View style={styles.settingsSection}>
         <View style={styles.settingsSectionHeader}>

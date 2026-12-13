@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -9,7 +9,7 @@ const FORECAST_PLACEHOLDER_COUNT = 5;
 // 빛은 왼쪽에서 오른쪽으로 아주 약하게만 지나가고, "움직임 줄이기"를 켜면 회색 뼈대만 남습니다.
 export function HomeBannerSkeleton({ bannerHeight, reduceMotion }: { bannerHeight: number; reduceMotion: boolean }) {
   const [width, setWidth] = useState(0);
-  const sweep = useRef(new Animated.Value(0)).current;
+  const sweep = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (reduceMotion || width === 0) return;
     const animation = Animated.loop(

@@ -1,6 +1,6 @@
 import { DoodleIcon } from '../../shared/DoodleIcon';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 
 import { CalendarDatePickerGrid } from '../CalendarDatePickerGrid';
@@ -34,7 +34,7 @@ export function DateTimePicker({
   const [showDateWheel, setShowDateWheel] = useState(false);
   const [activeField, setActiveField] = useState<'start' | 'end'>('start');
   const [tabWidth, setTabWidth] = useState(0);
-  const tabIndicator = useRef(new Animated.Value(0)).current;
+  const tabIndicator = useState(() => new Animated.Value(0))[0];
   const duration = durationMinutes(startDate, startTime, endDate, endTime);
 
   useEffect(() => {

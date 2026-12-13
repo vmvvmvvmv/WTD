@@ -1,5 +1,5 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
@@ -29,9 +29,9 @@ export function StationBottomSheet({
   weather?: WeatherState | null;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const slideAnim = useRef(new Animated.Value(80)).current;
-  const heightAnim = useRef(new Animated.Value(SHEET_COLLAPSED_HEIGHT)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useState(() => new Animated.Value(80))[0];
+  const heightAnim = useState(() => new Animated.Value(SHEET_COLLAPSED_HEIGHT))[0];
+  const opacityAnim = useState(() => new Animated.Value(0))[0];
 
   function closeWithAnimation() {
     Animated.parallel([
@@ -54,10 +54,13 @@ export function StationBottomSheet({
         if (gesture.dy > 36) setExpanded(false);
       },
     }),
+    // 펼침 상태가 바뀔 때만 새로 만듭니다(끄는 도중에 손짓 처리기가 바뀌지 않게, closeWithAnimation은 뺌).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [expanded],
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 측정소가 바뀌면 접기와 올라오는 애니메이션을 함께 처음부터 다시 한다
     setExpanded(false);
     slideAnim.setValue(80);
     opacityAnim.setValue(0);
@@ -261,7 +264,7 @@ function getTemperatureTone(value?: number) {
 }
 
 function getTemperatureSoftTone(value?: number) {
-  if (typeof value !== 'number') return '#eef1f5';
+  if (typeof value !== 'number') return '#F0F0F2';
   if (value <= 0) return '#eaf3ff';
   if (value >= 33) return '#fdecec';
   if (value >= 27) return '#fff7df';

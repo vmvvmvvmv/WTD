@@ -23,6 +23,7 @@ import { isRepeatMemo, memoEventToCalendarEvent, memoSuggestions, withMemoHistor
 import type { CalendarRiskResult } from './calendarRiskEvaluator';
 import { dayLabel } from './calendarUtils';
 import { COPY } from '../../constants/copy';
+import type { TextInputInstance } from 'react-native';
 
 const MAX_LENGTH = 500;
 const CAUTIONS = [
@@ -61,7 +62,7 @@ function timeRange(event: CalendarEvent) {
 // 일정을 찾는 동안 문구가 천천히 깜박입니다.
 function ThinkingLabel() {
   const reduceMotion = useReducedMotion();
-  const opacity = useRef(new Animated.Value(1)).current;
+  const opacity = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
     if (reduceMotion) return;
     const loop = Animated.loop(Animated.sequence([
@@ -133,7 +134,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
 }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   // 안드로이드의 투명 모달은 키보드가 떠도 창이 줄지 않아서, 키보드 높이만큼 시트를 직접 올립니다.
   // 이때 알려 주는 키보드 높이에는 아래 내비게이션 영역이 빠져 있어 insets.bottom을 더합니다.
   const keyboardHeight = useKeyboardHeight();
@@ -302,7 +303,7 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
     <Modal
       animationType="slide"
       // 모달이 화면에 뜬 뒤에 포커스해야 키보드가 올라옵니다(autoFocus는 모달 안에서 무시됨).
-      onShow={() => setTimeout(() => inputRef.current?.focus(), 80)}
+      onShow={() => { setTimeout(() => inputRef.current?.focus(), 80); }}
       onRequestClose={handleRequestClose}
       navigationBarTranslucent
       statusBarTranslucent
@@ -459,10 +460,10 @@ const baseLocal = StyleSheet.create({
   card: { alignItems: 'center', backgroundColor: bauhausColors.white, borderColor: bauhausColors.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   cardBody: { flex: 1, gap: 4 },
   cardLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  cardMeta: { color: textColors.secondary, flexShrink: 1, fontSize: 13, fontWeight: '600' },
+  cardMeta: { color: textColors.secondary, flexShrink: 1, fontSize: 13, fontWeight: '500' },
   cardOff: { opacity: 0.5 },
-  cardTitle: { color: textColors.heading, fontSize: 16, fontWeight: '800' },
-  cardWeather: { color: textColors.primary, flexShrink: 1, fontSize: 13, fontWeight: '700' },
+  cardTitle: { color: textColors.heading, fontSize: 16, fontWeight: '700' },
+  cardWeather: { color: textColors.primary, flexShrink: 1, fontSize: 13, fontWeight: '600' },
   check: { alignItems: 'center', borderColor: bauhausColors.border, borderRadius: 999, borderWidth: 2, height: 26, justifyContent: 'center', width: 26 },
   checkOn: { backgroundColor: accentTone, borderColor: accentTone },
   chip: { backgroundColor: bauhausColors.blueSoft, borderRadius: 999, maxWidth: 240, paddingHorizontal: 12, paddingVertical: 6 },
@@ -470,9 +471,9 @@ const baseLocal = StyleSheet.create({
   chipRemove: { alignItems: 'center', backgroundColor: bauhausColors.blueSoft, borderBottomRightRadius: 999, borderTopRightRadius: 999, justifyContent: 'center', paddingLeft: 2, paddingRight: 10 },
   chipWithRemove: { borderBottomRightRadius: 0, borderTopRightRadius: 0, paddingRight: 6 },
   chipWrap: { flexDirection: 'row' },
-  chipText: { color: accentTone, fontSize: 13, fontWeight: '700' },
+  chipText: { color: accentTone, fontSize: 13, fontWeight: '600' },
   chips: { gap: 8, paddingVertical: 12 },
-  counter: { alignSelf: 'flex-end', color: textColors.muted, fontSize: 12, fontWeight: '600' },
+  counter: { alignSelf: 'flex-end', color: textColors.muted, fontSize: 12, fontWeight: '500' },
   disabled: { opacity: 0.4 },
   handle: { alignSelf: 'center', backgroundColor: bauhausColors.border, borderRadius: 3, height: 5, marginBottom: 14, width: 38 },
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
@@ -481,24 +482,24 @@ const baseLocal = StyleSheet.create({
   inputBox: { backgroundColor: '#f5f7fa', borderRadius: 16, marginTop: 14, paddingHorizontal: 14, paddingBottom: 8, paddingTop: 12 },
   list: { gap: 10, paddingVertical: 14 },
   listScroll: { flexShrink: 1, maxHeight: 420 },
-  message: { color: semanticColors.weather.caution.tone, fontSize: 13, fontWeight: '700', marginTop: 8 },
+  message: { color: semanticColors.weather.caution.tone, fontSize: 13, fontWeight: '600', marginTop: 8 },
   cautionRow: { flexDirection: 'row', gap: 5, marginTop: 4, paddingLeft: 18 },
-  cautionText: { color: textColors.muted, flex: 1, fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  cautionText: { color: textColors.muted, flex: 1, fontSize: 12, fontWeight: '500', lineHeight: 17 },
   mic: { alignItems: 'center', backgroundColor: bauhausColors.blueSoft, borderRadius: 999, height: 52, justifyContent: 'center', width: 52 },
   micOn: { backgroundColor: '#E05263' },
   notice: { alignItems: 'center', flexDirection: 'row', gap: 5 },
-  noticeBullet: { color: textColors.muted, fontSize: 12, fontWeight: '800', lineHeight: 17 },
+  noticeBullet: { color: textColors.muted, fontSize: 12, fontWeight: '700', lineHeight: 17 },
   noticeStrong: { color: CAUTION_TONE, fontWeight: '600' },
-  noticeText: { color: textColors.muted, flexShrink: 1, fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  noticeText: { color: textColors.muted, flexShrink: 1, fontSize: 12, fontWeight: '500', lineHeight: 17 },
   primary: { alignItems: 'center', backgroundColor: accentTone, borderRadius: 999, justifyContent: 'center', minHeight: 52, paddingHorizontal: 18 },
   primaryFlex: { flex: 1 },
   primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
   root: { flex: 1, justifyContent: 'flex-end' },
   secondary: { alignItems: 'center', backgroundColor: bauhausColors.white, borderColor: bauhausColors.border, borderRadius: 999, borderWidth: 1, justifyContent: 'center', minHeight: 52, paddingHorizontal: 18 },
-  secondaryText: { color: textColors.secondary, fontSize: 15, fontWeight: '700' },
+  secondaryText: { color: textColors.secondary, fontSize: 15, fontWeight: '600' },
   sheet: { backgroundColor: bauhausColors.white, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 10 },
-  subtitle: { color: textColors.secondary, fontSize: 14, fontWeight: '600', marginTop: 4 },
-  title: { color: textColors.heading, fontSize: 18, fontWeight: '900' },
+  subtitle: { color: textColors.secondary, fontSize: 14, fontWeight: '500', marginTop: 4 },
+  title: { color: textColors.heading, fontSize: 18, fontWeight: '700' },
 });
 // 장면 색이 바뀌면 강조색만 바꾼 스타일로 갈아 끼운다.
 let local = baseLocal;

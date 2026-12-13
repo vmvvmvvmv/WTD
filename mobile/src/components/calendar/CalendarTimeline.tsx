@@ -14,6 +14,7 @@ import { buildTimelineBlocks, isMultiDayEvent } from './calendarTimelineLayout';
 import { parseDateParts, weekdayLabels } from './calendarUtils';
 import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { accentTone } from '../../theme/appTheme';
+import type { ScrollViewInstance } from 'react-native';
 
 const HOUR_HEIGHT = 56;
 const GUTTER_WIDTH = 44;
@@ -65,7 +66,7 @@ export function CalendarTimeline({
 }: Props) {
   const isWeek = dates.length > 1;
   const { animatedStyle, swipeHandlers } = useCalendarSlide(title, transitionDirection, onMove);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [minuteNow, setMinuteNow] = useState(nowMinute);
 
   useEffect(() => {

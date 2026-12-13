@@ -6,12 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/weather-todo-icon-v2.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/weather-todo-adaptive.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F4F8FC"
-    },
     "ios": {
       "supportsTablet": true
     },
@@ -21,7 +15,6 @@
         "foregroundImage": "./assets/weather-todo-icon-v2.png",
         "backgroundColor": "#2F7BEA"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
@@ -62,15 +55,63 @@
           "widgets": [
             {
               "name": "TodayWidget",
-              "label": "웨더투두 오늘",
-              "description": "지금 날씨와 미세먼지, 다음 일정과 옮기기 추천",
+              "label": "날씨·일정",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
               "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
               "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "TodaySmallWidget",
+              "label": "오늘 날씨",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
+              "previewImage": "./assets/widget-preview-small.png"
+            },
+            {
+              "name": "TodayLineWidget",
+              "label": "한 줄 날씨",
+              "minWidth": "250dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal",
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
+              "previewImage": "./assets/widget-preview-line.png"
+            },
+            {
+              "name": "TodayTallWidget",
+              "label": "날씨·일정 세로",
+              "minWidth": "110dp",
+              "minHeight": "180dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
+              "previewImage": "./assets/widget-preview-tall.png"
+            },
+            {
+              "name": "TodayMonthWidget",
+              "label": "월간 달력",
+              "minWidth": "250dp",
+              "minHeight": "250dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 4,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable",
+              "previewImage": "./assets/widget-preview-month.png"
             }
           ]
         }

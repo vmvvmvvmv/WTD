@@ -4,7 +4,7 @@ import { registerNotificationDevice } from '../api/dustEndpoints';
 import { DEFAULT_NOTIFICATION_SETTINGS } from '../constants/dust';
 import { IS_EXPO_GO } from '../config/runtime';
 import { askExactAlarmIfNeeded } from './exactAlarm';
-import { requestDustPushToken } from './expoPush';
+import { requestDustPushToken, requestNotificationPermission } from './expoPush';
 import { saveNotificationSettings, saveNotificationToken } from '../storage/appStorage';
 import type { CalendarEvent } from '../types/calendar';
 import type { RegionState } from '../types/region';
@@ -21,6 +21,14 @@ export function useNotificationSettings(
   const [settings, setSettings] = useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
   const [serverPushToken, setServerPushToken] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  // 알림 권한을 새로 받았을 때 서버 등록을 다시 돌리려고 올리는 숫자(권한은 상태로 알 수 없어서).
+  const [permissionAskCount, setPermissionAskCount] = useState(0);
+  // 사용자가 알림을 켜겠다고 했을 때만 OS 권한 창을 띄운다. 끝나면 서버 등록을 다시 돌린다.
+  const askPermission = async () => {
+    const granted = await requestNotificationPermission().catch(() => false);
+    setPermissionAskCount((count) => count + 1);
+    return granted;
+  };
   // 설정을 빠르게 바꿔도 서버에 마지막 설정이 남도록 등록 요청을 하나씩 순서대로 보낸다.
   const registerQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   // 토큰을 받는 동안 설정이 바뀌면 앞서 시작한 실행은 낡은 설정을 들고 있다. 가장 최근 실행만 서버에 등록한다.
@@ -51,6 +59,8 @@ export function useNotificationSettings(
     setIsSaving(true);
     notify('');
     setSettings(nextSettings);
+    // 서버 알림(아침 날씨·미세먼지·특보)이나 알림 전체를 켜면 여기서 권한을 묻는다. 일정 알림은 예약할 때 묻는다.
+    if (value === true && (key === 'enabled' || key === 'weatherMorningAlerts' || key === 'dustSpikeAlerts' || key === 'weatherWarningAlerts')) void askPermission();
     if (key === 'calendarReminders') {
       notify(value ? '일정 알림을 켰어요.' : '일정 알림을 껐어요.');
       if (value) askExactAlarmIfNeeded();
@@ -60,6 +70,8 @@ export function useNotificationSettings(
       notify(value ? '미세먼지 나쁨 알림을 켰어요.' : '미세먼지 나쁨 알림을 껐어요.');
     } else if (key === 'weatherWarningAlerts') {
       notify(value ? '비·눈·특보 알림을 켰어요.' : '비·눈·특보 알림을 껐어요.');
+    } else if (key === 'statusBarWeather') {
+      notify(value ? '알림창 날씨를 켰어요.' : '알림창 날씨를 껐어요.');
     } else {
       notify(value ? '알림을 켰어요.' : '알림을 껐어요.');
     }
@@ -89,7 +101,8 @@ export function useNotificationSettings(
       if (!token) {
         // 아직 서버에 등록한 적 없음: 서버 알림을 하나도 안 켰으면 등록하지 않는다.
         if (!settings.weatherMorningAlerts && !settings.dustSpikeAlerts && !settings.weatherWarningAlerts) return;
-        token = await requestDustPushToken().catch(() => null);
+        // 스스로 도는 동기화라 권한 창은 띄우지 않는다. 권한이 없으면 사용자가 알림을 켤 때(askPermission) 다시 돈다.
+        token = await requestDustPushToken({ ask: false }).catch(() => null);
         if (!token) return;
         setServerPushToken(token);
         await saveNotificationToken(token);
@@ -120,11 +133,11 @@ export function useNotificationSettings(
     };
 
     void syncServerDevice();
-  }, [events, hasLoadedStore, selectedRegion, serverPushToken, settings.dustSpikeAlerts, settings.enabled, settings.weatherMorningAlerts, settings.weatherWarningAlerts, todayDateLabel]);
+  }, [events, hasLoadedStore, permissionAskCount, selectedRegion, serverPushToken, settings.dustSpikeAlerts, settings.enabled, settings.weatherMorningAlerts, settings.weatherWarningAlerts, todayDateLabel]);
 
   useEffect(() => {
     if (hasLoadedStore) void saveNotificationSettings(settings);
   }, [hasLoadedStore, settings]);
 
-  return { settings, hydrate, isSaving, setFixedRegion, updateSetting };
+  return { askPermission, settings, hydrate, isSaving, setFixedRegion, updateSetting };
 }

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { styles } from '../../../styles/appStyles';
 import { parseTimeParts } from '../calendarUtils';
 import { accentTone } from '../../../theme/appTheme';
+import type { ScrollViewInstance } from 'react-native';
 
 const TIME_WHEEL_ITEM_HEIGHT = 56;
 
@@ -12,13 +13,19 @@ function TimeWheelColumn({ labels, onSelect, selectedIndex }: {
   onSelect: (index: number) => void;
   selectedIndex: number;
 }) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(selectedIndex);
   const hasPositionedRef = useRef(false);
   const isUserDragRef = useRef(false);
 
-  useEffect(() => {
+  // 고른 값이 바뀌면 강조 칸도 맞춥니다.
+  const [syncedIndex, setSyncedIndex] = useState(selectedIndex);
+  if (syncedIndex !== selectedIndex) {
+    setSyncedIndex(selectedIndex);
     setHighlightedIndex(selectedIndex);
+  }
+
+  useEffect(() => {
     // 처음에는 바로 맞추고, 그 뒤(시작↔종료 전환 등)에는 새 값까지 부드럽게 굴러갑니다.
     scrollRef.current?.scrollTo({ animated: hasPositionedRef.current, y: selectedIndex * TIME_WHEEL_ITEM_HEIGHT });
     hasPositionedRef.current = true;
@@ -80,7 +87,7 @@ export function TimeWheelPicker({ onChange, value }: {
   value: string;
 }) {
   const latestValueRef = useRef(value);
-  latestValueRef.current = value;
+  useLayoutEffect(() => { latestValueRef.current = value; });
   const parts = parseTimeParts(value);
   const hour24 = Number(parts.hour);
   const minute = Number(parts.minute);

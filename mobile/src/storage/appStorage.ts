@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 
+import { toIsoDate } from '../utils/date';
 import { parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
 import {
   CALENDAR_EVENTS_STORAGE_KEY,
@@ -21,6 +22,9 @@ import {
   OUTFIT_SETTINGS_STORAGE_KEY,
   SELECTED_REGION_STORAGE_KEY,
   TUTORIAL_SEEN_STORAGE_KEY,
+  WIDGET_LOOKS_STORAGE_KEY,
+  WIDGET_MONTH_STORAGE_KEY,
+  WIDGET_SNAPSHOT_STORAGE_KEY,
 } from '../constants/dust';
 import type { CalendarEvent } from '../types/calendar';
 import type { StationDustItem } from '../types/dust';
@@ -74,12 +78,26 @@ const unreadableKeys = new Set<string>();
 async function safeGet(key: string) {
   if (SECURE_KEYS.has(key) || !FileSystem.documentDirectory) return SecureStore.getItemAsync(key).catch(() => null);
   const path = storageFilePath(key);
-  try {
-    if ((await FileSystem.getInfoAsync(path)).exists) return await FileSystem.readAsStringAsync(path);
-    // 바꿔 끼우는 도중(옛 파일 삭제 후, 새 파일 이동 전)에 꺼졌다면 임시 파일이 최신 값입니다.
-    if ((await FileSystem.getInfoAsync(`${path}.tmp`)).exists) return await FileSystem.readAsStringAsync(`${path}.tmp`);
-  } catch (caught) {
-    console.warn(`저장된 값을 읽지 못했습니다: ${key}`, caught);
+  // 이 앱에서 같은 키를 쓰는 중이면 끝난 뒤에 읽는다.
+  await writeQueues.get(key);
+  // 바꿔 끼우는 도중(옛 파일 삭제 → 임시 파일 이동)이면 임시 파일이 최신 값이다. 원래 파일 → 임시 파일 사이에 이동이 끝나면
+  // 둘 다 안 보이므로 원래 파일을 한 번 더 보고, 읽다가 실패하면 잠깐 뒤 다시 본다
+  // (앱이 일정을 다시 저장하는 순간 위젯 미리보기가 읽으면 일정이 비어 보였다).
+  let failure: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 40));
+    failure = null;
+    for (const file of [path, `${path}.tmp`, path]) {
+      try {
+        if ((await FileSystem.getInfoAsync(file)).exists) return await FileSystem.readAsStringAsync(file);
+      } catch (caught) {
+        failure = caught;
+      }
+    }
+    if (!failure) break;
+  }
+  if (failure) {
+    console.warn(`저장된 값을 읽지 못했습니다: ${key}`, failure);
     unreadableKeys.add(key);
     return null;
   }
@@ -183,6 +201,65 @@ export function saveHolidayCache(holidays: Record<string, string>) {
   return saveString(HOLIDAYS_STORAGE_KEY, JSON.stringify(holidays));
 }
 
+// 달력 위젯 바탕: 자동(날씨 따라, 앱 화면 윗부분 색), 흰색·검은색, 날씨별 앱 테마 색(맑음·흐림·비·눈·밤) 고정.
+export const WIDGET_MONTH_THEMES = ['weather', 'light', 'dark', 'clear', 'cloudy', 'rain', 'snow', 'night'] as const;
+export type WidgetMonthTheme = (typeof WIDGET_MONTH_THEMES)[number];
+// offsetDate: ‹ ›로 달을 넘긴 날. 날이 바뀌면 이번 달로 돌아온다(넘긴 달이 계속 남아 달력이 멈춘 것처럼 보였다).
+export type WidgetMonthPrefs = { offset: number; offsetDate?: string; opacity: number; theme: WidgetMonthTheme };
+
+// 달력 위젯 설정. 모양이 이상하면 기본값(이번 달·밝게·불투명).
+export async function loadWidgetMonthPrefs(): Promise<WidgetMonthPrefs> {
+  let raw: Partial<WidgetMonthPrefs> = {};
+  try {
+    raw = JSON.parse((await safeGet(WIDGET_MONTH_STORAGE_KEY)) ?? '{}') ?? {};
+  } catch {
+    // 기본값을 쓴다.
+  }
+  return {
+    offset: Number.isInteger(raw.offset) && raw.offsetDate === toIsoDate(new Date()) ? Math.max(-24, Math.min(24, raw.offset as number)) : 0,
+    offsetDate: typeof raw.offsetDate === 'string' ? raw.offsetDate : undefined,
+    // 투명도는 0~100%, 5% 단위.
+    opacity: validOpacity(raw.opacity),
+    theme: validTheme(raw.theme, 'light'),
+  };
+}
+
+const validOpacity = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100 && (value as number) % 5 === 0 ? value as number : 0);
+const validTheme = (value: unknown, fallback: WidgetMonthTheme) => (WIDGET_MONTH_THEMES.includes(value as WidgetMonthTheme) ? value as WidgetMonthTheme : fallback);
+
+// 작은 위젯(2×2·4×1·4×2·2×3)은 크기마다 색·투명도를 따로 저장한다. 기본은 자동(날씨 따라)·불투명.
+export type WidgetLook = { opacity: number; theme: WidgetMonthTheme };
+export const DEFAULT_WIDGET_LOOK: WidgetLook = { opacity: 0, theme: 'weather' };
+export async function loadWidgetLooks(): Promise<Record<string, WidgetLook>> {
+  let raw: Record<string, Partial<WidgetLook>> = {};
+  try {
+    raw = JSON.parse((await safeGet(WIDGET_LOOKS_STORAGE_KEY)) ?? '{}') ?? {};
+  } catch {
+    // 모두 기본값.
+  }
+  return Object.fromEntries(Object.entries(typeof raw === 'object' ? raw : {}).map(([name, look]) => [name, { opacity: validOpacity(look?.opacity), theme: validTheme(look?.theme, 'weather') }]));
+}
+
+export async function saveWidgetLook(name: string, look: WidgetLook) {
+  return saveJson(WIDGET_LOOKS_STORAGE_KEY, { ...(await loadWidgetLooks()), [name]: look });
+}
+
+export function saveWidgetMonthPrefs(prefs: WidgetMonthPrefs) {
+  return saveJson(WIDGET_MONTH_STORAGE_KEY, prefs);
+}
+
+export async function loadWidgetSnapshot(): Promise<unknown> {
+  try {
+    return JSON.parse((await safeGet(WIDGET_SNAPSHOT_STORAGE_KEY)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function saveWidgetSnapshot(snapshot: unknown) {
+  return saveJson(WIDGET_SNAPSHOT_STORAGE_KEY, snapshot);
+}
+
 function saveJson(key: string, value: unknown) {
   return saveString(key, JSON.stringify(value));
 }
@@ -210,6 +287,7 @@ export async function loadStoredAppState(): Promise<StoredAppState> {
       figure: parsed.figure === 'female' ? 'female' : 'male',
       sensitiveMode: parsed.sensitiveMode === true,
       sensitivity: ['cold', 'normal', 'hot'].includes(parsed.sensitivity ?? '') ? parsed.sensitivity as OutfitSettings['sensitivity'] : 'normal',
+      whoDustStandard: parsed.whoDustStandard === true,
     };
   } catch {
     outfitSettings = DEFAULT_OUTFIT_SETTINGS;
@@ -263,6 +341,11 @@ export function saveFavoriteRegions(regions: RegionState[]) {
 
 export function saveMapRecentSearches(searches: StationDustItem[]) {
   return saveJson(MAP_RECENT_SEARCHES_STORAGE_KEY, searches);
+}
+
+// 알림 설정만 읽는다(위젯을 새로 그릴 때마다 알림창 날씨를 켰는지 볼 때).
+export async function loadNotificationSettings() {
+  return parseStoredNotificationSettings(await safeGet(NOTIFICATION_SETTINGS_STORAGE_KEY));
 }
 
 export function saveNotificationSettings(settings: NotificationSettings) {

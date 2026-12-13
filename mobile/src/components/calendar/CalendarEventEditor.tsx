@@ -3,7 +3,7 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import type { SearchNear } from '../../features/places/naverPlaces';
@@ -13,7 +13,8 @@ import { isLandmarkPlace } from '../../features/region/regionPlaceSearch';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
-import { compareDateTime, dayLabel, formatDate, parseDateParts } from './calendarUtils';
+import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel, weekdaysAfterMove } from './calendarUtils';
+import { dailyPrecipitationIndicator, type CalendarDailyWeather } from './calendarWeatherRisk';
 import type { CalendarLocationCandidate } from './calendarLocation';
 import type { CalendarRepeatMode } from './calendarRepeat';
 import { ActivityTypeSelector, type CalendarActivityInput } from './editor/ActivityTypeSelector';
@@ -43,6 +44,9 @@ const defaultActivityGuides: Record<CalendarActivityInput, { desc: string; icon:
 
 type Props = {
   activityInput: CalendarActivityInput;
+  // 홈 지역 날짜별 날씨. 야외 일정에서 맑은 날 후보와 시작일 비 예보를 보여 줄 때 쓴다.
+  // shortcut: 다른 지역 장소를 골라도 홈 지역 예보 기준, 장소별로 하려면 초안 장소로 예보를 받아 넘기기.
+  dailyWeatherByDate?: Record<string, CalendarDailyWeather | undefined>;
   endDate: string;
   endTime: string;
   isRepeatLocked?: boolean;
@@ -92,6 +96,7 @@ function isCloseNameMatch(label: string, query: string) {
 
 export function CalendarEventEditor({
   activityInput,
+  dailyWeatherByDate,
   endDate,
   endTime,
   isRepeatLocked = false,
@@ -126,11 +131,9 @@ export function CalendarEventEditor({
 }: Props) {
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
+  if (!isOpen && modalVisible) setModalVisible(false);
   useEffect(() => {
-    if (!isOpen) {
-      setModalVisible(false);
-      return;
-    }
+    if (!isOpen) return;
     const timer = setTimeout(() => setModalVisible(true), 30);
     return () => clearTimeout(timer);
   }, [isOpen]);
@@ -145,7 +148,7 @@ export function CalendarEventEditor({
   const [pendingLocation, setPendingLocation] = useState<CalendarLocationCandidate | null>(null);
   // 지도를 움직이는 동안 가운데 핀을 살짝 띄웁니다. 멈추면 내려앉고 그 자리 주소가 아래 카드에 뜹니다.
   const [isMapMoving, setIsMapMoving] = useState(false);
-  const pinLift = useRef(new Animated.Value(0)).current;
+  const pinLift = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(pinLift, { friction: 6, tension: 120, toValue: isMapMoving ? 1 : 0, useNativeDriver: true }).start();
   }, [isMapMoving, pinLift]);
@@ -172,6 +175,19 @@ export function CalendarEventEditor({
     }
   }, [onChangeRepeatEndDate, repeatEndDate, startDate]);
 
+  // 야외 일정이면 예보가 있는 날 중 맑은 날을 4개까지 보여 주고, 시작일에 비·눈이 오면 그 시간을 알려 줍니다.
+  const isOutdoor = activityInput === 'outdoor';
+  const clearDates = isOutdoor ? clearDays(dailyWeatherByDate) : [];
+  const startDateRain = isOutdoor ? dailyPrecipitationIndicator(dailyWeatherByDate?.[startDate])?.label : undefined;
+  // 맑은 날을 누르면 시각과 일정 길이는 그대로 두고 날짜만 옮깁니다. 매주 반복 요일이 하나면 그 요일도 옮깁니다(잠긴 반복은 그대로).
+  const moveToDate = (date: string) => {
+    const end = endAfterMove(date, startDate, startTime, endDate, endTime);
+    onChangeStartDate(date);
+    onChangeEndDate(end.date);
+    onChangeEndTime(end.time);
+    if (repeatMode === 'weekly' && !isRepeatLocked) onChangeRepeatWeekdays(weekdaysAfterMove(date, repeatWeekdays));
+  };
+
   // accent: 지도 안 검색 번호 표시를 지금 장면 강조색으로.
   const mapPickerSource = mapPickerUrl ? `${mapPickerUrl}${mapPickerUrl.includes('?') ? '&' : '?'}picker=1&accent=${encodeURIComponent(accentTone)}` : '';
 
@@ -179,6 +195,7 @@ export function CalendarEventEditor({
     if (!isMapPickerOpen || !isMapPickerSearchOpen) return;
     const query = mapPickerSearchText.trim();
     if (query.length < 1) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 검색어가 바뀔 때 이전 결과를 비우고 늦춘 검색을 거는 효과(검색 취소와 묶여 있음)
       setMapPickerSearchResults([]);
       setMapPickerSearchMessage('');
       return;
@@ -238,7 +255,7 @@ export function CalendarEventEditor({
     Keyboard.dismiss();
   };
 
-  const focusMapPickerPlace = (place: CalendarLocationCandidate) => {
+  function focusMapPickerPlace(place: CalendarLocationCandidate) {
     Keyboard.dismiss();
     setIsMapPickerSearchOpen(false);
     setMapPickerSearchText(place.label);
@@ -248,7 +265,7 @@ export function CalendarEventEditor({
       }
       true;
     `);
-  };
+  }
 
   const handleMapPickerMessage = (event: { nativeEvent: { data: string } }) => {
     try {
@@ -355,7 +372,7 @@ export function CalendarEventEditor({
                 multiline
                 onChangeText={onChangeTitle}
                 placeholder="일정을 입력해 주세요."
-                placeholderTextColor="#8a94a3"
+                placeholderTextColor="#8E9096"
                 style={styles.calendarSheetTitleInput}
                 value={title}
               />
@@ -413,7 +430,28 @@ export function CalendarEventEditor({
               </View>
               <View style={styles.calendarDefaultGuideTextGroup}>
                 <Text style={styles.calendarDefaultGuideTitle}>{defaultActivityGuides[activityInput].title}</Text>
-                <Text style={styles.calendarDefaultGuideDesc}>{defaultActivityGuides[activityInput].desc}</Text>
+                <Text style={styles.calendarDefaultGuideDesc}>
+                  {startDateRain ? `${shortDayLabel(startDate)} ${startDateRain}` : defaultActivityGuides[activityInput].desc}
+                </Text>
+                {clearDates.length > 0 && (
+                  <View style={styles.calendarClearDays}>
+                    <Text style={styles.calendarClearDaysLabel}>맑은 날</Text>
+                    {clearDates.map((date) => (
+                      <Pressable
+                        accessibilityLabel={`${dayLabel(date)} 날짜로 옮기기`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: date === startDate }}
+                        hitSlop={10}
+                        key={date}
+                        onPress={() => moveToDate(date)}
+                      >
+                        <Text style={[styles.calendarClearDay, { color: accentTone }, date === startDate && styles.calendarClearDaySelected]}>
+                          {shortDayLabel(date)}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
               </View>
             </View>
             <View style={styles.calendarSheetDivider} />
@@ -470,7 +508,7 @@ export function CalendarEventEditor({
                 multiline
                 onChangeText={onChangeMemo}
                 placeholder="메모"
-                placeholderTextColor="#8a94a3"
+                placeholderTextColor="#8E9096"
                 style={[styles.calendarSheetTextInput, styles.calendarMemoInput]}
                 textAlignVertical="top"
                 value={memo}
@@ -541,7 +579,7 @@ export function CalendarEventEditor({
                     Keyboard.dismiss();
                   }}
                   placeholder={COPY.searchPlaceholder}
-                  placeholderTextColor="#8a94a3"
+                  placeholderTextColor="#8E9096"
                   returnKeyType="search"
                   style={styles.calendarMapPickerSearchInput}
                   value={mapPickerSearchText}

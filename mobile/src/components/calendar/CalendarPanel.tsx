@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Alert, Animated, BackHandler, InteractionManager, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
@@ -38,8 +38,12 @@ export function CalendarPanel({
   mapPickerUrl,
   onAddEvent,
   onAddEvents,
-  onOpenedAddForToday,
-  openAddForToday,
+  onOpenedAddDate,
+  openAddDate,
+  onEventSaved,
+  onEditorClosed,
+  openDate,
+  onOpenedDate,
   onRemoveEvent,
   onRemoveFollowingEvents,
   onUpdateEvent,
@@ -50,6 +54,7 @@ export function CalendarPanel({
   outfitSensitivity,
   prediction,
   sensitiveMode = false,
+  whoDust = false,
   todayDateLabel,
   weather,
   weatherHourlyItems,
@@ -61,9 +66,15 @@ export function CalendarPanel({
   eventLocationForecasts?: Record<string, CalendarLocationForecast>;
   hourlyItems?: HourlyDustItem[];
   mapPickerUrl?: string;
-  // true로 열리면 오늘 날짜 창과 일정 추가 메뉴를 펼친 채로 시작하고 onOpenedAddForToday를 부릅니다.
-  onOpenedAddForToday?: () => void;
-  openAddForToday?: boolean;
+  // 날짜가 오면 그 날짜 창과 일정 입력 창을 펼친 채로 시작하고 onOpenedAddDate를 부릅니다.
+  onOpenedAddDate?: () => void;
+  openAddDate?: string | null;
+  // 일정 입력 창에서 저장했을 때 / 저장하지 않고 닫았을 때(첫 시작 화면의 "첫 일정 적어 보기"가 씀).
+  onEventSaved?: () => void;
+  onEditorClosed?: () => void;
+  // 달력 위젯에서 누른 날짜. 열고 나면 onOpenedDate로 비운다.
+  openDate?: string | null;
+  onOpenedDate?: () => void;
   onAddEvent: (event: CalendarEvent) => void;
   onAddEvents?: (events: CalendarEvent[]) => void;
   onRemoveEvent: (eventId: string) => void;
@@ -77,6 +88,8 @@ export function CalendarPanel({
   outfitSensitivity: OutfitSensitivity;
   prediction?: PredictionResponse | null;
   sensitiveMode?: boolean;
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때.
+  whoDust?: boolean;
   todayDateLabel: string;
   weather?: WeatherState | null;
   weatherHourlyItems?: WeatherHourlyItem[];
@@ -88,14 +101,15 @@ export function CalendarPanel({
   const sheet = useCalendarDaySheet(panelHeight);
   const [isMemoOpen, setIsMemoOpen] = useState(false);
   // Android 뒤로가기: 날짜 시트가 열려 있으면 닫고, 닫혀 있으면 앱 쪽 처리(홈으로)로 넘깁니다.
+  const { isOpen: isSheetOpen, setIsOpen: setSheetOpen } = sheet;
   useEffect(() => {
-    if (!sheet.isOpen) return;
+    if (!isSheetOpen) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      sheet.setIsOpen(false);
+      setSheetOpen(false);
       return true;
     });
     return () => subscription.remove();
-  }, [sheet.isOpen, sheet.setIsOpen]);
+  }, [isSheetOpen, setSheetOpen]);
 
   // AI 일정 등록으로 추가한 뒤 잠깐 띄우는 알림. '되돌리기'를 누르면 방금 넣은 일정을 모두 뺍니다.
   const [addedNotice, setAddedNotice] = useState<{ ids: string[]; key: number } | null>(null);
@@ -166,7 +180,8 @@ export function CalendarPanel({
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
-  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems]);
+    whoDust,
+  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust]);
   const selectedForecast = useMemo(
     () => buildSelectedCalendarForecast(selectedDate, forecastContext),
     [forecastContext, selectedDate],
@@ -178,8 +193,9 @@ export function CalendarPanel({
   // 달 전체 날씨 배지 계산은 무거워서, 화면 전환 애니메이션이 끝난 뒤에 합니다(처음 열 때 덜컹거림 방지).
   const [isTransitionDone, setIsTransitionDone] = useState(false);
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => setIsTransitionDone(true));
-    return () => task.cancel();
+    // RN 0.88에서 InteractionManager가 없어져 JS가 한가할 때(전환 애니메이션 뒤)로 미룹니다.
+    const task = requestIdleCallback(() => setIsTransitionDone(true));
+    return () => cancelIdleCallback(task);
   }, []);
   // 달력 칸 구석 날씨 배지와, 비·눈·천둥이 예보된 일정('일정id:날짜') 목록. 일정 선 앞에 우산을 그립니다.
   const { rainyEventKeys, weatherRiskByDate } = useMemo(() => {
@@ -247,19 +263,33 @@ export function CalendarPanel({
     setTimeout(() => setIsMemoOpen(true), 300);
   };
 
-  // 홈 '오늘 일정'에서 추가를 눌러 왔으면 화면이 자리 잡은 뒤 오늘 창을 열고, 이어서 오늘 날짜로 일정 입력 창을 엽니다.
-  // 캘린더 화면은 탭을 열 때마다 새로 만들어지므로 처음 한 번만 봅니다.
+  // 달력 위젯의 날짜를 눌러 왔으면 이번 달로 돌아가 그 날짜 창을 연다. 캘린더 탭이 이미 열려 있어도 동작하게 날짜가 바뀔 때마다 본다.
   useEffect(() => {
-    if (!openAddForToday) return;
-    onOpenedAddForToday?.();
-    const openSheet = setTimeout(() => selectDate(todayDateLabel), 450);
-    const openMenu = setTimeout(() => draft.openEditor(todayDateLabel), 750);
+    if (!openDate) return;
+    goToday?.();
+    // 다 연 뒤에 비운다. 먼저 비우면 이 효과가 다시 돌며 예약이 취소된다.
+    const openSheet = setTimeout(() => {
+      selectDate(openDate);
+      onOpenedDate?.();
+    }, 450);
+    return () => clearTimeout(openSheet);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDate]);
+  // 홈 '오늘 일정'이나 달력 위젯의 +로 왔으면 화면이 자리 잡은 뒤 오늘 창을 열고, 이어서 오늘 날짜로 일정 입력 창을 엽니다.
+  // 캘린더 탭이 이미 열려 있어도 동작하게 값이 켜질 때마다 본다. 다 연 뒤에 끈다(먼저 끄면 예약이 취소된다).
+  useEffect(() => {
+    if (!openAddDate) return;
+    const openSheet = setTimeout(() => selectDate(openAddDate), 450);
+    const openMenu = setTimeout(() => {
+      draft.openEditor(openAddDate);
+      onOpenedAddDate?.();
+    }, 750);
     return () => {
       clearTimeout(openSheet);
       clearTimeout(openMenu);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [openAddDate]);
 
   const saveEvent = () => {
     draft.saveEvent({
@@ -270,6 +300,7 @@ export function CalendarPanel({
         memoEditSavedRef.current = null;
         setSelectedDate(date);
         sheet.setIsOpen(true);
+        onEventSaved?.();
       },
       onUpdateEvent,
       onUpdateEventSeries,
@@ -293,6 +324,7 @@ export function CalendarPanel({
   const closeEditor = () => {
     memoEditSavedRef.current = null;
     draft.closeEditor();
+    onEditorClosed?.();
   };
 
   const memoRiskByEvent = (previewEvents: CalendarEvent[], previewForecasts: Record<string, CalendarLocationForecast>) => buildCalendarRiskByEvent(previewEvents, {
@@ -305,6 +337,7 @@ export function CalendarPanel({
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
+    whoDust,
   });
 
   // 한 번만 있는 일정은 묻지 않고 바로 지우고 '되돌리기'를 띄웁니다. 반복 일정은 '이 일정만 / 이후 모두'를 먼저 고릅니다.
@@ -498,6 +531,7 @@ export function CalendarPanel({
 
       <CalendarEventEditor
         activityInput={draft.activityInput}
+        dailyWeatherByDate={dailyWeatherByDate}
         endDate={draft.endDate}
         endTime={draft.endTime}
         isRepeatLocked={draft.isRepeatLocked}

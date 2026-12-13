@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DoodleIcon } from '../shared/DoodleIcon';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { StyleProp, ViewInstance, ViewStyle } from 'react-native';
 import { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Reanimated, { FadeIn, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -11,15 +11,9 @@ import { bauhausColors } from '../../theme/bauhaus';
 import type { CalendarEvent } from '../../types/calendar';
 import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { accentSoftTone, accentTone } from '../../theme/appTheme';
+import { shortHolidayName } from '../../features/calendar/holidayData';
 
 type CalendarRange = { endDate: string; startDate: string };
-
-// 칸에 들어가게 공휴일 이름을 줄입니다. "대체공휴일(개천절)" → "대체휴일". 전체 이름은 날짜 창에서 보여 줍니다.
-const SHORT_HOLIDAY_NAMES: Record<string, string> = { 기독탄신일: '성탄절', 대체공휴일: '대체휴일', 임시공휴일: '임시휴일' };
-function shortHolidayName(name: string) {
-  const base = name.replace(/\(.*\)$/, '').trim();
-  return SHORT_HOLIDAY_NAMES[base] ?? (base.endsWith('선거') ? '선거일' : base);
-}
 
 type Props = {
   cellIndex: number;
@@ -29,7 +23,7 @@ type Props = {
   date: string;
   day: number;
   eventCount: number;
-  eventItems: Array<CalendarEvent | null>;
+  eventItems: (CalendarEvent | null)[];
   fillsParent?: boolean;
   // 칸이 낮아(날짜 창을 열었을 때 등) 공휴일 이름이 잘리면 숨깁니다. 빨간 날짜는 그대로 둡니다.
   hideHolidayName?: boolean;
@@ -42,7 +36,7 @@ type Props = {
   onLayout?: () => void;
   onLongPress: () => void;
   onPress: () => void;
-  onRef?: (ref: View | null) => void;
+  onRef?: (ref: ViewInstance | null) => void;
   rainyEventKeys?: ReadonlySet<string>;
   range?: CalendarRange | null;
   style?: StyleProp<ViewStyle>;
@@ -93,7 +87,7 @@ export function CalendarDayCell({
 
   return (
     <Pressable
-      ref={(ref) => onRef?.(ref as View | null)}
+      ref={onRef}
       delayLongPress={320}
       onLongPress={onLongPress}
       onLayout={onLayout}

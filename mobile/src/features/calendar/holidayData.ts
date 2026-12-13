@@ -24,3 +24,10 @@ export function replaceHolidayYear(current: Record<string, string>, year: number
     ...fresh,
   };
 }
+
+// 칸에 들어가게 공휴일 이름을 줄입니다. "대체공휴일(개천절)" → "대체휴일". 전체 이름은 날짜 창에서 보여 줍니다.
+const SHORT_HOLIDAY_NAMES: Record<string, string> = { 기독탄신일: '성탄절', 대체공휴일: '대체휴일', 임시공휴일: '임시휴일' };
+export function shortHolidayName(name: string) {
+  const base = name.replace(/\(.*\)$/, '').trim();
+  return SHORT_HOLIDAY_NAMES[base] ?? (base.endsWith('선거') ? '선거일' : base);
+}

@@ -2,7 +2,8 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, Text, TextInput, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import type { TextInputInstance } from 'react-native';
+import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import { styles } from '../../styles/appStyles';
@@ -31,9 +32,9 @@ type FullMapScreenProps = {
   isMapSearchFocused: boolean;
   mapMarkerMode: 'dust' | 'weather';
   mapRecentSearches: StationDustItem[];
-  mapSearchInputRef: RefObject<TextInput | null>;
+  mapSearchInputRef: RefObject<TextInputInstance | null>;
   mapSearchMessage: string;
-  mapSearchOverlayInputRef: RefObject<TextInput | null>;
+  mapSearchOverlayInputRef: RefObject<TextInputInstance | null>;
   mapSearchOverlayOpacity: Animated.Value;
   mapSearchOverlayTranslateY: Animated.Value;
   mapSearchText: string;

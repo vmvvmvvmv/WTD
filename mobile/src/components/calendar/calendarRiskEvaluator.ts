@@ -3,6 +3,7 @@ import type { HourlyDustItem, PredictionResponse } from '../../types/dust';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { isRainyWeather, isThunderWeather } from '../../features/outing/outingIndex';
+import { airQualityThresholds } from '../../features/airQuality/airQualityGrade';
 import { semanticColors } from '../../theme/semanticColors';
 import { addMinutesToDateTime } from './calendarUtils';
 import { COPY } from '../../constants/copy';
@@ -74,6 +75,8 @@ type RiskContext = {
   weather?: WeatherState | null;
   weatherItems?: WeatherHourlyItem[];
   weatherMidTermItems?: WeatherMidTermItem[];
+  // 설정에서 WHO 미세먼지 기준을 골랐을 때.
+  whoDust?: boolean;
 };
 
 const EVENT_WEATHER_BUFFER_MS = 60 * 60 * 1000;
@@ -221,12 +224,12 @@ function selectWeatherPoints(event: CalendarEvent, points: WeatherPoint[]) {
     : { basis: '', points: [] };
 }
 
-function maxValue(values: Array<number | undefined>) {
+function maxValue(values: (number | undefined)[]) {
   const numbers = values.filter((value): value is number => typeof value === 'number');
   return numbers.length > 0 ? Math.max(...numbers) : undefined;
 }
 
-function minValue(values: Array<number | undefined>) {
+function minValue(values: (number | undefined)[]) {
   const numbers = values.filter((value): value is number => typeof value === 'number');
   return numbers.length > 0 ? Math.min(...numbers) : undefined;
 }
@@ -453,7 +456,7 @@ function isThunderLabel(label?: string) {
   return isThunderWeather(label);
 }
 
-function buildAdviceLines(lines: Array<string | undefined>) {
+function buildAdviceLines(lines: (string | undefined)[]) {
   return lines.filter((line): line is string => !!line).join('\n');
 }
 
@@ -500,8 +503,10 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
   const basis = context.locationBasis ? context.locationBasis + ' · ' + rawBasis : rawBasis;
 
 
+  // 미세먼지 좋음·보통·나쁨의 끝값(환경공단 30·80·150, WHO 30·50·100).
+  const [dustGoodMax, dustModerateMax, dustBadMax] = airQualityThresholds('pm10', context.whoDust);
   if (event.activityType === 'indoor') {
-    const indoorLevel: CalendarRiskLevel = typeof pm10 === 'number' && pm10 > 150 ? 'watch' : 'good';
+    const indoorLevel: CalendarRiskLevel = typeof pm10 === 'number' && pm10 > dustBadMax ? 'watch' : 'good';
     const meta = levelMeta(indoorLevel);
     return {
       ...meta,
@@ -525,9 +530,9 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
     };
   }
 
-  const dustLimit = event.sensitive ? 30 : 80;
+  const dustLimit = event.sensitive ? dustGoodMax : dustModerateMax;
   const highDust = typeof pm10 === 'number' && pm10 > dustLimit;
-  const veryHighDust = typeof pm10 === 'number' && pm10 > (event.sensitive ? 80 : 150);
+  const veryHighDust = typeof pm10 === 'number' && pm10 > (event.sensitive ? dustModerateMax : dustBadMax);
   const rainy = isRainyLabel(weatherLabel) || (typeof rainMm === 'number' && rainMm > 0) || (typeof rainProbability === 'number' && rainProbability >= 60);
   const snowyPoints = matchingRiskPoints(event, weatherPoints, (point) => isSnowyLabel(point.weatherLabel));
   const thunderPoints = matchingRiskPoints(event, weatherPoints, (point) => isThunderLabel(point.weatherLabel));

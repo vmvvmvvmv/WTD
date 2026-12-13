@@ -4,6 +4,7 @@ import { semanticColors, type SemanticTone } from '../../theme/semanticColors';
 import { isThunderWeather } from '../outing/outingIndex';
 import { getWeatherVisualKind } from '../../utils/weather';
 import { COPY } from '../../constants/copy';
+import { airQualityThresholds } from '../airQuality/airQualityGrade';
 
 export type ActivityWeatherKind = 'clear' | 'cloudy' | 'rain' | 'snow' | 'thunder' | 'wind' | 'unknown';
 
@@ -39,7 +40,8 @@ function includesWeather(label: string | undefined, words: string[]) {
   return words.some((word) => normalized.includes(word));
 }
 
-function buildAdvice(event: CalendarEvent, risk: CalendarRiskResult, sensitiveMode: boolean) {
+function buildAdvice(event: CalendarEvent, risk: CalendarRiskResult, sensitiveMode: boolean, whoDust: boolean) {
+  const [dustGoodMax, dustModerateMax] = airQualityThresholds('pm10', whoDust);
   if (risk.level === 'unknown') return COPY.noForecast;
   if (!hasWeatherForecast(risk)) return COPY.noForecast;
 
@@ -51,7 +53,7 @@ function buildAdvice(event: CalendarEvent, risk: CalendarRiskResult, sensitiveMo
   if (hasRainRisk(risk)) return COPY.rain;
 
   if ((risk.windSpeed ?? 0) >= 8) return COPY.wind;
-  if ((risk.pm10 ?? 0) > (event.sensitive || sensitiveMode ? 30 : 80)) return COPY.dust;
+  if ((risk.pm10 ?? 0) > (event.sensitive || sensitiveMode ? dustGoodMax : dustModerateMax)) return COPY.dust;
   if (risk.level === 'bad') return '가능하면 외출 시간을 조금 조정해 보세요.';
   if (risk.level === 'adjust') return '나가기 전에 날씨와 공기를 한 번 더 확인해 주세요.';
   if (event.activityType === 'indoor') return COPY.indoorFine;
@@ -117,6 +119,7 @@ export function buildHomeActivityGuideItems(
   currentDate: string,
   currentTime: string,
   sensitiveMode = false,
+  whoDust = false,
 ): HomeActivityGuideItem[] {
   return events.flatMap((event) => {
     const risk = riskByEvent[event.id];
@@ -126,7 +129,7 @@ export function buildHomeActivityGuideItems(
     const location = [event.locationCity, event.locationRegion].filter(Boolean).join(' ') || event.location || '';
     return [{
       activityType: event.activityType,
-      advice: buildAdvice(event, risk, sensitiveMode),
+      advice: buildAdvice(event, risk, sensitiveMode, whoDust),
       forecastLabel: activityForecastLabel(risk),
       id: event.id,
       isCompleted: isEventCompleted(event, currentDate, currentTime),
