@@ -129,7 +129,8 @@ const appStyles = StyleSheet.create({
   homeForecastDayTempRow: { alignItems: 'center', flexDirection: 'row', gap: 3, maxWidth: '100%' },
   homeHeroBannerForecastContent: { gap: 4, paddingLeft: 2, paddingRight: 16 },
   homeHeroBannerForecastItem: { alignItems: 'center', gap: 4, paddingHorizontal: 2, paddingVertical: 9 },
-  homeHeroBannerForecastItemCurrent: { backgroundColor: '#EAF3FF', borderRadius: 14 },
+  // 고른 시간도 날짜와 같이 상자 대신 밑줄.
+  homeHeroBannerForecastItemCurrent: { borderBottomColor: bauhausColors.blue, borderBottomWidth: 2 },
   homeHeroBannerForecastTime: { color: textColors.secondary, fontSize: 10, fontWeight: '500', textAlign: 'center' },
   homeHeroBannerForecastTimeCurrent: { color: bauhausColors.blueText, fontWeight: '700' },
   homeHeroBannerForecastTemp: { color: textColors.heading, fontSize: 15, fontWeight: '700' },

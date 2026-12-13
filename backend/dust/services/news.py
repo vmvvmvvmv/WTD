@@ -10,6 +10,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from dust.config import NAVER_SEARCH_CLIENT_ID, NAVER_SEARCH_CLIENT_SECRET
+from dust.current_dust_service import SIDO_ALIASES
 from dust.external_api import public_api_get
 
 logger = logging.getLogger(__name__)
@@ -83,8 +84,14 @@ def _outlet_name(host):
     return next((name for domain, name in MAJOR_OUTLETS.items() if host == domain or host.endswith("." + domain)), "")
 
 
-def _news_score(item, now):
+def _news_score(item, now, area=""):
     score = 3 if item["outlet"] else 0
+    # 사용자 지역(시·도) 기사를 가장 앞에 두고, 다른 지역만 말하는 기사는 조금 뒤로 민다.
+    if area:
+        if any(name in item["title"] for name in SIDO_ALIASES.get(area, (area,))):
+            score += 5
+        elif any(other in item["title"] for other in SIDO_ALIASES if other != area):
+            score -= 1
     score += 1 if "news.naver.com" in item["link"] else 0  # 네이버와 제휴한 언론사 기사
     score += 2 if item.get("imageUrl") else 0
     score += 1 if _URGENT_WORDS.search(item["title"]) else 0
@@ -130,15 +137,17 @@ def _news_item(item):
     }
 
 
-def search_weather_news(limit=4, timeout=6):
-    """날씨·미세먼지 뉴스 중 믿을 만하고 사진 있고 최근인 기사 limit개를 돌려준다. 키가 없으면 NewsUnavailable, 검색어가 모두 실패해도 NewsUnavailable."""
+def search_weather_news(limit=4, timeout=6, area=""):
+    """날씨·미세먼지 뉴스 중 믿을 만하고 사진 있고 최근인 기사 limit개를 돌려준다. area(시·도 짧은 이름, 예: '부산')를 주면 그 지역 기사를 먼저.
+    키가 없으면 NewsUnavailable, 검색어가 모두 실패해도 NewsUnavailable."""
     if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
         logger.warning("Naver search credentials are not configured for news.")
         raise NewsUnavailable()
     headers = {"X-Naver-Client-Id": NAVER_SEARCH_CLIENT_ID, "X-Naver-Client-Secret": NAVER_SEARCH_CLIENT_SECRET}
     # 걸러 내면 줄어들어서 검색어마다 30개씩 넉넉히 받는다(15분에 3번 호출이라 한도와 무관).
     items, seen_titles, failures = [], set(), 0
-    for query in WEATHER_NEWS_QUERIES:
+    queries = WEATHER_NEWS_QUERIES + ((f"{area} 날씨",) if area else ())
+    for query in queries:
         try:
             response = public_api_get(NAVER_NEWS_SEARCH_URL, params={"query": query, "display": 30, "sort": "date"}, headers=headers, timeout=timeout)
             data = response.json() if response.status_code < 400 else None
@@ -155,14 +164,14 @@ def search_weather_news(limit=4, timeout=6):
             if item and item["title"] not in seen_titles:
                 seen_titles.add(item["title"])
                 items.append(item)
-    if failures == len(WEATHER_NEWS_QUERIES):
+    if failures == len(queries):
         raise NewsUnavailable()
     now = datetime.now(timezone.utc)
     # 점수 높은 순으로 후보 10개만 사진을 읽고(15분에 한 번, 기사당 3초 상한), 사진 점수를 더해 limit개를 고른다.
-    items.sort(key=lambda item: (_news_score(item, now), item["publishedAt"]), reverse=True)
+    items.sort(key=lambda item: (_news_score(item, now, area), item["publishedAt"]), reverse=True)
     candidates = items[:max(limit, 10)]
     with ThreadPoolExecutor(max_workers=5) as pool:
         for item, image in zip(candidates, pool.map(lambda item: _article_image(item["link"]), candidates)):
             item["imageUrl"] = image
-    candidates.sort(key=lambda item: (_news_score(item, now), item["publishedAt"]), reverse=True)
+    candidates.sort(key=lambda item: (_news_score(item, now, area), item["publishedAt"]), reverse=True)
     return candidates[:limit]

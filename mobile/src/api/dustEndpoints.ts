@@ -75,8 +75,9 @@ async function fetchOptionalJson<T>(path: string, params?: Record<string, QueryV
 export type WeatherNewsItem = { description: string; imageUrl?: string; link: string; publishedAt: string; source: string; title: string };
 
 // 날씨·미세먼지 뉴스(서버가 네이버 뉴스 검색을 15분마다 모아 둔 목록).
-export function getWeatherNews() {
-  return fetchJson<{ items?: WeatherNewsItem[] }>('/dust/news/weather/');
+// city(시·도)를 주면 서버가 그 지역 기사를 먼저 고른다.
+export function getWeatherNews(city?: string) {
+  return fetchJson<{ items?: WeatherNewsItem[] }>('/dust/news/weather/', city ? { city } : undefined);
 }
 
 export function getCurrentDust(region: RegionState) {

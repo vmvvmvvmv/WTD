@@ -21,23 +21,25 @@ export function newsTimeLabel(iso: string, now = Date.now()) {
 }
 
 // 홈 '날씨 뉴스' 탭: 처음 열 때 한 번 불러온다. 기사를 누르면 브라우저로 원문을 연다.
-export function HomeNewsList({ active }: { active: boolean }) {
+export function HomeNewsList({ active, city }: { active: boolean; city?: string }) {
   const [items, setItems] = useState<WeatherNewsItem[] | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
   const loadedAt = useRef(0);
+  const loadedCity = useRef<string | undefined>(undefined);
   const load = useCallback(() => {
     setStatus('loading');
-    getWeatherNews()
+    getWeatherNews(city)
       .then((data) => {
         loadedAt.current = Date.now();
+        loadedCity.current = city;
         setItems(data.items ?? []);
         setStatus('idle');
       })
       .catch(() => setStatus('failed'));
-  }, []);
-  // 탭을 열 때마다, 마지막으로 받은 지 10분이 지났으면 새로 받는다(서버도 15분마다 새로 모은다).
+  }, [city]);
+  // 탭을 열 때마다, 마지막으로 받은 지 10분이 지났거나 지역(시·도)이 바뀌었으면 새로 받는다(서버도 15분마다 새로 모은다).
   useEffect(() => {
-    if (active && status !== 'loading' && Date.now() - loadedAt.current > NEWS_REFRESH_MS) load();
+    if (active && status !== 'loading' && (Date.now() - loadedAt.current > NEWS_REFRESH_MS || loadedCity.current !== city)) load();
     // status는 일부러 뺐다: 실패한 뒤 저절로 계속 다시 부르지 않게.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, load]);

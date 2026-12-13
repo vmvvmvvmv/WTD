@@ -12,7 +12,7 @@ from django.utils import timezone
 from dust.api_errors import error_response
 from dust.airkorea_forecast import build_forecast_prediction, build_hourly_forecast_items
 from dust.config import AIRKOREA_SERVICE_KEY, KMA_API_KEY, KMA_ASOS_DAILY_URL, NAVER_MAP_CLIENT_ID
-from dust.current_dust_service import canonical_sido_name, select_current_dust
+from dust.current_dust_service import SIDO_ALIASES, canonical_sido_name, select_current_dust
 from dust.external_api import public_api_get
 from dust.map_presentation import build_map_css_variables, build_map_ui_config
 from dust.midterm_weather import midterm_region_from_lat_lng
@@ -326,15 +326,19 @@ WEATHER_NEWS_CACHE_SECONDS = 15 * 60
 
 @api_view(['GET'])
 def weather_news(request):
-    # 모든 사용자가 같은 목록을 보므로 15분 동안 한 번만 네이버에 묻는다(하루 300회 안팎).
-    cached = cache.get('weather_news_v3')
+    # 시·도마다 목록이 달라서 시·도별로 15분 동안 한 번만 네이버에 묻는다(17개 시·도 모두 쓰여도 하루 7천 회 안쪽, 한도 2만5천).
+    # 모르는 값은 지역 없이(전국) 처리해서 캐시가 아무 값으로나 늘지 않게 한다.
+    area = canonical_sido_name(request.GET.get('city', ''))
+    area = area if area in SIDO_ALIASES else ''
+    cache_key = f'weather_news_v4:{area}'
+    cached = cache.get(cache_key)
     if cached is not None:
         return Response(cached)
     try:
-        result = {"items": search_weather_news()}
+        result = {"items": search_weather_news(area=area)}
     except NewsUnavailable:
         return error_response(503, "뉴스를 지금 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요.")
-    cache.set('weather_news_v3', result, WEATHER_NEWS_CACHE_SECONDS)
+    cache.set(cache_key, result, WEATHER_NEWS_CACHE_SECONDS)
     return Response(result)
 
 

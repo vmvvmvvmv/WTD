@@ -112,13 +112,8 @@ export function HomeHeroBanner({
         rainProbability,
         temperature: toNumber(item.temperature),
         windSpeed: item.wind_speed,
-        timeLabel: isCurrent
-          ? '지금'
-          : itemDate === todayDateLabel
-            ? itemTime
-            : itemDate
-              ? `${itemDate.slice(5).replace('-', '/')} ${itemTime}`
-              : itemTime,
+        // 시간별 줄은 하루씩 보여서 날짜는 빼고 '3시'처럼 짧게 적는다.
+        timeLabel: isCurrent ? '지금' : `${Number(itemTime.slice(0, 2))}시`,
       };
     });
   const bannerForecastItems = hourlyForecastItems;

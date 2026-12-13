@@ -645,6 +645,7 @@ export function AppContent() {
         )}
         {activeTab === 'home' && (
           <HomePanel
+            newsCity={homeSearchRegion?.city}
             tabBarTop={tabBarTop}
             currentPm10={currentPm10}
             currentPm25={currentPm25}
