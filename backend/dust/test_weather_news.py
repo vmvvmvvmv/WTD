@@ -85,3 +85,31 @@ class ArticleImageTests(TestCase):
         self.assertEqual(news._article_image("http://127.0.0.1/admin"), "")
         self.assertEqual(news._article_image("http://localhost/x"), "")
         get.assert_not_called()
+
+
+@patch.object(news, "NAVER_SEARCH_CLIENT_ID", "id")
+@patch.object(news, "NAVER_SEARCH_CLIENT_SECRET", "secret")
+@patch.object(news, "_article_image", lambda url: "")
+class RegionalWeatherNewsTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_user_area_ranks_first_and_other_areas_drop(self):
+        now = news.datetime(2026, 12, 6, 12, tzinfo=news.timezone.utc)
+        pub = "Sat, 06 Dec 2026 18:00:00 +0900"
+        national = news._news_item(_raw("내일 전국 비", pub, original="https://news.kbs.co.kr/1"))
+        local = news._news_item(_raw("부산 밤부터 비", pub, original="https://www.busannews.kr/1"))
+        other = news._news_item(_raw("대구 밤부터 비", pub, original="https://news.kbs.co.kr/2"))
+        ranked = sorted([national, other, local], key=lambda item: news._news_score(item, now, "부산"), reverse=True)
+        self.assertEqual([item["title"] for item in ranked], ["부산 밤부터 비", "내일 전국 비", "대구 밤부터 비"])
+
+    @patch.object(news, "public_api_get")
+    def test_view_adds_area_query_and_ignores_unknown_city(self, api_get):
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": []}))
+        self.client.get("/dust/news/weather/", {"city": "부산광역시"})
+        queries = [call.kwargs["params"]["query"] for call in api_get.call_args_list]
+        self.assertIn("부산 날씨", queries)
+        api_get.reset_mock()
+        self.client.get("/dust/news/weather/", {"city": "아무거나"})
+        queries = [call.kwargs["params"]["query"] for call in api_get.call_args_list]
+        self.assertEqual(queries, list(news.WEATHER_NEWS_QUERIES))

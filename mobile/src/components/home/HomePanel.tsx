@@ -31,6 +31,7 @@ const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: 
 // 홈 탭: 위쪽 배너(HomeHeroBanner)와, 활동 가이드·추천 옷차림·날씨 지도를 탭으로 바꿔 보는 섹션을 묶습니다.
 // 오늘 일정의 날씨 판단과 산책하기 좋은 시간은 여기서 한 번 계산해 배너와 가이드가 같이 씁니다.
 export function HomePanel({
+  newsCity,
   tabBarTop,
   currentPm10,
   currentPm25,
@@ -65,6 +66,8 @@ export function HomePanel({
   weather,
   yesterdayWeather,
 }: {
+  // 날씨 뉴스에서 먼저 보여 줄 지역(시·도).
+  newsCity?: string;
   tabBarTop?: number;
   currentPm10?: number;
   currentPm25?: number;
@@ -252,7 +255,7 @@ export function HomePanel({
         )}
 
         <HomeMapPreview active={activeHomeSection === 'map'} mapPreviewUrl={mapPreviewUrl} onOpenMap={onOpenMap} tabBarTop={tabBarTop} />
-        <HomeNewsList active={activeHomeSection === 'news'} />
+        <HomeNewsList active={activeHomeSection === 'news'} city={newsCity} />
         </Reanimated.View>
       </Reanimated.View>
     </View>
