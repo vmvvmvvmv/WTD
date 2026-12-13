@@ -87,6 +87,10 @@ MAJOR_OUTLETS = {
     "knnews.co.kr": "경남신문", "idomin.com": "경남도민일보",
     "ksilbo.co.kr": "경상일보", "iusm.co.kr": "울산매일", "ubc.co.kr": "UBC",
     "jejunews.com": "제주일보", "ihalla.com": "한라일보", "jibs.co.kr": "JIBS",
+    # 지역 MBC
+    "busanmbc.co.kr": "부산MBC", "dgmbc.com": "대구MBC", "kjmbc.co.kr": "광주MBC", "tjmbc.co.kr": "대전MBC", "usmbc.co.kr": "울산MBC",
+    "mbcgn.kr": "MBC경남", "jmbc.co.kr": "전주MBC", "cjmbc.co.kr": "충북MBC", "chmbc.co.kr": "춘천MBC", "wjmbc.co.kr": "원주MBC",
+    "pohangmbc.com": "포항MBC", "andongmbc.co.kr": "안동MBC", "ysmbc.co.kr": "여수MBC", "mokpombc.co.kr": "목포MBC", "jejumbc.com": "제주MBC",
 }
 # 지역 언론은 제목에 지역 이름을 잘 안 써서('내일 오전까지 비'), 그 시·도 사용자에게는 언론사만 보고 내 지역 기사로 친다.
 REGIONAL_OUTLET_AREAS = {
@@ -101,6 +105,20 @@ REGIONAL_OUTLET_AREAS = {
     "경남신문": ("경남",), "경남도민일보": ("경남",),
     "경상일보": ("울산",), "울산매일": ("울산",), "UBC": ("울산",),
     "제주일보": ("제주",), "한라일보": ("제주",), "JIBS": ("제주",),
+    "부산MBC": ("부산",), "대구MBC": ("대구", "경북"), "광주MBC": ("광주", "전남"), "대전MBC": ("대전", "세종", "충남"), "울산MBC": ("울산",),
+    "MBC경남": ("경남",), "전주MBC": ("전북",), "충북MBC": ("충북",), "춘천MBC": ("강원",), "원주MBC": ("강원",),
+    "포항MBC": ("경북",), "안동MBC": ("경북",), "여수MBC": ("전남",), "목포MBC": ("전남",), "제주MBC": ("제주",),
+}
+# 예보 기사는 시·도 대신 넓은 지역으로 말할 때가 많아서('남부·제주엔 비') 이 말도 내 지역으로 친다.
+# 동해안은 기상청이 주로 강원·경북·울산 쪽을 말할 때 써서 부산엔 넣지 않았다.
+WIDE_AREA_WORDS = {
+    "서울": ("수도권", "중부"), "인천": ("수도권", "중부", "서해안"), "경기": ("수도권", "중부"),
+    "강원": ("영동", "영서", "동해안", "중부"),
+    "대전": ("충청", "중부"), "세종": ("충청", "중부"), "충북": ("충청", "중부"), "충남": ("충청", "중부", "서해안"),
+    "부산": ("남부", "영남", "남해안"), "울산": ("남부", "영남", "동해안"), "경남": ("남부", "영남", "남해안"),
+    "대구": ("남부", "영남"), "경북": ("남부", "영남", "동해안"),
+    "광주": ("남부", "호남"), "전남": ("남부", "호남", "남해안", "서해안"), "전북": ("남부", "호남", "서해안"),
+    "제주": (),
 }
 # 생활에 바로 닿는 특보·재해 기사는 조금 더 앞에 둔다.
 _URGENT_WORDS = re.compile(r"특보|경보|주의보|태풍|폭설|대설|한파|폭염|호우|강풍")
@@ -114,7 +132,8 @@ def _area_rank(item, area):
     """내 지역(시·도) 기사 2, 지역 언급 없는 기사 1, 다른 지역만 다룬 기사 0."""
     if not area:
         return 1
-    if area in REGIONAL_OUTLET_AREAS.get(item["outlet"], ()) or any(name in item["title"] for name in SIDO_ALIASES.get(area, (area,))):
+    names = SIDO_ALIASES.get(area, (area,)) + WIDE_AREA_WORDS.get(area, ())
+    if area in REGIONAL_OUTLET_AREAS.get(item["outlet"], ()) or any(name in item["title"] for name in names):
         return 2
     return 0 if any(other in item["title"] for other in SIDO_ALIASES if other != area) else 1
 
