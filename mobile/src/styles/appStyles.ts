@@ -110,6 +110,9 @@ const appStyles = StyleSheet.create({
   homeInfoSlideRange: { fontSize: 12, fontWeight: '600', lineHeight: 18, marginTop: 2 },
   homeInfoSlideComparison: { color: 'rgba(255,255,255,0.86)', fontSize: 12, fontWeight: '500', lineHeight: 18, marginTop: 8, textAlign: 'left' },
   homeInfoCarouselDots: { alignItems: 'center', bottom: 8, flexDirection: 'row', gap: 5, justifyContent: 'center', left: 0, position: 'absolute', right: 0, zIndex: 2 },
+  // 토두 줄 높이 = 그림(52 × 166/150 ≈ 58) + 아래 여백 4. 뼈대 높이(HomeHeroBanner)도 이 값을 더한다.
+  homeToduRow: { alignItems: 'flex-end', flexDirection: 'row', gap: 8, justifyContent: 'flex-end', paddingBottom: 4, paddingHorizontal: 16 },
+  homeToduText: { flexShrink: 1, fontSize: 13, fontWeight: '600', marginBottom: 12, textAlign: 'right' },
   homeInfoCarouselDot: { backgroundColor: 'rgba(255,255,255,0.38)', borderRadius: 999, height: 5, width: 5 },
   homeHeroBannerForecastSection: { minHeight: 76, paddingHorizontal: 16, paddingTop: 6 },
   homeHeroBannerForecastEmpty: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 64 },

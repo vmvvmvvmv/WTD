@@ -21,6 +21,8 @@ import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
+import { HomeTodu } from './Todu';
+import { toduLine, toduMood } from '../../features/todu/toduLine';
 import { COPY } from '../../constants/copy';
 import { accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
@@ -243,7 +245,10 @@ export function HomeHeroBanner({
     Haptics.selectionAsync().catch(() => {});
   };
 
-  if (loading) return <HomeBannerSkeleton bannerHeight={infoSlideHeight + 12} reduceMotion={reduceMotion} />;
+  const mood = toduMood(weatherBackgroundKind, weatherMotionKind);
+
+  // 62: 토두 줄 높이(appStyles homeToduRow).
+  if (loading) return <HomeBannerSkeleton bannerHeight={infoSlideHeight + 12 + 62} reduceMotion={reduceMotion} />;
   return (
     <Animated.View
       onLayout={(event) => {
@@ -313,6 +318,7 @@ export function HomeHeroBanner({
               ))}
             </View>
           </View>
+          <HomeTodu color={bannerInk.main} line={toduLine({ day: now.getDate(), hour: bannerHour, mood, rainOutlook })} mood={mood} />
           </SceneInkContext.Provider>
           </View>
           <View style={styles.homeHeroBannerForecastSection}>
