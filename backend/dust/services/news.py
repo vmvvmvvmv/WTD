@@ -75,6 +75,18 @@ MAJOR_OUTLETS = {
     "newsis.com": "뉴시스", "news1.kr": "뉴스1", "chosun.com": "조선일보", "joongang.co.kr": "중앙일보", "donga.com": "동아일보",
     "hani.co.kr": "한겨레", "khan.co.kr": "경향신문", "hankookilbo.com": "한국일보", "seoul.co.kr": "서울신문", "kmib.co.kr": "국민일보",
     "segye.com": "세계일보", "munhwa.com": "문화일보", "nocutnews.co.kr": "노컷뉴스", "mk.co.kr": "매일경제", "hankyung.com": "한국경제",
+    # 시·도마다 대표 지역 신문·방송. 내 지역 기사 안에서 큰 언론사와 같이 앞에 둔다.
+    "busan.com": "부산일보", "kookje.co.kr": "국제신문", "knn.co.kr": "KNN",
+    "imaeil.com": "매일신문", "yeongnam.com": "영남일보", "idaegu.com": "대구일보", "tbc.co.kr": "TBC", "kyongbuk.co.kr": "경북일보",
+    "kyeongin.com": "경인일보", "incheonilbo.com": "인천일보", "kyeonggi.com": "경기일보", "obs.co.kr": "OBS",
+    "kwnews.co.kr": "강원일보", "kado.net": "강원도민일보", "g1tv.co.kr": "G1",
+    "daejonilbo.com": "대전일보", "joongdo.co.kr": "중도일보", "cctoday.co.kr": "충청투데이", "tjb.co.kr": "TJB",
+    "inews365.com": "충북일보", "jbnews.com": "중부매일", "cjb.co.kr": "CJB",
+    "kwangju.co.kr": "광주일보", "mdilbo.com": "무등일보", "jnilbo.com": "전남일보", "ikbc.co.kr": "KBC",
+    "jjan.kr": "전북일보", "domin.co.kr": "전북도민일보", "jtv.co.kr": "JTV",
+    "knnews.co.kr": "경남신문", "idomin.com": "경남도민일보",
+    "ksilbo.co.kr": "경상일보", "iusm.co.kr": "울산매일", "ubc.co.kr": "UBC",
+    "jejunews.com": "제주일보", "ihalla.com": "한라일보", "jibs.co.kr": "JIBS",
 }
 # 생활에 바로 닿는 특보·재해 기사는 조금 더 앞에 둔다.
 _URGENT_WORDS = re.compile(r"특보|경보|주의보|태풍|폭설|대설|한파|폭염|호우|강풍")
@@ -84,14 +96,22 @@ def _outlet_name(host):
     return next((name for domain, name in MAJOR_OUTLETS.items() if host == domain or host.endswith("." + domain)), "")
 
 
-def _news_score(item, now, area=""):
+def _area_rank(item, area):
+    """내 지역(시·도) 기사 2, 지역 언급 없는 기사 1, 다른 지역만 다룬 기사 0."""
+    if not area:
+        return 1
+    if any(name in item["title"] for name in SIDO_ALIASES.get(area, (area,))):
+        return 2
+    return 0 if any(other in item["title"] for other in SIDO_ALIASES if other != area) else 1
+
+
+def _sort_key(item, now, area=""):
+    # 순서: 내 지역 → 그 안에서 큰 언론사 먼저 → 사진·최신·특보 점수 → 발행 시각.
+    return (_area_rank(item, area), bool(item["outlet"]), _news_score(item, now), item["publishedAt"])
+
+
+def _news_score(item, now):
     score = 3 if item["outlet"] else 0
-    # 사용자 지역(시·도) 기사를 가장 앞에 두고, 다른 지역만 말하는 기사는 조금 뒤로 민다.
-    if area:
-        if any(name in item["title"] for name in SIDO_ALIASES.get(area, (area,))):
-            score += 5
-        elif any(other in item["title"] for other in SIDO_ALIASES if other != area):
-            score -= 1
     score += 1 if "news.naver.com" in item["link"] else 0  # 네이버와 제휴한 언론사 기사
     score += 2 if item.get("imageUrl") else 0
     score += 1 if _URGENT_WORDS.search(item["title"]) else 0
@@ -168,10 +188,10 @@ def search_weather_news(limit=4, timeout=6, area=""):
         raise NewsUnavailable()
     now = datetime.now(timezone.utc)
     # 점수 높은 순으로 후보 10개만 사진을 읽고(15분에 한 번, 기사당 3초 상한), 사진 점수를 더해 limit개를 고른다.
-    items.sort(key=lambda item: (_news_score(item, now, area), item["publishedAt"]), reverse=True)
+    items.sort(key=lambda item: _sort_key(item, now, area), reverse=True)
     candidates = items[:max(limit, 10)]
     with ThreadPoolExecutor(max_workers=5) as pool:
         for item, image in zip(candidates, pool.map(lambda item: _article_image(item["link"]), candidates)):
             item["imageUrl"] = image
-    candidates.sort(key=lambda item: (_news_score(item, now, area), item["publishedAt"]), reverse=True)
+    candidates.sort(key=lambda item: _sort_key(item, now, area), reverse=True)
     return candidates[:limit]
