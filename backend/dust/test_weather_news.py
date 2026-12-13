@@ -104,6 +104,12 @@ class RegionalWeatherNewsTests(TestCase):
         # 제목에 '부산'이 없어도 부산 사용자에겐 내 지역 기사, 대구 사용자에겐 전국 기사로 친다.
         self.assertEqual(news._area_rank(busan_paper, "부산"), 2)
         self.assertEqual(news._area_rank(busan_paper, "대구"), 1)
+        self.assertEqual(news._news_item(_raw("부산 비", pub, original="https://busanmbc.co.kr/1"))["source"], "부산MBC")
+        # '남부'는 부산 사용자에게 내 지역, 서울 사용자에겐 아님. 그래서 큰 언론사 '남부' 기사가 작은 매체 '부산' 기사보다 앞.
+        south = news._news_item(_raw("내일 남부·동해안에 비", pub, original="https://news.kbs.co.kr/9"))
+        self.assertEqual(news._area_rank(south, "부산"), 2)
+        self.assertEqual(news._area_rank(south, "서울"), 1)
+        self.assertGreater(news._sort_key(south, now, "부산"), news._sort_key(local, now, "부산"))
         other = news._news_item(_raw("대구 밤부터 비", pub, original="https://news.kbs.co.kr/2"))
         local_major = news._news_item(_raw("부산 내일 비 그쳐", "Sat, 06 Dec 2026 12:00:00 +0900", original="https://news.kbs.co.kr/3"))
         local["imageUrl"] = "https://img.busannews.kr/1.jpg"  # 사진·최신이어도 큰 언론사가 먼저
