@@ -84,14 +84,22 @@ def _outlet_name(host):
     return next((name for domain, name in MAJOR_OUTLETS.items() if host == domain or host.endswith("." + domain)), "")
 
 
-def _news_score(item, now, area=""):
+def _area_rank(item, area):
+    """내 지역(시·도) 기사 2, 지역 언급 없는 기사 1, 다른 지역만 다룬 기사 0."""
+    if not area:
+        return 1
+    if any(name in item["title"] for name in SIDO_ALIASES.get(area, (area,))):
+        return 2
+    return 0 if any(other in item["title"] for other in SIDO_ALIASES if other != area) else 1
+
+
+def _sort_key(item, now, area=""):
+    # 순서: 내 지역 → 그 안에서 큰 언론사 먼저 → 사진·최신·특보 점수 → 발행 시각.
+    return (_area_rank(item, area), bool(item["outlet"]), _news_score(item, now), item["publishedAt"])
+
+
+def _news_score(item, now):
     score = 3 if item["outlet"] else 0
-    # 사용자 지역(시·도) 기사를 가장 앞에 두고, 다른 지역만 말하는 기사는 조금 뒤로 민다.
-    if area:
-        if any(name in item["title"] for name in SIDO_ALIASES.get(area, (area,))):
-            score += 5
-        elif any(other in item["title"] for other in SIDO_ALIASES if other != area):
-            score -= 1
     score += 1 if "news.naver.com" in item["link"] else 0  # 네이버와 제휴한 언론사 기사
     score += 2 if item.get("imageUrl") else 0
     score += 1 if _URGENT_WORDS.search(item["title"]) else 0
@@ -168,10 +176,10 @@ def search_weather_news(limit=4, timeout=6, area=""):
         raise NewsUnavailable()
     now = datetime.now(timezone.utc)
     # 점수 높은 순으로 후보 10개만 사진을 읽고(15분에 한 번, 기사당 3초 상한), 사진 점수를 더해 limit개를 고른다.
-    items.sort(key=lambda item: (_news_score(item, now, area), item["publishedAt"]), reverse=True)
+    items.sort(key=lambda item: _sort_key(item, now, area), reverse=True)
     candidates = items[:max(limit, 10)]
     with ThreadPoolExecutor(max_workers=5) as pool:
         for item, image in zip(candidates, pool.map(lambda item: _article_image(item["link"]), candidates)):
             item["imageUrl"] = image
-    candidates.sort(key=lambda item: (_news_score(item, now, area), item["publishedAt"]), reverse=True)
+    candidates.sort(key=lambda item: _sort_key(item, now, area), reverse=True)
     return candidates[:limit]
