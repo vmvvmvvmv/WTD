@@ -330,7 +330,7 @@ def weather_news(request):
     # 모르는 값은 지역 없이(전국) 처리해서 캐시가 아무 값으로나 늘지 않게 한다.
     area = canonical_sido_name(request.GET.get('city', ''))
     area = area if area in SIDO_ALIASES else ''
-    cache_key = f'weather_news_v4:{area}'
+    cache_key = f'weather_news_v5:{area}'
     cached = cache.get(cache_key)
     if cached is not None:
         return Response(cached)

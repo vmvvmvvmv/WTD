@@ -99,7 +99,11 @@ class RegionalWeatherNewsTests(TestCase):
         pub = "Sat, 06 Dec 2026 18:00:00 +0900"
         national = news._news_item(_raw("내일 전국 비", pub, original="https://news.kbs.co.kr/1"))
         local = news._news_item(_raw("부산 밤부터 비", pub, original="https://www.busannews.kr/1"))
-        self.assertEqual(news._news_item(_raw("부산 비", pub, original="https://www.busan.com/1"))["source"], "부산일보")
+        busan_paper = news._news_item(_raw("내일 오전까지 비", pub, original="https://www.busan.com/1"))
+        self.assertEqual(busan_paper["source"], "부산일보")
+        # 제목에 '부산'이 없어도 부산 사용자에겐 내 지역 기사, 대구 사용자에겐 전국 기사로 친다.
+        self.assertEqual(news._area_rank(busan_paper, "부산"), 2)
+        self.assertEqual(news._area_rank(busan_paper, "대구"), 1)
         other = news._news_item(_raw("대구 밤부터 비", pub, original="https://news.kbs.co.kr/2"))
         local_major = news._news_item(_raw("부산 내일 비 그쳐", "Sat, 06 Dec 2026 12:00:00 +0900", original="https://news.kbs.co.kr/3"))
         local["imageUrl"] = "https://img.busannews.kr/1.jpg"  # 사진·최신이어도 큰 언론사가 먼저
