@@ -225,6 +225,21 @@ class ShowerVsRainTests(SimpleTestCase):
         snap = self._window(10, {1, 8})
         self.assertEqual((snap["rain_start"], snap["rain_end"]), ("13:00", "14:00"))
 
+    def test_rain_in_an_hour_mostly_past_at_start_is_not_counted(self):
+        # 3시 59분에 '지금부터' 보면 3시 칸의 비는 지난 비: 앱 배너('6시쯤부터')와 같게 다음 비만 알림
+        from datetime import datetime, timedelta, timezone as dt_timezone
+
+        start = datetime(2026, 12, 15, 3, 59, tzinfo=dt_timezone(timedelta(hours=9)))
+        base = start.replace(minute=0)
+        points = [
+            WeatherPoint(temperature=6, wind_speed=1, rain_mm=0.5 if hour in {0, 3} else 0, rain_probability=10, measured_at=base + timedelta(hours=hour))
+            for hour in range(8)
+        ]
+        snap = aggregate_schedule_window(points, [], window=(start, base + timedelta(hours=8)))
+        self.assertEqual(snap["rain_start"], "06:00")
+        early = aggregate_schedule_window(points, [], window=(start.replace(minute=10), base + timedelta(hours=8)))
+        self.assertEqual(early["rain_start"], "03:00")
+
     def test_rain_window_ending_at_midnight_reads_24(self):
         from dust.services.outfit.rule_engine import rain_window_label
 

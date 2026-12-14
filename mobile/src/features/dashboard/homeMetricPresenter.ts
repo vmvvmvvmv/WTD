@@ -100,7 +100,8 @@ export function rainOutlookText(items: OutlookHour[], now: Date, current?: { lab
   start.setMinutes(0, 0, 0);
   const ahead = items.filter((item) => {
     const gap = new Date(`${item.date}T${item.hour.slice(0, 2)}:00:00`).getTime() - start.getTime();
-    return gap > 0 && gap <= 24 * 3600000;
+    // 지금 시각은 반 넘게 지났으면 뺌(firstOpenHour와 같은 기준)
+    return gap >= (now.getMinutes() >= 30 ? 3600000 : 0) && gap <= 24 * 3600000;
   });
   if (ahead.length < 3) return undefined;
   const when = (item: OutlookHour) => {

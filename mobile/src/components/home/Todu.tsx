@@ -1,73 +1,175 @@
-import { Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Text, View, type GestureResponderEvent } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import Svg, { Path } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
 import type { ToduMood } from '../../features/todu/toduLine';
+import { TODU_VIEW_BOX as VB, ToduMotion, type ToduCue, type ToduPropShape, type ToduTemper, type ToduWeather } from '../../features/todu/toduMotion';
+import type { ToduPropName } from '../../features/todu/toduProps';
 
-// 토두 그림: 홈 배너처럼 테두리 없는 납작한 색면 + 아래쪽 같은 계열 그림자. 시안은 docs/agent-character/cat-weather-v1.svg.
-const INK = '#2A2A33';
-const SHADE = '#C9D6E6';
-const CHEEK = '#F6B9A4';
-const YELLOW = '#FFC94D';
-const YELLOW_SHADE = '#E0A928';
-const BODY = 'M62 186C58 142 76 132 100 132C124 132 142 142 138 186Z';
-const line = (d: string, width = 4) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const at = (y: number, inner: string) => `<g transform="translate(100 ${y})">${inner}</g>`;
-
-const cheeks = (y: number) => at(y, `<ellipse cx="-30" cy="11" rx="8" ry="5.5" fill="${CHEEK}"/><ellipse cx="30" cy="11" rx="8" ry="5.5" fill="${CHEEK}"/>`);
-const mouth = line('M-5 10q5 5 10 0', 3.5);
-const EYES = {
-  happy: line('M-22 0q6-7 12 0M10 0q6-7 12 0'),
-  dot: `<circle cx="-16" cy="-2" r="5" fill="${INK}"/><circle cx="16" cy="-2" r="5" fill="${INK}"/>`,
-  up: `<circle cx="-14" cy="-7" r="5" fill="${INK}"/><circle cx="18" cy="-7" r="5" fill="${INK}"/>`,
-  sleep: line('M-22-2q6 5 12 0M10-2q6 5 12 0'),
-  squint: line('M-22-7l10 5-10 5M22-7l-10 5 10 5'),
-  wide: `<circle cx="-16" cy="-2" r="8" fill="${INK}"/><circle cx="16" cy="-2" r="8" fill="${INK}"/><circle cx="-13" cy="-5" r="2.6" fill="#FFFFFF"/><circle cx="19" cy="-5" r="2.6" fill="#FFFFFF"/>`,
+// 토두 그림: ChatGPT 기준 그림을 따라 뜬 손그림체(검은 선·흰 몸·왼쪽 아래 파란 면). 파란 면은 날씨 테마색.
+// 움직임·반응은 features/todu/toduMotion(미리보기: docs/agent-character/todu-motion.html).
+export const TODU_INK = '#1C1C22';
+export const TODU_PEACH = '#F6C3AF';
+// 한 번 그릴 때 폰 CPU를 20ms쯤 씀(계산·화면 반영·그리기에 고루): 움직일 땐 24번, 숨쉬기만 할 땐 6번만 그림(배터리)
+const FPS = 24;
+const IDLE_FPS = 6;
+const PET_DIST = 45; // 그림 칸: 누른 채 이만큼 넘게 움직이면 쓰다듬기
+const DOUBLE_MS = 320; // 이 안에 두 번 누르면 신남
+const LONG_MS = 450;
+const LONG_SLOP_DP = 10; // 꾹 누르는 동안 손끝이 이만큼 안에서 흔들려도 꾹 누르기로 봄(쓰다듬기로 바뀌었어도) // 움직이지 않고 이만큼 누르고 있으면 목덜미를 집음(옮길 수 없는 곳에선 눈인사)
+const TEMPER: Record<ToduMood, ToduTemper> = {
+  clear: 'normal', cloudy: 'normal', night: 'sleepy', nightCloudy: 'sleepy', rain: 'normal', snow: 'normal', wind: 'normal', thunder: 'alert',
 };
-const tail = `<path d="M136 176q32 0 28-34q-2-12-12-10" fill="none" stroke="${SHADE}" stroke-width="10" stroke-linecap="round"/>`;
+const WEATHER: Partial<Record<ToduMood, ToduWeather>> = { rain: 'rain', snow: 'snow', thunder: 'thunder', wind: 'wind' };
+export const toduHeight = (size: number) => (size * VB.h) / VB.w;
+// 그림 칸 아래 여유(비율): 목덜미 잡혀 몸이 늘어나고 발을 버둥대도 잘리지 않게 그림만 아래로 더 그림(자리는 그대로)
+const SPILL = 0.45;
+// 그림 칸 위 여유(비율): 머리 위 우산이 잘리지 않게 그림만 위로 더 그림
+const TOP_SPILL = 0.25;
+const NO_PROPS: readonly ToduPropName[] = [];
+export type ToduTouch = 'tap' | 'double' | 'long' | 'pet';
+// 몸통·꼬리를 잡고 끌 때 화면 좌표(pageX·pageY)를 넘김
+// start의 localX·localY: 처음 잡은 자리(그림 안, dp)
+export type ToduGrab = { end: () => void; move: (pageX: number, pageY: number) => void; start: (pageX: number, pageY: number, localX: number, localY: number) => void };
 
-// 하얀 고양이(맑음·흐림·밤·눈·바람)
-const plainCat = `${tail}<path d="${BODY}" fill="${SHADE}" transform="translate(0 7)"/><path d="${BODY}" fill="#FFFFFF"/>`
-  + `<path d="M64 84L60 46 96 66ZM136 84l4-38-36 20Z" fill="#FFFFFF"/><path d="M68 76l-2-20 18 12ZM132 76l2-20-18 12Z" fill="${CHEEK}"/>`
-  + `<circle cx="100" cy="106" r="40" fill="${SHADE}"/><circle cx="100" cy="100" r="40" fill="#FFFFFF"/>${cheeks(104)}`;
-// 노란 우비 고양이(비·천둥): 우비 모자에 귀 모양이 솟아 있다.
-const raincoatCat = `${tail}<path d="${BODY}" fill="${YELLOW_SHADE}" transform="translate(0 7)"/><path d="${BODY}" fill="${YELLOW}"/>`
-  + `<path d="M58 64l2-24 22 14ZM142 64l-2-24-22 14Z" fill="${YELLOW}"/>`
-  + `<circle cx="100" cy="104" r="52" fill="${YELLOW_SHADE}"/><circle cx="100" cy="98" r="52" fill="${YELLOW}"/><circle cx="100" cy="108" r="40" fill="#FFFFFF"/>${cheeks(112)}`;
-const scarf = (tailPiece: string) => `<path d="M68 132Q100 146 132 132v14Q100 160 68 146Z" fill="#EE8F7A"/><path d="${tailPiece}" fill="#D9786A"/>`;
+// 정면으로 앉은 토두. 누르면 부위별로 반응, 두 번 톡=신남, 길게 누름=눈인사, 머리를 문지르면 골골(그림만), 꾹 누르면 목덜미가 집혀 끄는 대로 따라옴(grab).
+// asleep: 눈 감고 Zz(누르면 잠깐 깸). cue: 밖에서 시키는 동작(n이 바뀔 때마다 한 번).
+// props: 날씨 소품(우산·목도리·마스크·부채·혀). 움직임과 같이 휨(움직임 줄이기 설정이면 안 보임)
+export function ToduCat({ accent, animate, asleep = false, bond = 0, color, cue, grab, mood, onTouched, props = NO_PROPS, size }: {
+  accent: string; animate: boolean; asleep?: boolean; bond?: number; color: string; cue?: { n: number; name: ToduCue }; grab?: ToduGrab; mood: ToduMood; onTouched?: (kind: ToduTouch) => void; props?: readonly ToduPropName[]; size: number;
+}) {
+  const [motion] = useState(() => new ToduMotion());
+  const [frame, setFrame] = useState(() => motion.frame());
+  const touch = useRef({ dist: 0, far: 0, grabbing: false, lastTap: 0, lastX: 0, lastY: 0, long: false, pageX: 0, pageY: 0, x: 0, y: 0 });
+  const longTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [zz, setZz] = useState(false);
+  const height = toduHeight(size);
 
-const TODU_SVG: Record<ToduMood, string> = {
-  clear: plainCat + at(102, EYES.happy + mouth),
-  cloudy: plainCat + at(102, EYES.up) + at(104, mouth),
-  night: plainCat
-    + '<path d="M62 80C66 40 134 40 138 80Q100 70 62 80Z" fill="#8FA8D8"/><path d="M100 46C120 30 150 30 168 52 150 48 134 52 126 64Z" fill="#8FA8D8"/><circle cx="168" cy="52" r="9" fill="#FFFFFF"/>'
-    + at(104, EYES.sleep + mouth),
-  nightCloudy: plainCat
-    + '<path d="M56 150Q100 136 144 150l-4 40H60Z" fill="#8FA8D8"/><path d="M70 160h60M66 174h68" stroke="#A9BCE2" stroke-width="4"/>'
-    + at(104, EYES.sleep + mouth),
-  rain: raincoatCat + at(112, EYES.dot + mouth),
-  snow: plainCat
-    + '<path d="M64 92C62 44 138 44 136 92" fill="none" stroke="#EE8F7A" stroke-width="7" stroke-linecap="round"/><circle cx="62" cy="96" r="13" fill="#EE8F7A"/><circle cx="138" cy="96" r="13" fill="#EE8F7A"/>'
-    + scarf('M114 148l4 28 14-2-4-28Z') + at(102, EYES.happy + mouth),
-  wind: plainCat + scarf('M128 136q28-4 50-22l6 12q-24 18-54 22Z') + at(104, EYES.squint + mouth),
-  thunder: raincoatCat + at(112, `${EYES.wide}<ellipse cx="0" cy="13" rx="4" ry="5" fill="${INK}"/>`),
-};
+  useEffect(() => { motion.setTemper(asleep ? 'asleep' : TEMPER[mood]); motion.setWeather(WEATHER[mood] ?? null); }, [asleep, motion, mood]);
+  useEffect(() => { if (cue) motion.perform(cue.name); }, [cue, motion]);
+  useEffect(() => { motion.setProps(props); }, [motion, props]);
+  // 친한 단계(toduBond): 친구=스스로 눈인사, 단짝=꾹꾹이
+  useEffect(() => { motion.setBond(bond); }, [bond, motion]);
+  useEffect(() => () => clearTimeout(longTimer.current), []);
 
-// 그림 둘레: 꼬리·모자 방울·펄럭이는 목도리까지 들어가는 칸.
-const VIEW_BOX = '40 28 150 166';
-const ASPECT = 166 / 150;
+  // 앱이 앞에 있을 때만 1초에 30번 그림. 움직임 줄이기 설정이면 멈춘 그림.
+  useEffect(() => {
+    if (!animate) return undefined;
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (!last) { last = now; return; }
+      const dt = (now - last) / 1000;
+      if (dt < 1 / (motion.isLively ? FPS : IDLE_FPS) - 0.004) return;
+      last = now;
+      motion.step(Math.min(dt, 0.1));
+      setFrame(motion.frame());
+      setZz(motion.isAsleep);
+    };
+    const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+    if (AppState.currentState === 'active') start();
+    const subscription = AppState.addEventListener('change', (state) => (state === 'active' ? start() : stop()));
+    return () => { stop(); subscription.remove(); };
+  }, [animate, motion]);
 
-export function ToduCat({ mood, size = 52 }: { mood: ToduMood; size?: number }) {
-  const xml = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}">${TODU_SVG[mood]}</svg>`;
-  return <SvgXml height={size * ASPECT} width={size} xml={xml} />;
+  const toArt = (event: GestureResponderEvent) => [
+    VB.x + (event.nativeEvent.locationX / size) * VB.w,
+    VB.y + (event.nativeEvent.locationY / height) * VB.h,
+  ] as const;
+
+  return (
+    <View
+      onResponderGrant={(event) => {
+        const [x, y] = toArt(event);
+        touch.current = { ...touch.current, dist: 0, far: 0, grabbing: false, lastX: x, lastY: y, long: false, pageX: event.nativeEvent.pageX, pageY: event.nativeEvent.pageY, x, y };
+        clearTimeout(longTimer.current);
+        longTimer.current = setTimeout(() => {
+          const slop = (LONG_SLOP_DP / size) * VB.w;
+          // 처음 누른 자리에서 가장 멀어진 거리로 봄(제자리 흔들림은 아무리 오래 해도 쌓이지 않게)
+          if (touch.current.grabbing || touch.current.far >= slop) return;
+          if (!grab && motion.isPetting) return;
+          touch.current.long = true;
+          if (grab) {
+            motion.petEnd();
+            // 꾹 누르면 집기: 그 자리에서 목덜미를 잡고 이후 끄는 대로 따라옴
+            const t = touch.current;
+            t.grabbing = true;
+            motion.perform('held');
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            grab.start(t.pageX, t.pageY, ((t.x - VB.x) / VB.w) * size, ((t.y - VB.y) / VB.h) * height);
+            return;
+          }
+          motion.perform('loveBlink');
+          onTouched?.('long');
+        }, LONG_MS);
+      }}
+      onResponderMove={(event) => {
+        const t = touch.current;
+        const { pageX, pageY } = event.nativeEvent;
+        if (t.grabbing) { grab?.move(pageX, pageY); return; }
+        const [x, y] = toArt(event);
+        const dx = x - t.lastX;
+        t.dist += Math.hypot(dx, y - t.lastY);
+        t.far = Math.max(t.far, Math.hypot(x - t.x, y - t.y));
+        t.lastX = x;
+        t.lastY = y;
+        if (!motion.isPetting && t.dist > PET_DIST && motion.canPet(t.x, t.y)) motion.petStart();
+        motion.petMove(dx);
+      }}
+      onResponderRelease={() => {
+        clearTimeout(longTimer.current);
+        const t = touch.current;
+        if (t.grabbing) { t.grabbing = false; grab?.end(); return; }
+        if (motion.isPetting) { motion.petEnd(); onTouched?.('pet'); return; }
+        if (t.long || t.dist >= PET_DIST || !motion.tap(t.x, t.y)) return;
+        const now = Date.now();
+        const double = now - t.lastTap < DOUBLE_MS;
+        t.lastTap = double ? 0 : now;
+        if (double) motion.perform('happy');
+        onTouched?.(double ? 'double' : 'tap');
+      }}
+      onResponderTerminate={() => {
+        clearTimeout(longTimer.current);
+        motion.petEnd();
+        if (touch.current.grabbing) { touch.current.grabbing = false; grab?.end(); }
+      }}
+      // 쓰다듬거나 들고 있는 중엔 화면 스크롤이 손을 가져가지 않게
+      onResponderTerminationRequest={() => !motion.isPetting && !touch.current.grabbing}
+      onStartShouldSetResponder={() => animate}
+      style={{ height, width: size }}
+    >
+      {/* 그림은 터치를 받지 않음: 누른 자리는 늘 바깥 칸(그림 칸 기준)으로 계산 */}
+      <Svg pointerEvents="none" height={height * (1 + SPILL + TOP_SPILL)} style={{ left: 0, position: 'absolute', top: -height * TOP_SPILL }} viewBox={`${VB.x} ${VB.y - VB.h * TOP_SPILL} ${VB.w} ${VB.h * (1 + SPILL + TOP_SPILL)}`} width={size}>
+        {frame.props.filter((p) => p.layer === 'back').map((p, i) => <PropPath accent={accent} key={`b${i}`} shape={p} />)}
+        <Path d={frame.blue} fill={accent} fillRule="evenodd" />
+        <Path d={frame.white} fill="#FFFFFF" fillRule="evenodd" />
+        <Path d={frame.peach} fill={TODU_PEACH} fillRule="evenodd" />
+        {/* 얇은 같은 색 테두리: 꼬리를 크게 휠 때 흰 면이 검은 선 밖으로 살짝 삐져나오는 걸 덮음 */}
+        <Path d={frame.ink} fill={TODU_INK} fillRule="evenodd" stroke={TODU_INK} strokeLinejoin="round" strokeWidth={8} />
+        <Path d={frame.hl} fill="#FFFFFF" fillRule="evenodd" opacity={frame.hlOpacity} />
+        {frame.props.filter((p) => p.layer === 'front').map((p, i) => <PropPath accent={accent} key={`f${i}`} shape={p} />)}
+      </Svg>
+      {zz ? <Text style={[styles.toduPurr, { color }]}>Zz</Text> : null}
+    </View>
+  );
 }
 
-// 홈 배너 아래쪽 줄: 한마디(오른쪽 정렬) + 토두. 글자색은 배너 장면 글자색을 받는다.
-export function HomeTodu({ color, line: text, mood }: { color: string; line: string; mood: ToduMood }) {
+const PROP_FILL = { ink: TODU_INK, none: 'none', peach: TODU_PEACH, white: '#FFFFFF' } as const;
+// 소품 한 조각: 면 색 + 검은(또는 흰) 손그림 선. 걷는 그림에서도 씀(transform: 걸음에 맞춘 흔들기)
+export function PropPath({ accent, shape, transform }: { accent: string; shape: ToduPropShape; transform?: string }) {
   return (
-    <View accessible accessibilityLabel={`토두: ${text}`} style={styles.homeToduRow}>
-      <Text numberOfLines={2} style={[styles.homeToduText, { color }]}>{text}</Text>
-      <ToduCat mood={mood} />
-    </View>
+    <Path
+      d={shape.d}
+      transform={transform}
+      fill={shape.fill === 'accent' ? accent : PROP_FILL[shape.fill]}
+      stroke={shape.line === 'white' ? '#FFFFFF' : TODU_INK}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={shape.stroke ?? 20}
+    />
   );
 }

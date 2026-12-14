@@ -15,6 +15,7 @@ import { parseDateParts, weekdayLabels } from './calendarUtils';
 import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
+import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
 
 const HOUR_HEIGHT = 56;
 const GUTTER_WIDTH = 44;
@@ -149,7 +150,7 @@ export function CalendarTimeline({
           )
         )}
 
-        <ScrollView contentContainerStyle={{ paddingBottom: ADD_BUTTON_CLEARANCE }} ref={scrollRef} showsVerticalScrollIndicator={false} style={styles.calendarTimelineScroll}>
+        <ScrollView contentContainerStyle={{ paddingBottom: ADD_BUTTON_CLEARANCE }} onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll} ref={scrollRef} scrollEventThrottle={16} showsVerticalScrollIndicator={false} style={styles.calendarTimelineScroll}>
           <View style={{ height: 24 * HOUR_HEIGHT }}>
             {/* 목록·편집 화면처럼 24시간 표기(18:00 → 18). */}
             {HOURS.map((hour) => (

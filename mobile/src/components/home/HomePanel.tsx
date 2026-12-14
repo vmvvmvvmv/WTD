@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Reanimated, { Easing as ReanimatedEasing, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
@@ -7,7 +7,7 @@ import type { CalendarEvent } from '../../types/calendar';
 import type { HourlyDustItem, PastDustItem, PredictionResponse } from '../../types/dust';
 import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
-import { findBestOutingWindow } from '../../features/dashboard/bestOutingWindow';
+import { findBestOutingWindow, firstOpenHour } from '../../features/dashboard/bestOutingWindow';
 import { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
 import { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
 import { buildCalendarRiskByEvent, type CalendarLocationForecast } from '../calendar/calendarForecast';
@@ -20,6 +20,7 @@ import { HomeMapPreview } from './HomeMapPreview';
 import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
 import { HomeNewsList } from './HomeNewsList';
 import { HomeTodayScheduleCard } from './HomeTodayScheduleCard';
+import { setToduPlans } from '../../features/todu/toduSay';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
   { icon: 'schedule', key: 'guide', label: '일정 가이드' },
@@ -114,7 +115,7 @@ export function HomePanel({
   const activeHomeSection = homeSectionTabs.some((tab) => tab.key === homeSectionTab) ? homeSectionTab : 'guide';
   const activeHomeSectionIndex = Math.max(0, homeSectionTabs.findIndex((tab) => tab.key === activeHomeSection));
   const now = new Date();
-  const nowHour = now.getHours();
+  const nowHour = firstOpenHour(now);
   const bestOutingWindow = useMemo(() => findBestOutingWindow({
     dustItems: hourlyItems,
     fallbackPm10: currentPm10,
@@ -144,6 +145,17 @@ export function HomePanel({
     () => buildHomeActivityGuideItems(todayCalendarEvents, activityGuideRiskByEvent, todayDateLabel, currentTimeLabel, sensitiveMode, whoDust),
     [activityGuideRiskByEvent, currentTimeLabel, sensitiveMode, todayCalendarEvents, todayDateLabel, whoDust],
   );
+  // 토두가 일정 전에 부르고 하루 요약을 말하도록 오늘 일정(오늘 시작하는 것만)과 그때 날씨를 넘김
+  useEffect(() => {
+    const today = todayCalendarEvents.filter((event) => event.date === todayDateLabel);
+    const startById = new Map(today.map((event) => [event.id, event.time]));
+    // 하루 일정만 끝 시각을 넘김(여러 날 일정은 홈이 정한 완료 여부를 씀)
+    const endById = new Map(today.filter((event) => !event.endDate || event.endDate === event.date).map((event) => [event.id, (event.endTime ?? event.time).slice(0, 5)]));
+    setToduPlans(activityGuideRows.flatMap((row) => {
+      const start = startById.get(row.id);
+      return start ? [{ canMove: !!row.moveSuggestion, done: row.isCompleted, end: endById.get(row.id), id: row.id, kind: row.activityType, start, title: row.title, weather: row.weatherKind }] : [];
+    }));
+  }, [activityGuideRows, todayCalendarEvents, todayDateLabel]);
   // 오늘 일정이 없을 때만 오늘 날씨로 실외·실내·이동 기본 가이드를 만듭니다.
   const defaultActivityGuides = useMemo(
     () => (activityGuideRows.length > 0 ? [] : buildDefaultActivityGuides({

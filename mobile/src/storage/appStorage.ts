@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
+import { parseBond, type ToduBond } from '../features/todu/toduBond';
 
 import { toIsoDate } from '../utils/date';
 import { parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
@@ -11,6 +12,8 @@ import {
   DEVICE_ID_STORAGE_KEY,
   MEMO_HISTORY_STORAGE_KEY,
   HOME_TODAY_OPEN_STORAGE_KEY,
+  TODU_BOND_STORAGE_KEY,
+  TODU_PREFS_STORAGE_KEY,
   CALENDAR_DEFAULT_LEAD_STORAGE_KEY,
   FAVORITE_REGIONS_STORAGE_KEY,
   HOLIDAYS_STORAGE_KEY,
@@ -173,6 +176,30 @@ export async function loadHomeTodayOpen() {
 
 export function saveHomeTodayOpen(open: boolean) {
   return saveString(HOME_TODAY_OPEN_STORAGE_KEY, open ? '1' : '0');
+}
+
+// 토두 설정: show=화면에 보이기, quiet=스스로 말 걸지 않기(눌렀을 땐 대답). 처음엔 보이고 말함.
+export async function loadToduPrefs(): Promise<{ quiet: boolean; show: boolean }> {
+  const raw = await safeGet(TODU_PREFS_STORAGE_KEY);
+  try {
+    const parsed = raw ? JSON.parse(raw) : {};
+    return { quiet: parsed.quiet === true, show: parsed.show !== false };
+  } catch {
+    return { quiet: false, show: true };
+  }
+}
+
+export function saveToduPrefs(prefs: { quiet: boolean; show: boolean }) {
+  return saveString(TODU_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+}
+
+// 토두와 친한 정도(features/todu/toduBond)
+export async function loadToduBond() {
+  return parseBond(await safeGet(TODU_BOND_STORAGE_KEY));
+}
+
+export function saveToduBond(bond: ToduBond) {
+  return saveString(TODU_BOND_STORAGE_KEY, JSON.stringify(bond));
 }
 
 // 새 일정 알림 기본값. 저장한 적 없으면 undefined(앱 기본값 1시간 전을 씀).

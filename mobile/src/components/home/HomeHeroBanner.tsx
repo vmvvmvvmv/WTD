@@ -19,10 +19,11 @@ import { WeatherIcon, weatherIconKind, type WeatherIconKind } from '../shared/We
 import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
-import { isDustHazy, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
+import { isDustHazy, SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
-import { HomeTodu } from './Todu';
 import { toduLine, toduMood } from '../../features/todu/toduLine';
+import { setToduSay } from '../../features/todu/toduSay';
+import { pickProps, type ToduPropName } from '../../features/todu/toduProps';
 import { COPY } from '../../constants/copy';
 import { accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
@@ -245,10 +246,17 @@ export function HomeHeroBanner({
     Haptics.selectionAsync().catch(() => {});
   };
 
+  // 토두는 탭 바 위를 돌아다님(AppContent의 ToduRoamer). 날씨를 아는 여기서 기분·한마디·파란 면 색만 정해 둠.
   const mood = toduMood(weatherBackgroundKind, weatherMotionKind);
+  const toduSayLine = toduLine({ day: now.getDate(), hour: bannerHour, mood, rainOutlook });
+  const toduAccent = SCENE_ACCENT[weatherBackgroundKind].blue;
+  // 소품은 배너가 보여 주는 시간의 날씨·기온과 지금 미세먼지(먼지 효과와 같은 기준)로
+  const toduProps = pickProps({ dusty: bannerHazy, rain: mood === 'rain' || mood === 'thunder', temperature: toNumber(peekForecast ? peekForecast.temperature : weather?.temperature) }).join();
+  useEffect(() => {
+    if (!loading) setToduSay({ accent: toduAccent, line: toduSayLine, mood, props: toduProps ? (toduProps.split(',') as ToduPropName[]) : [] });
+  }, [loading, mood, toduAccent, toduProps, toduSayLine]);
 
-  // 62: 토두 줄 높이(appStyles homeToduRow).
-  if (loading) return <HomeBannerSkeleton bannerHeight={infoSlideHeight + 12 + 62} reduceMotion={reduceMotion} />;
+  if (loading) return <HomeBannerSkeleton bannerHeight={infoSlideHeight + 12} reduceMotion={reduceMotion} />;
   return (
     <Animated.View
       onLayout={(event) => {
@@ -318,7 +326,6 @@ export function HomeHeroBanner({
               ))}
             </View>
           </View>
-          <HomeTodu color={bannerInk.main} line={toduLine({ day: now.getDate(), hour: bannerHour, mood, rainOutlook })} mood={mood} />
           </SceneInkContext.Provider>
           </View>
           <View style={styles.homeHeroBannerForecastSection}>
