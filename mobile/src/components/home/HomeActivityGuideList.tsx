@@ -10,6 +10,7 @@ import { ACTIVITY_WEATHER_ICONS, activityForecastColor } from '../../features/da
 import type { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
 import type { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
 import { confirmCalendarEventMove, suggestionRangeText } from '../calendar/confirmCalendarEventMove';
+import { rainFreeSuggestionText } from '../calendar/calendarRiskEvaluator';
 import { confirmCalendarEventRemoval } from '../calendar/confirmCalendarEventRemoval';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon } from '../shared/WeatherIcon';
@@ -106,7 +107,11 @@ export function HomeActivityGuideList({
                       {item.forecastLabel}
                     </Text>
                   )}
-                  <Text numberOfLines={3} style={[styles.activityGuideRowDesc, completed && styles.activityGuideMetaCompleted]}>{completed ? '완료한 일정이에요.' : item.advice}</Text>
+                  {/* 옮길 시간이 있으면 안내와 '옮기기'를 한 줄에(시간은 확인 창에서) */}
+                  <View style={styles.activityGuideAdviceRow}>
+                  <Text numberOfLines={3} style={[styles.activityGuideRowDesc, styles.activityGuideAdviceText, completed && styles.activityGuideMetaCompleted]}>
+                    {completed ? '완료한 일정이에요.' : item.moveSuggestion && onMoveCalendarEvent && item.advice === rainFreeSuggestionText(item.moveSuggestion) ? rainFreeSuggestionText(item.moveSuggestion, false) : item.advice}
+                  </Text>
                   {!completed && !!item.moveSuggestion && !!onMoveCalendarEvent && (
                     <Pressable
                       accessibilityLabel={`${item.title} 일정을 ${suggestionRangeText(item.moveSuggestion)}로 옮기기`}
@@ -119,9 +124,10 @@ export function HomeActivityGuideList({
                       style={({ pressed }) => [styles.activityGuideMoveButton, pressed && styles.pressedFeedback]}
                     >
                       <DoodleIcon name="time-outline" size={16} />
-                      <Text style={[styles.activityGuideMoveText, { color: accentTone }]}>{`${suggestionRangeText(item.moveSuggestion)}로 옮기기`}</Text>
+                      <Text style={[styles.activityGuideMoveText, { color: accentTone }]}>옮기기</Text>
                     </Pressable>
                   )}
+                  </View>
                 </View>
                 <Pressable
                   accessibilityLabel={`${item.title} 일정 삭제`}
@@ -154,7 +160,10 @@ export function HomeActivityGuideList({
           <AppActionIcon name="schedule" size={27} />
         </View>
         <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{COPY.addEvent}</Text>
-        <DoodleIcon name="chevron-forward" size={16} />
+        {/* 화살표도 아이콘과 같은 폭 칸에 넣어 글자가 줄 가운데에 오게 */}
+        <View style={[styles.activityGuideAddScheduleIcon, { alignItems: 'flex-end' }]}>
+          <DoodleIcon name="chevron-forward" size={16} />
+        </View>
       </Pressable>
     </View>
   );

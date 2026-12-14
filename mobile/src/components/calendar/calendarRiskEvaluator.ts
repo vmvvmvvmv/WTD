@@ -366,9 +366,11 @@ function findRainFreeSuggestion(event: CalendarEvent, weatherPoints: WeatherPoin
   return { date: nextDay.date, endTime: event.endTime, offsetHours: 24, reason, time: event.time };
 }
 
-export function rainFreeSuggestionText({ date, endTime, offsetHours, reason = 'rain', time }: RainFreeSuggestion) {
-  if (date) return `하루 미루면 ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요 (${date.slice(5)} ${endTime ? `${time}~${endTime}` : time})`;
-  return `${Math.abs(offsetHours)}시간 ${offsetHours < 0 ? '앞당기면' : '미루면'} ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요 (${endTime ? `${time}~${endTime}` : time})`;
+// withTime=false: 옆에 '옮기기' 버튼이 시간을 대신 보여 줄 때 괄호 속 시간을 뺌
+export function rainFreeSuggestionText({ date, endTime, offsetHours, reason = 'rain', time }: RainFreeSuggestion, withTime = true) {
+  const range = endTime ? `${time}~${endTime}` : time;
+  if (date) return `하루 미루면 ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요${withTime ? ` (${date.slice(5)} ${range})` : ''}`;
+  return `${Math.abs(offsetHours)}시간 ${offsetHours < 0 ? '앞당기면' : '미루면'} ${SHIFT_REASON_TEXT[reason]} 피할 수 있어요${withTime ? ` (${range})` : ''}`;
 }
 
 function matchingRiskPoints(event: CalendarEvent, points: WeatherPoint[], predicate: (point: WeatherPoint) => boolean) {

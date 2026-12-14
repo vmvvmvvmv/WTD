@@ -96,7 +96,8 @@ def aggregate_schedule_window(
     in_window = [
         (point, rain)
         for point, (_snow, rain) in zip(weather_points, precipitation_flags)
-        if window is None or point.measured_at is None or window[0] - timedelta(hours=1) < point.measured_at < window[1]
+        # 시작 시각보다 반 넘게 지난 시간 칸(3시 40분에 본 3시)은 뺀다: 앱 배너·일정 가이드와 같은 기준(firstOpenHour)
+        if window is None or point.measured_at is None or window[0] - timedelta(minutes=30) < point.measured_at < window[1]
     ] or list(zip(weather_points, (rain for _snow, rain in precipitation_flags)))
     rainy_times = sorted(point.measured_at for point, rain in in_window if _is_rainy(point, rain) and point.measured_at is not None)
     rain_hours = sum(1 for point, rain in in_window if _is_rainy(point, rain))

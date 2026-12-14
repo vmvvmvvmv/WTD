@@ -1,0 +1,142 @@
+// 토두가 일정·날씨를 보고 하는 말(규칙으로 만듦, AI 호출 없음).
+// - 일정 전 알림: 시작 30분 전부터 시작할 때까지 한 번
+// - 하루 요약: 아직 안 한 다음 일정과 그때 날씨를 한 줄로
+// - 하루 리듬: 시간대로 자는지·아침인지
+// - 끝난 일정 칭찬: 앱을 보는 동안 일정이 끝나면 한 번
+// - 궂은 날 실외 일정: 3시간 안에 비·눈·천둥 속 실외 일정이 있으면 실내로 바꾸거나 시간 옮기자고 한 번
+
+export type ToduPlanWeather = 'clear' | 'cloudy' | 'rain' | 'snow' | 'thunder' | 'wind' | 'unknown';
+// kind: 실외·실내·이동(일정의 활동 종류)
+// end: 오늘 끝나는 시각('HH:MM', 하루 일정만). 있으면 토두가 지금 시각으로 끝났는지 직접 봄
+export type ToduPlan = { done: boolean; end?: string; id: string; kind?: 'outdoor' | 'indoor' | 'transit'; start: string; title: string; weather: ToduPlanWeather; canMove: boolean };
+export type ToduDayPart = 'asleep' | 'morning' | 'day' | 'night';
+
+export const REMIND_MINUTES = 30;
+
+const minutesOf = (hhmm: string) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+const nowMinutes = (now: Date) => now.getHours() * 60 + now.getMinutes();
+// '08:00' → '8시', '14:30' → '오후 2시 30분'
+export function spokenTime(hhmm: string) {
+  const m = minutesOf(hhmm);
+  if (m === null) return hhmm;
+  const h = Math.floor(m / 60), mm = m % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h >= 12 ? '오후 ' : ''}${h12}시${mm ? ` ${mm}분` : ''}`;
+}
+// 받침 있으면 '이에요', 없으면 '예요'(제목 끝 글자 기준, 한글이 아니면 '예요')
+const josaYe = (word: string) => {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return c >= 0 && c <= 11171 && c % 28 ? '이에요' : '예요';
+};
+const short = (title: string) => (title.length > 10 ? `${title.slice(0, 10)}…` : title);
+
+const WEATHER_TIP: Partial<Record<ToduPlanWeather, string>> = {
+  rain: '비 와요. 우산 챙겨요!',
+  snow: '눈 와요. 미끄럼 조심해요!',
+  thunder: '천둥 쳐요. 밖은 피해요!',
+  wind: '바람 세요. 단단히 입어요!',
+};
+
+// 시작 0~30분 전이고 아직 안 한 일정. 이미 알린 건 빼고 가장 이른 것.
+export function dueReminder(plans: readonly ToduPlan[], now: Date, reminded: ReadonlySet<string>) {
+  const t = nowMinutes(now);
+  const due = plans
+    .filter((p) => !p.done && !reminded.has(p.id))
+    .map((p) => ({ p, left: (minutesOf(p.start) ?? -1e9) - t }))
+    .filter(({ left }) => left >= 0 && left <= REMIND_MINUTES)
+    .sort((a, b) => a.left - b.left)[0];
+  if (!due) return null;
+  const when = due.left <= 1 ? '지금' : `${due.left}분 뒤`;
+  const tip = WEATHER_TIP[due.p.weather] ?? '다녀와요!';
+  return { id: due.p.id, line: `${when} ${short(due.p.title)}${josaYe(short(due.p.title))}. ${tip}` };
+}
+
+// 끝나는 시각이 지난 일정은 끝난 것으로(홈 화면이 다시 그려지지 않아도 토두가 알게)
+export function withClock(plans: readonly ToduPlan[], now: Date) {
+  const t = nowMinutes(now);
+  return plans.map((p) => (!p.done && p.end && (minutesOf(p.end) ?? 1e9) <= t ? { ...p, done: true } : p));
+}
+
+// 앱을 보는 동안 막 끝난 일정(처음 본 때 이미 끝난 건 빼고). seen: 일정마다 마지막으로 본 완료 여부(부르는 쪽이 들고 있음, 여기서 고침)
+export function justFinished(plans: readonly ToduPlan[], seen: Map<string, boolean>) {
+  let finished: ToduPlan | null = null;
+  for (const p of plans) {
+    if (seen.get(p.id) === false && p.done) finished ??= p;
+    seen.set(p.id, p.done);
+  }
+  return finished;
+}
+
+const PRAISE = ['끝! 수고했어요', '해냈어요! 멋져요', '끝났어요. 잠깐 쉬어요'];
+export const praiseLine = (plan: ToduPlan, random: () => number = Math.random) =>
+  `${short(plan.title)} ${PRAISE[Math.floor(random() * PRAISE.length)]}`;
+
+const BAD_OUTSIDE: Partial<Record<ToduPlanWeather, string>> = { rain: '비 와요', snow: '눈 와요', thunder: '천둥 쳐요' };
+export const WARN_MINUTES = 180;
+
+// 3시간 안의 실외 일정인데 비·눈·천둥이면 한 번: 실내로 바꾸거나(옮길 시간이 있으면) 시간 옮기자고
+export function outdoorWarning(plans: readonly ToduPlan[], now: Date, warned: ReadonlySet<string>) {
+  const t = nowMinutes(now);
+  const hit = plans
+    .filter((p) => !p.done && p.kind === 'outdoor' && BAD_OUTSIDE[p.weather] && !warned.has(p.id))
+    .map((p) => ({ p, left: (minutesOf(p.start) ?? -1e9) - t }))
+    .filter(({ left }) => left > REMIND_MINUTES && left <= WARN_MINUTES)
+    .sort((a, b) => a.left - b.left)[0];
+  if (!hit) return null;
+  const { p } = hit;
+  const ask = p.canMove ? '실내에서 하거나 시간 옮겨 볼래요?' : '실내에서 해 볼래요?';
+  return { id: p.id, line: `${spokenTime(p.start)} ${short(p.title)} 때 ${BAD_OUTSIDE[p.weather]}. ${ask}` };
+}
+
+// 아직 안 끝난 다음 일정 한 줄. 날씨가 궂으면 그걸, 옮길 시간이 있으면 옮기자고.
+export function planBrief(plans: readonly ToduPlan[], now: Date) {
+  const t = nowMinutes(now);
+  const next = plans
+    .filter((p) => !p.done && (minutesOf(p.start) ?? -1) >= t)
+    .sort((a, b) => (minutesOf(a.start) ?? 0) - (minutesOf(b.start) ?? 0))[0];
+  if (!next) return null;
+  const head = `${spokenTime(next.start)} ${short(next.title)}`;
+  const tip = WEATHER_TIP[next.weather];
+  if (!tip) return `${head}, 날씨 괜찮아요!`;
+  return next.canMove ? `${head} 때 ${tip.split('.')[0]}. 시간 옮겨 볼래요?` : `${head} 때 ${tip}`;
+}
+
+// 1~6시 잠, 6~10시 아침, 22~1시 밤, 나머지 낮
+export function dayPart(hour: number): ToduDayPart {
+  if (hour >= 1 && hour < 6) return 'asleep';
+  if (hour >= 6 && hour < 10) return 'morning';
+  if (hour >= 22 || hour < 1) return 'night';
+  return 'day';
+}
+
+// 고양이 말투: 문장 끝 해요체를 반말 + '냥'으로(러닝이에요 → 러닝이다냥, 끝났어요 → 끝났다냥, 먹었어요? → 먹었냥?, 비 와요 → 비 온다냥).
+// 글자 뒤 문장부호(. ! ? ~ …)는 그대로 두고, 문장 끝이 아닌 '요'(담요 등)는 건드리지 않음. 규칙에 안 맞으면 '~요' → '~냥'(배고파요 → 배고파냥).
+const PLAIN_STEMS = new Set(['있', '없', '좋', '싫', '괜찮', '맑', '많', '같']);
+const hasSsBatchim = (c: string) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 && k % 28 === 20; };
+function catEnd(word: string, ask: boolean) {
+  if (word === '안녕하세') return '안녕하냥';
+  if (word.endsWith('이에')) return word.slice(0, -2) + (ask ? '이냥' : '이다냥');
+  if (word.endsWith('예') || word.endsWith('에')) return word.slice(0, -1) + (ask ? '냥' : '다냥');
+  if (word.endsWith('돼')) return word.slice(0, -1) + (ask ? '되냥' : '된다냥');
+  if (word.endsWith('어때')) return word.slice(0, -2) + '어떠냥';
+  if (word === '줘') return '달라냥';
+  // 받침 ㅆ(했·었·났 등) 뒤나 '있·없·좋…' 같은 말 뒤의 '어요·아요'는 '~다냥', 물으면 '~냥?'
+  const last = word.slice(-1), stem = word.slice(0, -1);
+  if ((last === '어' || last === '아') && stem && (hasSsBatchim(stem.slice(-1)) || [...PLAIN_STEMS].some((p) => stem.endsWith(p)))) {
+    return stem + (ask ? '냥' : '다냥');
+  }
+  return word + '냥';
+}
+export function nyang(text: string) {
+  return text
+    .replace(/(비가?|눈이?) 와요/g, '$1 온다요')
+    .replace(/(천둥이?|번개가?) 쳐요/g, '$1 친다요')
+    // 문장 끝 = 문장부호가 붙었거나 글 끝(담요 덮고 처럼 띄어쓰기만 있으면 문장 끝이 아님)
+    .replace(/([가-힣]+)요(?=([.!?~…]+|$))/g, (_m, word: string, marks: string | undefined) => {
+      if (word.endsWith('다')) return word + '냥';
+      return catEnd(word, !!marks?.includes('?'));
+    });
+}

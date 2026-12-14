@@ -82,3 +82,12 @@ test('WHO 기준이면 홈 게이지 등급과 꽉 차는 값이 WHO 표를 따�
   assert.equal(pm10Slide(false).progress, 60 / 150);
   assert.equal(pm10Slide(true).progress, 60 / 100);
 });
+
+test('반 넘게 지난 지금 시각의 비는 앞으로의 비로 치지 않음(배너·가이드·옷차림 같은 기준)', async () => {
+  const { firstOpenHour } = await import('./bestOutingWindow.ts');
+  assert.equal(firstOpenHour(new Date(2026, 11, 15, 3, 59)), 4);
+  assert.equal(firstOpenHour(new Date(2026, 11, 15, 3, 10)), 3);
+  const items = Array.from({ length: 6 }, (_, i) => ({ date: '2026-12-15', hour: `0${3 + i}:00`, isRainy: i === 0 || i === 3, label: '비' }));
+  assert.equal(rainOutlookText(items, new Date(2026, 11, 15, 3, 59)), '아침 6시쯤부터 비가 와요');
+  assert.equal(rainOutlookText(items, new Date(2026, 11, 15, 3, 10)), '새벽 3시쯤부터 비가 와요');
+});

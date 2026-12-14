@@ -12,6 +12,7 @@ import { isMultiDayEvent } from './calendarTimelineLayout';
 import { parseDateParts, weekdayLabels } from './calendarUtils';
 import { COPY } from '../../constants/copy';
 import type { ScrollViewInstance } from 'react-native';
+import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
 
 type Props = {
   events: CalendarEvent[];
@@ -57,7 +58,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
   const todayIndex = sections.findIndex(([date]) => date === todayDateLabel);
 
   return (
-    <ScrollView contentContainerStyle={styles.calendarAgendaContent} ref={scrollRef}>
+    <ScrollView contentContainerStyle={styles.calendarAgendaContent} onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll} ref={scrollRef} scrollEventThrottle={16}>
       {sections.map(([date, dayEvents], sectionIndex) => {
         const isToday = date === todayDateLabel;
         // 오늘 근처 몇 묶음만 차례로 살짝 올라오며 나타납니다(너무 길게 기다리지 않게).

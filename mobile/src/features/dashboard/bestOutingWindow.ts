@@ -18,6 +18,10 @@ const FIRST_HOUR = 6;
 const LAST_START_HOUR = 21; // 21~22시가 마지막 창
 const GOOD_SCORE = 62;
 
+// 남은 시간을 볼 때 첫 시각: 반 넘게 지난 시각(3시 40분의 3시)은 지난 것으로 봄.
+// 배너·일정 가이드·산책 시간·옷차림(서버)이 모두 이 기준이라 '3시 비'와 '6시부터 비'가 엇갈리지 않음.
+export const firstOpenHour = (now: Date) => now.getHours() + (now.getMinutes() >= 30 ? 1 : 0);
+
 function hourOf(item: { hour?: string; measuredAt?: string }) {
   const text = item.hour?.slice(0, 2) || item.measuredAt?.slice(11, 13);
   const hour = Number(text);

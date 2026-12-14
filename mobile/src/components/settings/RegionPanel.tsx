@@ -19,6 +19,9 @@ import { AppActionIcon } from '../shared/AppActionIcon';
 import { accentTone } from '../../theme/appTheme';
 import { COPY } from '../../constants/copy';
 import { WidgetShelf } from './WidgetShelf';
+import { ToduCat, TODU_INK } from '../home/Todu';
+import { setToduPrefs, useToduStore, type ToduPrefs } from '../../features/todu/toduSay';
+import { saveToduPrefs } from '../../storage/appStorage';
 
 // 서버가 공개로 내려주는 개인정보 처리방침 페이지(스토어에 등록하는 주소와 같음).
 const PRIVACY_POLICY_URL = `${API_URL.replace(/\/$/, '')}/privacy/`;
@@ -65,6 +68,8 @@ export function RegionPanel({
   onUseCurrentLocation: () => void;
   selectedRegion: RegionState;
 }) {
+  const toduPrefs = useToduStore().prefs;
+  const updateTodu = (next: ToduPrefs) => { setToduPrefs(next); saveToduPrefs(next); };
   const favoritePageSize = 5;
   const [isPickingNotificationRegion, setIsPickingNotificationRegion] = useState(false);
   const fixedNotificationRegion = notificationSettings.fixedRegion;
@@ -172,6 +177,30 @@ export function RegionPanel({
           label="WHO 미세먼지 기준"
           value={outfitSettings.whoDustStandard}
           onValueChange={(value) => onUpdateOutfitSetting('whoDustStandard', value)}
+        />
+      </View>
+
+      <View style={styles.settingsSection}>
+        <View style={styles.settingsSectionHeader}>
+          <View style={styles.settingsSectionIcon}>
+            <ToduCat accent={accentTone} animate={false} color={TODU_INK} mood="clear" size={26} />
+          </View>
+          <View style={styles.settingsSectionTitleGroup}>
+            <Text style={styles.settingsSectionTitle}>AI 친구 토두</Text>
+          </View>
+        </View>
+        <NotificationToggleRow
+          description="탭 바 위를 돌아다니는 고양이"
+          label="토두 보이기"
+          value={toduPrefs.show}
+          onValueChange={(show) => updateTodu({ ...toduPrefs, show })}
+        />
+        <NotificationToggleRow
+          description="스스로 말 걸지 않아요. 누르면 대답해요"
+          disabled={!toduPrefs.show}
+          label="조용히"
+          value={toduPrefs.quiet}
+          onValueChange={(quiet) => updateTodu({ ...toduPrefs, quiet })}
         />
       </View>
 

@@ -53,7 +53,10 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
         ? { caution: true, detail: COPY.dust, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
         : { caution: true, detail: `${COPY.noGoodTime}.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' };
 
-  const indoor: DefaultActivityGuide = badDust || rainRange
+  // 산책하기 좋은 시간이 따로 있으면 '오늘은 실내'라고 하지 않고 비 오는 시간만 말함(위 줄 산책 시간과 엇갈리지 않게)
+  const indoor: DefaultActivityGuide = rainRange && best && !badDust
+    ? { caution: false, detail: `${rainRange} 비 예보 · 그 시간엔 실내가 좋아요`, icon: 'activityIndoor', key: 'indoor', title: '실내 활동 추천' }
+    : badDust || rainRange
     ? { caution: false, detail: `${badDust ? '미세먼지' : '비'} 때문에 오늘은 실내가 좋아요`, icon: 'activityIndoor', key: 'indoor', title: '실내 활동 추천' }
     : cleanAir
       ? { caution: false, detail: '공기가 맑아 환기하기 좋아요', icon: 'activityIndoor', key: 'indoor', title: '환기하기 좋은 날' }

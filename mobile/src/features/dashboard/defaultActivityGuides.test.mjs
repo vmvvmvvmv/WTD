@@ -56,3 +56,15 @@ test('민감군이면 미세먼지 보통부터 야외를 줄이고 실내를 �
   assert.equal(guides[0].detail, '미세먼지가 나빠요.\n마스크를 챙기고 밖에 오래 있지 않는 게 좋아요.');
   assert.equal(guides[1].title, '실내 활동 추천');
 });
+
+test('산책 좋은 시간이 따로 있으면 비 오는 시간만 실내를 권한다(오늘 종일 실내라고 하지 않음)', () => {
+  const guides = buildDefaultActivityGuides({
+    bestWindow: { endHour: 9, pm10: 20, startHour: 7, temperature: 6, weatherLabel: '흐림' },
+    currentPm10: 20,
+    nowHour: 4,
+    todayDateLabel: today,
+    weatherItems: [hour(5), hour(6, { rain_probability: 70 }), hour(7), hour(8)],
+  });
+  assert.match(guides[0].detail, /^7~9시가 가장 좋아요/);
+  assert.equal(guides[1].detail, '6~7시 비 예보 · 그 시간엔 실내가 좋아요');
+});

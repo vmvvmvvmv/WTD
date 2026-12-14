@@ -32,6 +32,7 @@ import { useDashboardData } from '../features/dashboard/useDashboardData';
 import { useRegions } from '../features/region/useRegions';
 import { useStations } from '../features/stations/useStations';
 import { AppTabBar } from '../navigation/AppTabBar';
+import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../navigation/tabBarAutoHide';
 import { useNotificationSettings } from '../notifications/useNotificationSettings';
 import { loadStoredAppState, saveOutfitSettings } from '../storage/appStorage';
 import { loadCalendarDefaultLead } from '../features/calendar/calendarDefaultLead';
@@ -53,6 +54,8 @@ import { accentTone, applyAccentPalette } from '../theme/appTheme';
 import { SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
 import { weatherIconKind } from '../components/shared/WeatherIcon';
 import type { ScrollViewInstance } from 'react-native';
+import { TODU_ROOM } from '../features/todu/toduWalk';
+import { useToduStore } from '../features/todu/toduSay';
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
 // 데이터와 상태는 기능별 훅이 관리합니다: 지역(useRegions), 측정소(useStations), 홈 데이터(useDashboardData),
@@ -67,6 +70,7 @@ export function AppContent() {
   // 달력 위젯의 ⚙로 열리는 '위젯 설정' 화면.
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false);
   const [tabBarTop, setTabBarTop] = useState<number>();
+  const toduShown = useToduStore().prefs.show;
   const [showFavoritePicker, setShowFavoritePicker] = useState(false);
   const [showHomeRegionSearch, setShowHomeRegionSearch] = useState(false);
   const [homeRegionSearchText, setHomeRegionSearchText] = useState('');
@@ -592,8 +596,10 @@ export function AppContent() {
       <ScrollView
         key={activeTab}
         ref={mainScrollRef}
+        onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll}
+        scrollEventThrottle={16}
         style={styles.screenTransitionScroll}
-        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen]}
+        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, toduShown && { paddingBottom: 30 + TODU_ROOM }]}
         keyboardShouldPersistTaps="handled"
        refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={loadCurrentDust} />}
       >
