@@ -17,6 +17,6 @@ export function askExactAlarmIfNeeded() {
   askedThisRun = true;
   askConfirm('알림 시간 맞추기', "일정 알림을 정한 시간에 받으려면 '알람 및 리마인더'를 허용해 주세요.\n허용하지 않으면 조금 늦게 올 수 있어요.", [
     { style: 'cancel', text: '나중에' },
-    { onPress: () => ExactAlarm?.openSettings(), text: '허용하기' },
-  ]);
+    { description: '휴대폰 설정 화면이 열려요', onPress: () => ExactAlarm?.openSettings(), text: '허용하기' },
+  ], 'notification');
 }
