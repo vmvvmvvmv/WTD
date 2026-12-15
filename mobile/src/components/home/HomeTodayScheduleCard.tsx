@@ -4,11 +4,9 @@ import { useEffect, useState } from 'react';
 import Reanimated, { Easing, FadeIn, FadeOut, ReduceMotion, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
-import { accentTone } from '../../theme/appTheme';
 import type { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
 import { loadHomeTodayOpen, saveHomeTodayOpen } from '../../storage/appStorage';
 import { AppActionIcon } from '../shared/AppActionIcon';
-import { COPY } from '../../constants/copy';
 
 const LINE_HEIGHT = 44;
 let rememberedOpen: boolean | null = null;
@@ -44,17 +42,15 @@ function useRotation(count: number, active: boolean, withGap: boolean, resetKey:
 }
 
 // 홈 배너 위 '오늘 일정' 접기 띠.
-// - 접힘(기본): 띠 없이 배너 위 가운데에 작은 손잡이 탭만 매달립니다. 탭 안에 남은 일정이 5초마다 하나씩 넘어갑니다(없으면 '오늘 일정 없음'이 그대로).
-// - 탭을 누르면 위로 한 줄이 미끄러지듯 열립니다: 남은 일정을 가까운 순서대로 5초마다 넘기며 그때 날씨와 함께(누르면 캘린더),
-//   없으면 '오늘 일정이 없습니다 · 일정 추가'(누르면 오늘 날짜로 일정 추가).
+// - 접힘(기본): 띠 없이 배너 위 가운데에 작은 손잡이 탭만 매달립니다. 탭 안에 남은 일정이 5초마다 하나씩 넘어갑니다.
+// - 탭을 누르면 위로 한 줄이 미끄러지듯 열립니다: 남은 일정을 가까운 순서대로 5초마다 넘기며 그때 날씨와 함께(누르면 캘린더).
+// - 오늘 남은 일정이 없으면 탭째 그리지 않습니다('오늘 일정이 없어요' 탭은 빼기로 함, 사용자 결정).
 // 열림·닫힘은 기억해서 다음에 앱을 열어도 그대로입니다.
 export function HomeTodayScheduleCard({
   activityGuideRows,
-  onAddToday,
   onOpenCalendar,
 }: {
   activityGuideRows: ReturnType<typeof buildHomeActivityGuideItems>;
-  onAddToday?: () => void;
   onOpenCalendar?: () => void;
 }) {
   const reduceMotion = useReducedMotion();
@@ -88,44 +84,30 @@ export function HomeTodayScheduleCard({
   const shown = upcoming[lineIndex % Math.max(1, upcoming.length)];
 
   // 접힌 띠에 잠깐씩 보여 줄 문구: 남은 일정마다 "20:00 · test · 맑음 · 16°", 없으면 '오늘 일정 없음'.
-  const peekTexts = upcoming.length
-    ? upcoming.map((item) => [item.timeLabel.split('~')[0], item.title, item.forecastLabel].filter(Boolean).join(' · '))
-    : [COPY.noEventsToday];
+  const peekTexts = upcoming.map((item) => [item.timeLabel.split('~')[0], item.title, item.forecastLabel].filter(Boolean).join(' · '));
   // 쉬는 틈 없이 늘 보인다. 글자가 사라졌다 나타나며 손잡이(˅)만 남는 순간이 '깜빡이는 버튼'처럼 보였다.
   const peekIndex = useRotation(peekTexts.length, !open, false, peekTexts.join('|'));
   const peekText = peekIndex === null ? null : peekTexts[peekIndex % peekTexts.length];
+  if (!shown) return null;
 
   return (
     <View style={styles.homeTodayWrap}>
       <Reanimated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.homeTodayLineWrap, lineStyle]}>
-        {shown ? (
-          <Pressable
-            accessibilityLabel={`오늘 일정 ${upcoming.length}개. ${upcoming.map((item) => `${item.timeLabel} ${item.title}`).join(', ')}`}
-            accessibilityRole="button"
-            onPress={onOpenCalendar}
-            style={({ pressed }) => [styles.homeTodayLine, pressed && styles.pressedFeedback]}
-          >
-            <AppActionIcon name="schedule" size={24} />
-            <Reanimated.Text entering={fadeIn} exiting={fadeOut} key={shown.id} numberOfLines={1} style={styles.homeTodayLineText}>
-              {lineIndex === 0 ? '오늘 ' : '다음 '}
-              <Text style={styles.homeBestOutingTime}>{shown.timeLabel.split('~')[0]}</Text> {shown.title}
-              <Text style={styles.homeBestOutingDetails}>{`  ${shown.forecastLabel || shown.advice}`}</Text>
-            </Reanimated.Text>
-            {upcoming.length > 1 && <Text style={styles.homeTodayCounter}>{`${lineIndex + 1}/${upcoming.length}`}</Text>}
-            <DoodleIcon name="chevron-forward" size={16} />
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityLabel={`${COPY.noEventsToday}. ${COPY.addEvent}`}
-            accessibilityRole="button"
-            onPress={onAddToday}
-            style={({ pressed }) => [styles.homeTodayLine, pressed && styles.pressedFeedback]}
-          >
-            <AppActionIcon name="schedule" size={24} />
-            <Text numberOfLines={1} style={styles.homeTodayLineText}>{COPY.noEventsToday}</Text>
-            <Text style={[styles.homeTodayAddText, { color: accentTone }]}>{`+ ${COPY.addEvent}`}</Text>
-          </Pressable>
-        )}
+        <Pressable
+          accessibilityLabel={`오늘 일정 ${upcoming.length}개. ${upcoming.map((item) => `${item.timeLabel} ${item.title}`).join(', ')}`}
+          accessibilityRole="button"
+          onPress={onOpenCalendar}
+          style={({ pressed }) => [styles.homeTodayLine, pressed && styles.pressedFeedback]}
+        >
+          <AppActionIcon name="schedule" size={24} />
+          <Reanimated.Text entering={fadeIn} exiting={fadeOut} key={shown.id} numberOfLines={1} style={styles.homeTodayLineText}>
+            {lineIndex === 0 ? '오늘 ' : '다음 '}
+            <Text style={styles.homeBestOutingTime}>{shown.timeLabel.split('~')[0]}</Text> {shown.title}
+            <Text style={styles.homeBestOutingDetails}>{`  ${shown.forecastLabel || shown.advice}`}</Text>
+          </Reanimated.Text>
+          {upcoming.length > 1 && <Text style={styles.homeTodayCounter}>{`${lineIndex + 1}/${upcoming.length}`}</Text>}
+          <DoodleIcon name="chevron-forward" size={16} />
+        </Pressable>
       </Reanimated.View>
       {/* 손잡이 탭: 띠 아래 가운데에 매달려 배너 윗부분만 살짝(20) 덮습니다. 접혀 있으면 5초마다 일정이 탭 안에 잠깐 보입니다. */}
       <View pointerEvents="box-none" style={styles.homeTodayTabRow}>

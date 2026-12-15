@@ -219,7 +219,7 @@ export function HomePanel({
   };
   return (
     <View>
-      <HomeTodayScheduleCard activityGuideRows={activityGuideRows} onAddToday={onAddToday} onOpenCalendar={onOpenCalendar} />
+      <HomeTodayScheduleCard activityGuideRows={activityGuideRows} onOpenCalendar={onOpenCalendar} />
       <HomeHeroBanner
         dustHourlyItems={todayDustItems}
         bestOutingWindow={bestOutingWindow}

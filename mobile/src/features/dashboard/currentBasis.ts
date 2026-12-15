@@ -30,11 +30,10 @@ export function formatCurrentBasis(item?: CurrentDustItem | null, now = new Date
   if (item.source === 'stored_daily_latest') {
     return `${measuredAt.getMonth() + 1}월 ${measuredAt.getDate()}일 하루 평균 · 실시간 측정값 없음`;
   }
-  const timestamp = [
-    measuredAt.getFullYear(),
-    String(measuredAt.getMonth() + 1).padStart(2, '0'),
-    String(measuredAt.getDate()).padStart(2, '0'),
-  ].join('-') + ` ${String(measuredAt.getHours()).padStart(2, '0')}:${String(measuredAt.getMinutes()).padStart(2, '0')}`;
+  // 오늘 측정값이면 시각만('00:00 기준'), 다른 날이면 앱의 다른 글자처럼 'M월 D일'을 앞에 붙입니다.
+  const clock = `${String(measuredAt.getHours()).padStart(2, '0')}:${String(measuredAt.getMinutes()).padStart(2, '0')}`;
+  const sameDay = measuredAt.toDateString() === now.toDateString();
+  const timestamp = sameDay ? clock : `${measuredAt.getMonth() + 1}월 ${measuredAt.getDate()}일 ${clock}`;
   const age = measurementAgeLabel(measuredAt, now);
   return age ? `${timestamp} 기준 · ${age}` : `${timestamp} 기준`;
 }
