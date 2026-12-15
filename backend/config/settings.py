@@ -263,7 +263,8 @@ CSRF_COOKIE_SECURE = env_bool('COOKIE_SECURE', not DEBUG)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # 앞단 리버스 프록시 단계 수 (예: nginx 1개면 1). 0이면 X-Forwarded-For를 무시하고 REMOTE_ADDR를 쓴다.
 TRUSTED_PROXY_COUNT = max(0, env_int('TRUSTED_PROXY_COUNT', 0))
-SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', not DEBUG)
+# 테스트는 http로 요청하므로 https 이동을 끈다(서버 .env 그대로 manage.py test를 돌려도 301이 안 나게).
+SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', not DEBUG) and 'test' not in sys.argv[1:2]
 SECURE_HSTS_SECONDS = int(env_value('SECURE_HSTS_SECONDS', '0' if DEBUG else '31536000'))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', not DEBUG)
 SECURE_HSTS_PRELOAD = env_bool('SECURE_HSTS_PRELOAD', False)

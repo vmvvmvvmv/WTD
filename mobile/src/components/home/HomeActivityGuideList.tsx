@@ -2,8 +2,6 @@ import { Pressable, Text, View } from 'react-native';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 import { styles } from '../../styles/appStyles';
-import { bauhausColors } from '../../theme/bauhaus';
-import { semanticColors } from '../../theme/semanticColors';
 import { accentTone } from '../../theme/appTheme';
 import type { CalendarEvent } from '../../types/calendar';
 import { ACTIVITY_WEATHER_ICONS, activityForecastColor } from '../../features/dashboard/activityWeatherIcons';
@@ -54,7 +52,7 @@ export function HomeActivityGuideList({
               key={guide.key}
               style={styles.activityGuideRow}
             >
-              <View style={[styles.activityGuideIconBox, { backgroundColor: guide.caution ? semanticColors.weather.caution.soft : bauhausColors.blueSoft }]}>
+              <View style={styles.activityGuideIconBox}>
                 <AppActionIcon name={guide.icon} size={30} />
               </View>
               <View style={styles.activityGuideTextGroup}>
@@ -76,7 +74,7 @@ export function HomeActivityGuideList({
               >
                 <View
                   accessibilityLabel={item.forecastLabel || undefined}
-                  style={[styles.activityGuideIconBox, completed ? styles.activityGuideIconBoxCompleted : { backgroundColor: ACTIVITY_WEATHER_ICONS[item.weatherKind].background }]}
+                  style={styles.activityGuideIconBox}
                 >
                   <WeatherIcon kind={ACTIVITY_WEATHER_ICONS[item.weatherKind].kind} size={29} style={completed ? { opacity: 0.45 } : undefined} />
                 </View>

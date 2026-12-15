@@ -80,6 +80,9 @@ type RiskContext = {
 };
 
 const EVENT_WEATHER_BUFFER_MS = 60 * 60 * 1000;
+// 한 시간 칸은 반 넘게 걸쳐야 그 시각의 날씨로 봄: 10시 10분 일정엔 10시 칸, 9시 40분 지금엔 9시 칸은 지난 것.
+// 홈 배너·일정 가이드(firstOpenHour)·서버 옷차림과 같은 기준.
+const HALF_SLOT_MS = 30 * 60 * 1000;
 
 const TEXT = {
   currentBasis: '현재 기준',
@@ -172,7 +175,7 @@ function isPointInEventRange(pointDateValue: string, pointTime: string, event: C
   const point = dateTimeMs(pointDateValue, pointTime);
   const { end, start } = eventRange(event);
   if (typeof point !== 'number' || typeof start !== 'number' || typeof end !== 'number') return false;
-  return end > start ? point >= start && point < end : point === start;
+  return end > start ? point > start - HALF_SLOT_MS && point < end : point === start;
 }
 
 function isPointNearEventRange(pointDateValue: string, pointTime: string, event: CalendarEvent) {
@@ -342,6 +345,8 @@ function slotReasons(slot: CalendarEvent, weatherPoints: WeatherPoint[], dustPoi
 // 하루 안의 일정이 비·천둥·폭염·나쁜 미세먼지와 겹치면 앞뒤로 1~3시간 옮겨, 그런 게 하나도 없는 시간을 찾습니다.
 function findRainFreeSuggestion(event: CalendarEvent, weatherPoints: WeatherPoint[], dustPoints: DustPoint[], dustLimit: number, now: Date): RainFreeSuggestion | undefined {
   if (event.endDate && event.endDate !== event.date) return undefined;
+  // 이미 시작한 일정은 미루라고 하지 않음(우산 같은 지금 할 조언만)
+  if ((dateTimeMs(event.date, event.time) ?? Infinity) <= now.getTime()) return undefined;
   const reasons = slotReasons(event, weatherPoints, dustPoints, dustLimit);
   const reason = SHIFT_REASON_ORDER.find((item) => reasons.has(item));
   if (!reason) return undefined;
@@ -480,7 +485,11 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
   }
 
   const dustResult = pickDustPoint(event, normalizeDustPoints(context.dustItems));
-  const weatherPoints = normalizeWeatherPoints(context.weatherItems);
+  // 오늘 반 넘게 지난 시간 칸은 빼고 봄(진행 중인 일정에 이미 지나간 비를 말하지 않게)
+  const now = context.now ?? new Date();
+  const nowLabel = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const weatherPoints = normalizeWeatherPoints(context.weatherItems)
+    .filter((point) => point.date !== nowLabel || nowLabel !== context.todayDateLabel || (dateTimeMs(point.date, point.label) ?? Infinity) > now.getTime() - HALF_SLOT_MS);
   const weatherResult = selectWeatherPoints(event, weatherPoints);
   const weatherAggregate = aggregateWeather(weatherResult.points);
   const coveredDates = new Set(weatherPoints.filter((point) => isPointInEventRange(point.date, point.label, event)).map((point) => point.date));

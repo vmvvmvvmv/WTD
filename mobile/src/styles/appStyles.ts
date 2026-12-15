@@ -191,8 +191,8 @@ const appStyles = StyleSheet.create({
   activityGuideItemGroup: { gap: 6 },
   activityGuideRow: { alignItems: 'center', borderTopColor: '#EFEFF1', borderTopWidth: 1, flexDirection: 'row', gap: 12, minHeight: 88, paddingVertical: 12 },
   activityGuideRowCompleted: { backgroundColor: '#F8FAFC' },
-  activityGuideIconBox: { alignItems: 'center', borderRadius: 14, flexShrink: 0, height: 48, justifyContent: 'center', width: 48 },
-  activityGuideIconBoxCompleted: { backgroundColor: '#EEF2F6' },
+  // 아이콘은 네모 타일 없이 그림만(자리 폭은 그대로 둬 글 줄이 안 흔들리게)
+  activityGuideIconBox: { alignItems: 'center', flexShrink: 0, height: 48, justifyContent: 'center', width: 48 },
   activityGuideTextGroup: { flex: 1, minWidth: 0 },
   activityGuideTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
   activityGuideRowTitle: { color: textColors.primary, flexShrink: 1, fontSize: 14, fontWeight: '600' },

@@ -5,7 +5,6 @@ import Reanimated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { useHolidayNames } from '../../features/calendar/useHolidayNames';
 import { styles } from '../../styles/appStyles';
-import { accentTone } from '../../theme/appTheme';
 import { bauhausColors } from '../../theme/bauhaus';
 import type { CalendarEvent } from '../../types/calendar';
 import { isMultiDayEvent } from './calendarTimelineLayout';
@@ -77,7 +76,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
               <Text style={[styles.calendarAgendaHeaderText, isToday && styles.calendarAgendaHeaderToday]}>{sectionTitle(date, todayDateLabel)}</Text>
               {!!holidays[date] && <Text style={[styles.calendarAgendaHeaderText, styles.calendarHolidayText]}>{holidays[date]}</Text>}
               {isToday && <Text style={styles.calendarAgendaTodayTag}>오늘</Text>}
-              {/* 오늘은 '+ 일정 추가', 다른 날은 '+'만(목록이 복잡해지지 않게). */}
+              {/* 날마다 같은 '+'(목록이 복잡해지지 않게, 오늘은 '오늘' 표시로 구별). */}
               {!!onAddForDate && (
                 <Pressable
                   accessibilityLabel={`${sectionTitle(date, todayDateLabel)} 일정 추가`}
@@ -86,8 +85,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
                   onPress={() => onAddForDate(date)}
                   style={({ pressed }) => [styles.calendarAgendaAddButton, pressed && styles.pressedFeedback]}
                 >
-                  <DoodleIcon name="add" size={isToday ? 16 : 20} />
-                  {isToday && <Text style={[styles.calendarAgendaAddText, { color: accentTone }]}>{COPY.addEvent}</Text>}
+                  <DoodleIcon name="add" size={20} />
                 </Pressable>
               )}
             </View>
@@ -99,7 +97,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
                   accessibilityLabel={`${event.title} 일정`}
                   key={event.id}
                   onPress={() => onSelectDate(date)}
-                  style={({ pressed }) => [styles.calendarAgendaItem, { backgroundColor: `${tone}14` }, pressed && styles.pressedFeedback]}
+                  style={({ pressed }) => [styles.calendarAgendaItem, { borderLeftColor: tone }, pressed && styles.pressedFeedback]}
                 >
                   <DoodleIcon name="calendar-clear" size={18} style={styles.calendarAgendaIcon} />
                   <View style={styles.calendarAgendaBody}>

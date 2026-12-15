@@ -25,6 +25,8 @@ export const HOME_TODAY_OPEN_STORAGE_KEY = 'dust.home-today-open';
 // AI 친구 토두 설정 {show, quiet}(JSON).
 export const TODU_PREFS_STORAGE_KEY = 'dust.todu-prefs';
 export const TODU_BOND_STORAGE_KEY = 'dust.todu-bond';
+export const TODU_MEMORY_STORAGE_KEY = 'dust.todu-memory';
+export const NEWS_CACHE_STORAGE_KEY = 'dust.news-cache';
 // 새 일정 알림 기본값(몇 시간 전, 'none'이면 알림 없음).
 export const CALENDAR_DEFAULT_LEAD_STORAGE_KEY = 'dust.calendar-default-lead';
 export const HOLIDAYS_STORAGE_KEY = 'dust.holidays';

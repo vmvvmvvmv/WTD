@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { parseBond, type ToduBond } from '../features/todu/toduBond';
+import { parseNewsCache, type NewsCache } from '../features/news/newsCache';
 
 import { toIsoDate } from '../utils/date';
 import { parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
@@ -13,6 +14,8 @@ import {
   MEMO_HISTORY_STORAGE_KEY,
   HOME_TODAY_OPEN_STORAGE_KEY,
   TODU_BOND_STORAGE_KEY,
+  TODU_MEMORY_STORAGE_KEY,
+  NEWS_CACHE_STORAGE_KEY,
   TODU_PREFS_STORAGE_KEY,
   CALENDAR_DEFAULT_LEAD_STORAGE_KEY,
   FAVORITE_REGIONS_STORAGE_KEY,
@@ -201,6 +204,14 @@ export async function loadToduBond() {
 export function saveToduBond(bond: ToduBond) {
   return saveString(TODU_BOND_STORAGE_KEY, JSON.stringify(bond));
 }
+
+// 토두가 오늘 이미 한 알림·경고(features/todu/toduBrief의 toduMemoryJson 모양)
+export const loadToduMemory = () => safeGet(TODU_MEMORY_STORAGE_KEY);
+export const saveToduMemory = (json: string) => saveString(TODU_MEMORY_STORAGE_KEY, json);
+
+// 마지막으로 받은 날씨 뉴스(features/news/newsCache)
+export const loadNewsCache = async () => parseNewsCache(await safeGet(NEWS_CACHE_STORAGE_KEY));
+export const saveNewsCache = (cache: NewsCache) => saveString(NEWS_CACHE_STORAGE_KEY, JSON.stringify(cache));
 
 // 새 일정 알림 기본값. 저장한 적 없으면 undefined(앱 기본값 1시간 전을 씀).
 export async function loadCalendarDefaultLeadValue(): Promise<number | null | undefined> {

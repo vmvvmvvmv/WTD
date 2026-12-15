@@ -140,3 +140,20 @@ export function nyang(text: string) {
       return catEnd(word, !!marks?.includes('?'));
     });
 }
+
+// 오늘 이미 한 알림·경고와 일정마다 본 완료 여부: 앱을 껐다 켜도 같은 말을 또 하지 않게 저장. 날이 바뀌면 비움.
+export type ToduMemory = { reminded: Set<string>; seen: Map<string, boolean>; warned: Set<string> };
+export function parseToduMemory(raw: string | null | undefined, today: string): ToduMemory {
+  const empty: ToduMemory = { reminded: new Set(), seen: new Map(), warned: new Set() };
+  try {
+    const v = JSON.parse(raw ?? '');
+    if (v?.day !== today) return empty;
+    const ids = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : []);
+    const seen = v.seen && typeof v.seen === 'object' ? Object.entries(v.seen).filter((e): e is [string, boolean] => typeof e[1] === 'boolean') : [];
+    return { reminded: new Set(ids(v.reminded)), seen: new Map(seen), warned: new Set(ids(v.warned)) };
+  } catch {
+    return empty;
+  }
+}
+export const toduMemoryJson = (m: ToduMemory, today: string) =>
+  JSON.stringify({ day: today, reminded: [...m.reminded], seen: Object.fromEntries(m.seen), warned: [...m.warned] });

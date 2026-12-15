@@ -6,11 +6,11 @@ import Svg, { G, Path } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone, currentAccent } from '../../theme/appTheme';
-import { dayPart, dueReminder, justFinished, nyang, outdoorWarning, planBrief, praiseLine, withClock } from '../../features/todu/toduBrief';
+import { dayPart, dueReminder, justFinished, nyang, outdoorWarning, parseToduMemory, planBrief, praiseLine, toduMemoryJson, withClock, type ToduMemory } from '../../features/todu/toduBrief';
 import { TODU_SCRUFF, TODU_VIEW_BOX as VB, type ToduCue } from '../../features/todu/toduMotion';
 import { useToduStore } from '../../features/todu/toduSay';
 import { bondLevel, canFeed, dayKey, feedBond, finishBond, greetLine, touchBond, visitBond, type ToduBond } from '../../features/todu/toduBond';
-import { loadToduBond, saveToduBond } from '../../storage/appStorage';
+import { loadToduBond, loadToduMemory, saveToduBond, saveToduMemory } from '../../storage/appStorage';
 import { onTabScroll, scrolledRecently, useContentBehind } from '../../navigation/tabBarAutoHide';
 import { scanBehind } from '../../features/todu/toduScan';
 import {
@@ -49,6 +49,7 @@ const TOP_RESERVE = 170; // 위쪽 머리말(지역 이름 등)은 가리지 않
 const BUBBLE_W = 210;
 const BUBBLE_MS = 4500;
 const LONG_BUBBLE_MS = 8000; // 일정 알림·아침 요약은 더 오래
+const URGENT_BUBBLE_MS = 15000; // 일정 알림·날씨 경고(진한 말풍선): 15초 또는 토두를 누를 때까지
 const SAY_CHANCE = 0.6; // 앉을 때 스스로 한마디 할 확률
 const CHECK_MS = 30000; // 시간대·일정 알림 확인 간격
 const HIDE_CHANCE = 0.12; // 쉬다 움직일 때 숨바꼭질할 확률
@@ -94,9 +95,17 @@ const visitToday = () => {
   bond = v.bond;
   saveToduBond(bond).catch(() => {});
 };
-const reminded = new Set<string>();
-const warned = new Set<string>();
-const seenDone = new Map<string, boolean>(); // 일정마다 마지막으로 본 완료 여부(끝나는 순간 칭찬)
+// 오늘 이미 한 알림·경고, 일정마다 마지막으로 본 완료 여부(끝나는 순간 칭찬). 앱을 껐다 켜도 이어지게 저장.
+let memory: ToduMemory | null = null;
+let memoryDay = '';
+let memorySaved = '';
+let memoryLoading: Promise<void> | null = null;
+const loadMemory = () => (memoryLoading ??= loadToduMemory().then((raw) => { memoryDay = dayKey(new Date()); memory = parseToduMemory(raw, memoryDay); memorySaved = raw ?? ''; }, () => { memoryDay = dayKey(new Date()); memory = parseToduMemory(null, memoryDay); }));
+const rememberNow = () => {
+  if (!memory) return;
+  const json = toduMemoryJson(memory, memoryDay);
+  if (json !== memorySaved) { memorySaved = json; saveToduMemory(json).catch(() => {}); }
+};
 
 // groundFromBottom: 다 내려간 탭 바일 때의 땅(부모 아래에서). lift: 지금 땅까지 올리는 값(탭 바 움직임과 같이 감).
 export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBottom: number; hidden: boolean; lift: Animated.AnimatedInterpolation<number> }) {
@@ -109,6 +118,9 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const [width, setWidth] = useState(0);
   const [pose, setPose] = useState<Pose>({ dir: 1, elev: 0, frame: 0, mode: 'sit', tilt: 0, x: savedX });
   const [bubble, setBubble] = useState<string | null>(null);
+  // 중요한 말(일정 알림·날씨 경고)은 진한 말풍선으로 오래, 스크롤·수다에 가려지지 않게
+  const [urgent, setUrgent] = useState(false);
+  const urgentRef = useRef(false);
   const [cue, setCue] = useState<{ n: number; name: ToduCue }>();
   const [hour, setHour] = useState(() => new Date().getHours());
   const [touchedAt, setTouchedAt] = useState(0);
@@ -144,18 +156,20 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const x = Number.isNaN(pose.x) ? width * 0.8 : onGround ? clamp(pose.x, EDGE, width - EDGE) : pose.x;
   useEffect(() => { if (width > 0 && pose.mode === 'sit') savedX = x; }, [pose.mode, width, x]);
 
-  const say_ = (text: string | undefined | null, ms = BUBBLE_MS) => {
+  const say_ = (text: string | undefined | null, ms = BUBBLE_MS, important = false) => {
     if (!text) return;
     clearTimeout(bubbleTimer.current);
+    urgentRef.current = important;
+    setUrgent(important);
     setBubble(nyang(text)); // 무슨 말이든 고양이 말투로
-    bubbleTimer.current = setTimeout(() => setBubble(null), ms);
+    bubbleTimer.current = setTimeout(() => { urgentRef.current = false; setUrgent(false); setBubble(null); }, important ? URGENT_BUBBLE_MS : ms);
   };
   // 스스로 하는 말은 조용히 모드·글자 입력 중·스크롤 중엔 안 함(누르면 하는 대답은 늘 함)
   const keyboardOpen = useRef(false);
   const quietNow = () => prefs.quiet || keyboardOpen.current || scrolledRecently();
-  const chat_ = (text: string | undefined | null, ms = BUBBLE_MS) => { if (!quietNow()) say_(text, ms); };
+  const chat_ = (text: string | undefined | null, ms = BUBBLE_MS) => { if (!quietNow() && !urgentRef.current) say_(text, ms); };
   useEffect(() => {
-    const hide = () => { clearTimeout(bubbleTimer.current); setBubble(null); };
+    const hide = () => { if (urgentRef.current) return; clearTimeout(bubbleTimer.current); setBubble(null); };
     const offScroll = onTabScroll(hide);
     const show = Keyboard.addListener('keyboardDidShow', () => { keyboardOpen.current = true; hide(); });
     const gone = Keyboard.addListener('keyboardDidHide', () => { keyboardOpen.current = false; });
@@ -182,9 +196,14 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   useEffect(() => { busy.current = pose.mode !== 'sit' && pose.mode !== 'perch'; }, [pose.mode]);
   useEffect(() => {
     if (!width) return undefined;
-    const check = () => {
+    const check = () => { decide(); rememberNow(); };
+    const decide = () => {
       const now = new Date();
       setHour(now.getHours());
+      // 저장해 둔 오늘 기억을 불러온 뒤부터 판단(불러오기 전에 알림을 또 하지 않게). 날이 바뀌면 비움.
+      if (!memory) { loadMemory().then(check).catch(() => {}); return; }
+      if (dayKey(now) !== memoryDay) { memoryDay = dayKey(now); memory = parseToduMemory(null, memoryDay); }
+      const { reminded, seen: seenDone, warned } = memory;
       const part = dayPart(now.getHours());
       // 조용해야 할 땐 알림을 미뤄 다음 확인(30초 뒤) 때 다시 봄
       const live = withClock(plans, now);
@@ -198,7 +217,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       if (reminder) {
         reminded.add(reminder.id);
         act('call');
-        say_(reminder.line, LONG_BUBBLE_MS);
+        say_(reminder.line, LONG_BUBBLE_MS, true);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         return;
       }
@@ -213,7 +232,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       if (warning) {
         warned.add(warning.id);
         act('call');
-        say_(warning.line, LONG_BUBBLE_MS);
+        say_(warning.line, LONG_BUBBLE_MS, true);
         return;
       }
       if (greetPending && part !== 'asleep') {
@@ -250,7 +269,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     const schedule = () => {
       clearTimeout(sitTimer.current);
       sitTimer.current = setTimeout(() => {
-        setBubble(null);
+        if (!urgentRef.current) setBubble(null);
         if (Math.random() < CLIMB_CHANCE && maxElev > 120) {
           climbRef.current = { fromX: x, side: x < width / 2 ? -1 : 1, toElev: maxElev * (0.3 + Math.random() * 0.35) };
           setPose((p) => ({ ...p, mode: 'climb', x }));
@@ -522,11 +541,11 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     >
       {width > 0 && bubble ? (
         <View pointerEvents="none" style={{ alignItems: bubbleAlign, bottom: pose.elev + BOX_H + 2 + (say?.props.includes('umbrella') ? UMBRELLA_H : 0), left: bubbleLeft, position: 'absolute', width: BUBBLE_W }}>
-          <Text numberOfLines={2} style={[styles.toduBubble, { backgroundColor: tone.blueSoft, borderColor: tone.blueLine, color: tone.blueText }]}>
+          <Text numberOfLines={urgent ? 3 : 2} style={[styles.toduBubble, urgent ? { backgroundColor: tone.blueText, borderColor: tone.blueText, color: '#FFFFFF' } : { backgroundColor: tone.blueSoft, borderColor: tone.blueLine, color: tone.blueText }]}>
             {bubble}
           </Text>
           {/* 말풍선 꼬리: 토두 쪽을 가리키는 작은 세모 */}
-          <View style={[styles.toduBubbleTail, { alignSelf: 'flex-start', borderTopColor: tone.blueLine, marginLeft: tailX - 6 }]} />
+          <View style={[styles.toduBubbleTail, { alignSelf: 'flex-start', borderTopColor: urgent ? tone.blueText : tone.blueLine, marginLeft: tailX - 6 }]} />
         </View>
       ) : null}
       {width > 0 && play?.kind === 'snack' ? (

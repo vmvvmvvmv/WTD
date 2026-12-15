@@ -6,8 +6,13 @@ import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { COPY } from '../../constants/copy';
+import type { NewsCache } from '../../features/news/newsCache';
+import { loadNewsCache, saveNewsCache } from '../../storage/appStorage';
 
 const NEWS_REFRESH_MS = 10 * 60 * 1000;
+// 마지막으로 받은 뉴스(앱 안에서 함께 씀, 앱을 켤 때 저장본에서 채움)
+let cache: NewsCache | null = null;
+let cacheLoading: Promise<void> | null = null;
 
 // '3분 전', '2시간 전', 하루가 넘으면 '12월 5일'.
 export function newsTimeLabel(iso: string, now = Date.now()) {
@@ -20,27 +25,40 @@ export function newsTimeLabel(iso: string, now = Date.now()) {
   return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
-// 홈 '날씨 뉴스' 탭: 처음 열 때 한 번 불러온다. 기사를 누르면 브라우저로 원문을 연다.
+// 홈 '날씨 뉴스' 탭: 홈을 열 때 미리 받아 두고(탭을 누르면 바로 보임), 지난번 뉴스가 있으면 새로 받는 동안 그걸 먼저 보여 준다.
+// 기사를 누르면 브라우저로 원문을 연다.
 export function HomeNewsList({ active, city }: { active: boolean; city?: string }) {
-  const [items, setItems] = useState<WeatherNewsItem[] | null>(null);
+  const start = cache && cache.city === city ? cache : null;
+  const [items, setItems] = useState<WeatherNewsItem[] | null>(start?.items ?? null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const loadedAt = useRef(0);
-  const loadedCity = useRef<string | undefined>(undefined);
+  const loadedAt = useRef(start?.at ?? 0);
+  const loadedCity = useRef<string | undefined>(start ? city : undefined);
   const load = useCallback(() => {
     setStatus('loading');
     getWeatherNews(city)
       .then((data) => {
         loadedAt.current = Date.now();
         loadedCity.current = city;
-        setItems(data.items ?? []);
+        const fresh = { at: loadedAt.current, city, items: data.items ?? [] };
+        cache = fresh;
+        saveNewsCache(fresh).catch(() => {});
+        setItems(fresh.items);
         setStatus('idle');
       })
       .catch(() => setStatus('failed'));
   }, [city]);
-  // 탭을 열 때마다, 마지막으로 받은 지 10분이 지났거나 지역(시·도)이 바뀌었으면 새로 받는다(서버도 15분마다 새로 모은다).
+  // 홈에 들어올 때와 탭을 열 때, 마지막으로 받은 지 10분이 지났거나 지역(시·도)이 바뀌었으면 새로 받는다(서버도 15분마다 새로 모은다).
+  // 앱을 켠 뒤 처음엔 저장해 둔 뉴스를 먼저 채운다.
   useEffect(() => {
-    if (active && status !== 'loading' && (Date.now() - loadedAt.current > NEWS_REFRESH_MS || loadedCity.current !== city)) load();
-    // status는 일부러 뺐다: 실패한 뒤 저절로 계속 다시 부르지 않게.
+    let alive = true;
+    (cacheLoading ??= loadNewsCache().then((c) => { cache ??= c; }, () => {})).then(() => {
+      if (!alive) return;
+      const saved = cache;
+      if (!items && saved && saved.city === city) { setItems(saved.items); loadedAt.current = saved.at; loadedCity.current = city; }
+      if (status !== 'loading' && (Date.now() - loadedAt.current > NEWS_REFRESH_MS || loadedCity.current !== city)) load();
+    });
+    return () => { alive = false; };
+    // status·items는 일부러 뺐다: 실패한 뒤 저절로 계속 다시 부르지 않게.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, load]);
 

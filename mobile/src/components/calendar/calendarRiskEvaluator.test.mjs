@@ -198,3 +198,24 @@ test('WHO 기준을 고르면 미세먼지 60부터 조정, 100을 넘으면 나
   assert.equal(evaluateCalendarEventRisk(event, { ...context, dustItems: dustAt(110) }).level, 'adjust');
   assert.equal(evaluateCalendarEventRisk(event, { ...context, dustItems: dustAt(110), whoDust: true }).level, 'bad');
 });
+
+test('진행 중인 일정엔 반 넘게 지난 시간 칸의 비를 말하지 않고, 10시 10분 일정엔 10시 칸을 씀', () => {
+  const day = '2026-12-15';
+  const items = [8, 9, 10, 11].map((h) => ({ date: day, hour: `${String(h).padStart(2, '0')}:00`, label: h === 8 ? '비' : '흐림', rain_mm: h === 8 ? 2 : 0, rain_probability: h === 8 ? 80 : 20, temperature: 8, wind_speed: 1 }));
+  const ongoing = evaluateCalendarEventRisk({ ...event, date: day, endTime: '11:00', time: '08:00' }, { now: new Date(2026, 11, 15, 9, 40), todayDateLabel: day, weatherItems: items });
+  assert.equal(ongoing.rainTimeRange, undefined);
+  const later = evaluateCalendarEventRisk({ ...event, date: day, endTime: '12:00', time: '10:10' }, { now: new Date(2026, 11, 15, 7, 0), todayDateLabel: day, weatherItems: items.map((i) => (i.hour === '10:00' ? { ...i, label: '비', rain_mm: 1, rain_probability: 70 } : { ...i, label: '흐림', rain_mm: 0, rain_probability: 20 })) });
+  assert.equal(later.rainTimeRange, '10:00~11:00');
+});
+
+test('이미 시작한 일정엔 미루기를 권하지 않고, 아직 안 한 일정엔 권함', () => {
+  const day = '2026-12-15';
+  const items = [15, 16, 17, 18, 19, 20, 21].map((h) => ({ date: day, hour: `${h}:00`, label: h === 17 ? '비' : '흐림', rain_mm: h === 17 ? 1 : 0, rain_probability: h === 17 ? 80 : 20, temperature: 8, wind_speed: 1 }));
+  const now = new Date(2026, 11, 15, 16, 42);
+  const ongoing = evaluateCalendarEventRisk({ ...event, date: day, endTime: '19:00', time: '15:00' }, { now, todayDateLabel: day, weatherItems: items });
+  assert.equal(ongoing.rainTimeRange, '17:00~18:00');
+  assert.equal(ongoing.rainFreeSuggestion, undefined);
+  assert.doesNotMatch(ongoing.desc, /미루면/);
+  const later = evaluateCalendarEventRisk({ ...event, date: day, endTime: '18:30', time: '17:10' }, { now, todayDateLabel: day, weatherItems: items });
+  assert.equal(later.rainFreeSuggestion?.offsetHours, 1);
+});
