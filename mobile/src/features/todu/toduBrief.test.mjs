@@ -98,3 +98,15 @@ test('고양이 말투: 반말 + 냥, 문장 끝만', () => {
   ];
   for (const [input, want] of cases) assert.equal(nyang(input), want);
 });
+
+test('오늘 한 알림·경고·완료 기억은 저장했다 그대로 돌아오고, 다른 날이거나 깨진 값이면 비어 있음', async () => {
+  const { parseToduMemory, toduMemoryJson } = await import('./toduBrief.ts');
+  const m = { reminded: new Set(['a']), seen: new Map([['a', false], ['b', true]]), warned: new Set(['b']) };
+  const back = parseToduMemory(toduMemoryJson(m, '2026-12-15'), '2026-12-15');
+  assert.deepEqual([...back.reminded], ['a']);
+  assert.deepEqual([...back.warned], ['b']);
+  assert.equal(back.seen.get('a'), false);
+  assert.equal(parseToduMemory(toduMemoryJson(m, '2026-12-14'), '2026-12-15').reminded.size, 0);
+  assert.equal(parseToduMemory('{깨짐', '2026-12-15').seen.size, 0);
+  assert.equal(parseToduMemory(null, '2026-12-15').warned.size, 0);
+});

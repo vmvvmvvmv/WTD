@@ -290,7 +290,7 @@ export function CalendarDaySheet({
             >
               <View style={[styles.calendarEventRow, isCompact && styles.calendarEventRowCompact, index === 0 && { borderTopWidth: 0 }]}>
                 <View style={[styles.calendarEventMainRow, isCompact && styles.calendarEventMainRowCompact]}>
-                  <View accessibilityLabel={forecastLabel || undefined} style={[styles.calendarEventIcon, { backgroundColor: weatherIconStyle.background }]}>
+                  <View accessibilityLabel={forecastLabel || undefined} style={styles.calendarEventIcon}>
                     <WeatherIcon kind={weatherIconStyle.kind} size={30} />
                   </View>
                   <Pressable

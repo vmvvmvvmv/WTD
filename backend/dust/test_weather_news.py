@@ -116,6 +116,7 @@ class RegionalWeatherNewsTests(TestCase):
         ranked = sorted([national, other, local, local_major], key=lambda item: news._sort_key(item, now, "부산"), reverse=True)
         self.assertEqual([item["title"] for item in ranked], ["부산 내일 비 그쳐", "부산 밤부터 비", "내일 전국 비", "대구 밤부터 비"])
 
+    @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
     @patch.object(news, "public_api_get")
     def test_view_adds_area_query_and_ignores_unknown_city(self, api_get):
         api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": []}))
