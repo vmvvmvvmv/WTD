@@ -10,6 +10,7 @@ import type { RegionState } from '../../types/region';
 import type { WeatherState } from '../../types/weather';
 import { formatCurrentBasis } from '../../features/dashboard/currentBasis';
 import { isSameRegion } from '../../features/region/regionUtils';
+import { openTodayForecast } from './HomeHeroBanner';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import { accentTone } from '../../theme/appTheme';
@@ -115,17 +116,20 @@ export function HomeHeader({
         </Pressable>
         {/* 기온을 아직 모르면 "--° 날씨" 같은 빈 칩 대신 아예 숨깁니다. */}
         {typeof weather?.temperature === 'number' && (
-          <View
+          <Pressable
+            accessibilityHint="오늘 시간별 예보를 펼쳐요"
             accessibilityLabel={`현재 ${Math.round(weather.temperature)}도${weather.label ? `, ${weather.label}` : ''}`}
-            accessible
-            style={styles.homeWeatherChip}
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={openTodayForecast}
+            style={({ pressed }) => [styles.homeWeatherChip, pressed && styles.pressedFeedback]}
           >
             <WeatherIcon kind={weatherIconKind(weather.label, weather.windSpeed)} size={24} />
             <View>
               <Text style={[styles.homeWeatherValue, ON_THEME.text]}>{Math.round(weather.temperature)}°</Text>
               {!!weather.label && !isCompactHeader && <Text style={[styles.homeWeatherLabel, ON_THEME.sub]}>{weather.label}</Text>}
             </View>
-          </View>
+          </Pressable>
         )}
       </View>
       {error && !currentItem ? (

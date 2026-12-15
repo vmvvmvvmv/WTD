@@ -12,7 +12,7 @@ export type ToduTemper = 'normal' | 'sleepy' | 'alert' | 'asleep';
 export type ToduWeather = 'rain' | 'snow' | 'wind' | 'thunder' | null;
 // 밖에서 시키는 동작: 기지개(아침), 부르기(일정 전), 신남(두 번 톡), 눈인사(길게 누름), 깡충(땅이 움직일 때)
 // 들림(집혀서 대롱대롱)·착지(내려앉아 털기)·매달림(가장자리에서 빼꼼)
-export type ToduCue = 'stretch' | 'call' | 'happy' | 'loveBlink' | 'hop' | 'lookAround' | 'held' | 'land' | 'peek';
+export type ToduCue = 'stretch' | 'call' | 'happy' | 'loveBlink' | 'hop' | 'lookAround' | 'held' | 'land' | 'peek' | 'look' | 'yawn' | 'groom' | 'shake';
 // 휜 소품 조각(그릴 순서대로)
 export type ToduPropShape = Omit<ToduPropPart, 'follow' | 'pant' | 'swing'>;
 export type ToduFrame = Record<ToduPathKey, string> & { hlOpacity: number; props: ToduPropShape[]; purr: number };
@@ -169,6 +169,13 @@ function warp(x: number, y: number, wh: number, wt: number, P: Params): [number,
     const w = ss(1060, 1170, y) * ss(250, 300, x) * ss(740, 690, x), ph = P.phase * 7 + (x < NECK[0] ? 0 : Math.PI);
     y -= P.knead * 80 * w * Math.max(0, Math.sin(ph));
   }
+  // 세수: 왼 앞발을 얼굴 쪽으로 들어 올림
+  if (P.paw > 0.01 && wt < 0.01 && x < NECK[0]) {
+    // 왼 앞발(왼 다리 선 ~ 가운데 선 사이)만: 뒷다리·몸 바깥선은 그대로
+    const w = ss(1000, 1180, y) * ss(318, 342, x) * ss(488, 468, x);
+    y -= P.paw * 120 * w;
+    x += P.paw * 25 * w;
+  }
   if (P.kick > 0.01) {
     const w = ss(920, 1160, y), s = x < NECK[0] ? 1 : -1, ph = P.phase * 9 + (s > 0 ? 0 : Math.PI);
     y -= P.kick * 110 * w * Math.max(0, Math.sin(ph));
@@ -187,7 +194,7 @@ function warp(x: number, y: number, wh: number, wt: number, P: Params): [number,
 const SPR: Record<string, [number, number]> = {
   tilt: [70, 0.55], gaze: [420, 0.75], gazeY: [420, 0.75], turn: [60, 0.65], ear: [320, 0.35], earL: [520, 0.18], earR: [520, 0.18],
   tail: [30, 0.6], tailTip: [26, 0.35], eyeBig: [200, 0.6], nod: [90, 0.5], lean: [8, 0.8], wave: [3, 1],
-  petBlink: [30, 0.9], purr: [14, 1], hop: [220, 0.3], dangle: [70, 0.45], kick: [40, 0.8], knead: [60, 0.6],
+  petBlink: [30, 0.9], purr: [14, 1], hop: [220, 0.3], dangle: [70, 0.45], kick: [40, 0.8], knead: [60, 0.6], paw: [90, 0.55],
 };
 const POSE_KEYS = ['tilt', 'gaze', 'gazeY', 'turn', 'ear', 'tail', 'eyeBig', 'nod'] as const;
 // 날씨 동작은 다른 동작 합(10)의 약 1/3 무게로 섞음. 자는 동안엔 귀·꼬리만 가끔 움찔.
@@ -280,6 +287,11 @@ export class ToduMotion {
     windBlown: () => this.play([[0, () => { this.set({ ear: -0.7, tilt: 0.6 }); this.kick('tailTip', -10); this.blink(0, 0.08, 0.3, 0.2, 0.8); }], [0.5, () => this.kick('tilt', -6)],
       [1.2, () => this.set({ ear: 0, tilt: 0 })]]),
     startle: () => this.reactions.body(0),
+    // 혼자 노는 몸짓
+    stretch: () => this.cues.stretch(),
+    yawn: () => this.cues.yawn(),
+    groom: () => this.cues.groom(),
+    shake: () => this.cues.shake(),
   };
   // 밖에서 시키는 동작(ToduCue)
   private readonly cues: Record<ToduCue, () => void> = {
@@ -303,10 +315,25 @@ export class ToduMotion {
       [0.5, () => this.kick('earL', 9)], [0.6, () => this.kick('earR', 9)], [0.9, () => this.set(this.rest())]]),
     // 매달려 빼꼼: 화면 안쪽을 보며 귀 쫑긋
     peek: () => this.play([[0, () => this.set({ ear: 0.7, eyeBig: 0.4 })], [0.4, () => this.blink()], [2.5, () => this.set({ ear: 0, eyeBig: 0 })]]),
+    // 쳐다보기: 누른 곳·스크롤 쪽으로 눈과 고개를 돌렸다가 돌아옴(방향은 perform의 gx·gy)
+    // 눈 크기·감긴 정도는 그대로 두고(졸린 눈이 갑자기 동그래지면 어색함) 눈길·고개만 살짝
+    look: () => { const { gx, gy } = this.lookAt; this.play([[0, () => this.set({ gaze: gx * 0.7, gazeY: gy * 0.6, ear: 0.5 })], [0.1, () => this.set({ turn: gx * 0.5, tilt: -gx * 0.3 })],
+      [1.5, () => this.set(this.rest())], [1.6, () => this.blink()]]); },
+    // 하품: 고개 젖히고 눈 꼭 감고 귀 눕혔다가 쩝쩝(끄덕)
+    yawn: () => this.play([[0, () => { this.set({ nod: -0.8, ear: -0.5 }); this.blink(0, 0.35, 1.2, 0.45, 1); }], [1.4, () => this.set({ nod: 0.3, ear: 0 })], [1.7, () => this.kick('nod', 5)],
+      [2.1, () => this.set(this.rest())]]),
+    // 세수: 앞발을 올렸다 내렸다 하며 고개 숙이고 눈 감음
+    groom: () => this.play([[0, () => { this.set({ nod: 0.5, tilt: -0.4, ear: -0.2 }); this.blink(0, 0.2, 2.6, 0.3, 0.9); }], [0.15, () => this.set({ paw: 1 })], [0.6, () => this.set({ paw: 0.55 })],
+      [0.95, () => this.set({ paw: 1 })], [1.4, () => this.set({ paw: 0.55 })], [1.75, () => this.set({ paw: 1 })], [2.3, () => this.set({ paw: 0 })], [2.6, () => this.set(this.rest())]]),
+    // 몸 털기: 고개를 빠르게 좌우로, 귀 털고 몸 부르르
+    shake: () => this.play([[0, () => { this.set({ ear: -0.4, purr: 1 }); this.blink(0, 0.05, 0.7, 0.1, 0.9); this.kick('tilt', 9); }], [0.1, () => this.kick('tilt', -14)], [0.2, () => this.kick('tilt', 14)],
+      [0.3, () => { this.kick('tilt', -14); this.kick('earL', 10); }], [0.4, () => { this.kick('tilt', 10); this.kick('earR', 10); }], [0.6, () => this.set({ purr: 0, ear: 0 })], [0.9, () => this.kick('tailTip', 10)], [1.1, () => this.set(this.rest())]]),
   };
+  private lookAt = { gx: 0, gy: 0 };
   // 밖에서 동작 시키기. 자는 중엔 기지개·부르기만 깨움
-  perform(cue: ToduCue) {
+  perform(cue: ToduCue, gx = 0, gy = 0) {
     if (this.petting) return;
+    this.lookAt = { gx: Math.max(-1, Math.min(1, gx)), gy: Math.max(-1, Math.min(1, gy)) };
     if (this.temper === 'asleep' && cue !== 'stretch' && cue !== 'call' && cue !== 'held' && cue !== 'land' && !(this.clock < this.awakeUntil)) return;
     // 자다가 집히면 깸
     if (cue === 'held' && this.temper === 'asleep') { this.awakeUntil = this.clock + 8; }
@@ -314,7 +341,7 @@ export class ToduMotion {
     if (cue === 'land') this.busyUntil = this.clock + 3;
     this.cues[cue]();
   }
-  private readonly idleWeights: [string, number][] = [['listen', 2], ['earFlick', 2], ['lookAround', 2], ['tilt', 1], ['slowBlink', 1], ['tailFlick', 2]];
+  private readonly idleWeights: [string, number][] = [['listen', 2], ['earFlick', 2], ['lookAround', 2], ['tilt', 1], ['slowBlink', 1], ['tailFlick', 2], ['groom', 1], ['yawn', 1], ['stretch', 1]];
 
   // 콕 눌렀을 때 부위별 반응
   private readonly reactions: Record<ToduPart, (arg: number) => void> = {
@@ -388,7 +415,7 @@ export class ToduMotion {
     this.timeline = this.timeline.filter(([t, f]) => (this.clock >= t ? (f(), false) : true));
     if (this.clock > this.nextBlink && mood !== 'asleep') { this.blink(); if (this.random() < 0.25) this.blink(0.3); this.nextBlink = this.clock + 2 + this.random() * 3.5; }
     if (!this.timeline.length && !this.petting && this.clock > this.nextAct && this.clock > this.busyUntil) {
-      const weights = mood === 'asleep' ? ASLEEP_WEIGHTS : [...this.idleWeights, ...(this.weather ? [WEATHER_ACT[this.weather]] : []), ...(this.props.includes('scarf') ? [['shiver', 5] as [string, number]] : []), ...BOND_ACTS.slice(0, this.bond)];
+      const weights = mood === 'asleep' ? ASLEEP_WEIGHTS : [...this.idleWeights, ...(this.weather ? [WEATHER_ACT[this.weather]] : []), ...(this.weather === 'rain' ? [['shake', 2] as [string, number]] : []), ...(mood === 'sleepy' ? [['yawn', 3] as [string, number]] : []), ...(this.props.includes('scarf') ? [['shiver', 5] as [string, number]] : []), ...BOND_ACTS.slice(0, this.bond)];
       let r = this.random() * weights.reduce((a, b) => a + b[1], 0);
       for (const [n, w] of weights) if ((r -= w) < 0) { this.acts[n](); break; }
       this.nextAct = this.clock + (mood === 'asleep' ? 9 : mood === 'sleepy' ? 6 : 3) + this.random() * 3;

@@ -29,7 +29,7 @@ import type { CalendarEvent } from '../../types/calendar';
 import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
 import { eventDateLabel, eventRangeLength, formatDateDisplay, formatSelectedDateTitle } from './calendarUtils';
-import { type CalendarRiskResult, type RainFreeSuggestion } from './calendarRiskEvaluator';
+import { isPastEvent, type CalendarRiskResult, type RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
@@ -354,7 +354,8 @@ export function CalendarDaySheet({
                   </Text>
                 </Pressable>
               )}
-              {outfitEnabled && (
+              {/* 이미 끝난 일정엔 옷차림이 소용없어 숨긴다 */}
+              {outfitEnabled && !isPastEvent(event, todayDateLabel) && (
                 <Pressable
                   accessibilityLabel={`${event.title} 옷차림 ${openOutfitIds.includes(event.id) ? '접기' : '보기'}`}
                   accessibilityRole="button"
@@ -366,7 +367,7 @@ export function CalendarDaySheet({
                   <DoodleIcon name={openOutfitIds.includes(event.id) ? 'chevron-up' : 'chevron-down'} size={15} />
                 </Pressable>
               )}
-              {outfitEnabled && openOutfitIds.includes(event.id) && (
+              {outfitEnabled && openOutfitIds.includes(event.id) && !isPastEvent(event, todayDateLabel) && (
                 <Reanimated.View entering={FadeInDown.duration(200).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}>
                   <OutfitCardContainer enabled={outfitEnabled} event={event} fallbackLocation={outfitFallbackLocation} figure={outfitFigure} sensitivity={outfitSensitivity} />
                 </Reanimated.View>

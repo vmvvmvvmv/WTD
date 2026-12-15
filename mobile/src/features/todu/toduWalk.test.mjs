@@ -83,3 +83,13 @@ test('글 있는 칸을 피해 가장 가까운 빈 자리를 고름', async () 
   assert.ok(x !== null && !coversContent(cols, x - 24, x + 32) && Math.abs(x - 200) >= 62, `자리 ${x}`);
   assert.equal(nearestEmptyX(300, cols.map(() => 0.5), width, 24, 56), null);
 });
+
+test('빈 자리가 없으면 가장 덜 가리는 자리로', async () => {
+  const { busyAmount, leastBusyX, COL_DP } = await import('./toduWalk.ts');
+  const width = 400;
+  // 왼쪽 글(0.3), 오른쪽 끝 사진 칸(0.9), 340~400 사이만 옅음(0.05)
+  const cols = Array.from({ length: width / COL_DP }, (_, i) => (i * COL_DP < 250 ? 0.3 : i * COL_DP < 330 ? 0.9 : 0.05));
+  const spot = leastBusyX(120, cols, width, 24, 56);
+  assert.ok(spot.x - 24 >= 330, `자리 ${spot.x}`);
+  assert.ok(spot.cost < busyAmount(cols, 120 - 24, 120 + 32));
+});

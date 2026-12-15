@@ -1,5 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
+
+import { askConfirm } from '../components/shared/ConfirmSheet';
 
 // Android '알람 및 리마인더' 권한(modules/exact-alarm). 없으면 일정 알림이 최대 1시간 늦게 울릴 수 있다. iOS·Expo Go에는 없어 허용된 것으로 본다.
 const ExactAlarm = Platform.OS === 'android'
@@ -13,7 +15,7 @@ let askedThisRun = false;
 export function askExactAlarmIfNeeded() {
   if (askedThisRun || canScheduleExactAlarms()) return;
   askedThisRun = true;
-  Alert.alert('알림 시간 맞추기', "일정 알림을 정한 시간에 받으려면 '알람 및 리마인더'를 허용해 주세요.\n허용하지 않으면 조금 늦게 올 수 있어요.", [
+  askConfirm('알림 시간 맞추기', "일정 알림을 정한 시간에 받으려면 '알람 및 리마인더'를 허용해 주세요.\n허용하지 않으면 조금 늦게 올 수 있어요.", [
     { style: 'cancel', text: '나중에' },
     { onPress: () => ExactAlarm?.openSettings(), text: '허용하기' },
   ]);

@@ -11,6 +11,7 @@ import { searchPlacesNear } from '../../features/places/placeSearch';
 import { correctPlaceQuery } from '../../features/places/typoCorrect';
 import { isLandmarkPlace } from '../../features/region/regionPlaceSearch';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
+import { askConfirm } from '../shared/ConfirmSheet';
 import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
 import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel, weekdaysAfterMove } from './calendarUtils';
@@ -132,11 +133,19 @@ export function CalendarEventEditor({
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
   if (!isOpen && modalVisible) setModalVisible(false);
+  // 열 때 내용을 기억해 두고, 바뀐 채로 닫으려 하면 한 번 묻는다(쓴 내용이 말없이 사라지지 않게)
+  const snapshot = JSON.stringify([title, startDate, startTime, endDate, endTime, location, memo, repeatMode, repeatWeekdays, repeatEndDate, activityInput, notificationHoursBefore]);
+  const openedAs = useRef('');
   useEffect(() => {
     if (!isOpen) return;
+    openedAs.current = snapshot;
     const timer = setTimeout(() => setModalVisible(true), 30);
     return () => clearTimeout(timer);
-  }, [isOpen]);
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- 열 때 한 번만 기억
+  const closeAsking = () => {
+    if (snapshot === openedAs.current) { onClose(); return; }
+    askConfirm('저장하지 않고 닫을까요?', '적은 내용은 사라져요.', [{ style: 'cancel', text: '계속 쓰기' }, { onPress: onClose, style: 'destructive', text: '닫기' }]);
+  };
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
   const [isMapPickerSearchOpen, setIsMapPickerSearchOpen] = useState(false);
@@ -344,7 +353,7 @@ export function CalendarEventEditor({
       Keyboard.dismiss();
       return;
     }
-    onClose();
+    closeAsking();
   };
 
   return (
@@ -355,7 +364,7 @@ export function CalendarEventEditor({
     <Modal animationType="slide" visible={modalVisible} onRequestClose={handleRequestClose}>
       <View style={styles.calendarSheetBackdrop}>
         <View style={[styles.calendarEditorHeader, { minHeight: 64 + insets.top, paddingTop: Math.max(12, insets.top) }]}>
-          <Pressable accessibilityLabel="일정 입력 닫기" onPress={onClose} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
+          <Pressable accessibilityLabel="일정 입력 닫기" onPress={closeAsking} style={({ pressed }) => [styles.calendarEditorHeaderButton, pressed && styles.pressedFeedback]}>
             <DoodleIcon name="close" size={32} />
           </Pressable>
           <Text style={styles.calendarEditorHeaderTitle}>일정</Text>

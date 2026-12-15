@@ -153,7 +153,7 @@ function eventRange(event: CalendarEvent) {
 }
 
 
-function isPastEvent(event: CalendarEvent, todayDateLabel: string, now = new Date()) {
+export function isPastEvent(event: CalendarEvent, todayDateLabel: string, now = new Date()) {
   const end = dateMs(event.endDate ?? event.date);
   const today = dateMs(todayDateLabel);
   if (typeof end !== 'number' || typeof today !== 'number') return false;

@@ -19,7 +19,7 @@ import { HomeHeroBanner } from './HomeHeroBanner';
 import { HomeMapPreview } from './HomeMapPreview';
 import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
 import { HomeNewsList } from './HomeNewsList';
-import { HomeTodayScheduleCard } from './HomeTodayScheduleCard';
+import { HomeTodayScheduleCard, resetHomeTodayOpen } from './HomeTodayScheduleCard';
 import { setToduPlans } from '../../features/todu/toduSay';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
@@ -31,6 +31,14 @@ const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: 
 
 // 홈 탭: 위쪽 배너(HomeHeroBanner)와, 활동 가이드·추천 옷차림·날씨 지도를 탭으로 바꿔 보는 섹션을 묶습니다.
 // 오늘 일정의 날씨 판단과 산책하기 좋은 시간은 여기서 한 번 계산해 배너와 가이드가 같이 씁니다.
+// 큰 지도에 갔다 오면 홈이 다시 그려져 고른 탭이 '일정 가이드'로 돌아가던 것. 큰 지도에 갔다 올 때만 기억하고,
+// 다른 탭(캘린더·설정)으로 가면 resetHomeSection으로 처음 상태로 돌린다.
+let lastHomeSection: HomeSectionKey = 'guide';
+export function resetHomeSection() {
+  lastHomeSection = 'guide';
+  resetHomeTodayOpen();
+}
+
 export function HomePanel({
   newsCity,
   tabBarTop,
@@ -110,7 +118,7 @@ export function HomePanel({
   yesterdayWeather?: WeatherState | null;
 }) {
   const reduceMotion = useReducedMotion();
-  const [homeSectionTab, setHomeSectionTab] = useState<HomeSectionKey>('guide');
+  const [homeSectionTab, setHomeSectionTab] = useState<HomeSectionKey>(() => lastHomeSection);
   const homeSectionTabs = HOME_SECTION_TABS.filter((tab) => outfitEnabled || tab.key !== 'outfit');
   const activeHomeSection = homeSectionTabs.some((tab) => tab.key === homeSectionTab) ? homeSectionTab : 'guide';
   const activeHomeSectionIndex = Math.max(0, homeSectionTabs.findIndex((tab) => tab.key === activeHomeSection));
@@ -206,6 +214,7 @@ export function HomePanel({
     if (key === activeHomeSection) return;
     sectionPaneDirection.current = index > activeHomeSectionIndex ? 1 : -1;
     setSectionTabTouched(true);
+    lastHomeSection = key;
     setHomeSectionTab(key);
   };
   return (
@@ -252,6 +261,7 @@ export function HomePanel({
           onDeleteCalendarEvent={onDeleteCalendarEvent}
           onMoveCalendarEvent={onMoveCalendarEvent}
           onDeleteFollowingCalendarEvents={onDeleteFollowingCalendarEvents}
+          onAddToday={onAddToday}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}
         />

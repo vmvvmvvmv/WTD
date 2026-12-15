@@ -11,15 +11,16 @@ import { TODU_SCRUFF, TODU_VIEW_BOX as VB, type ToduCue } from '../../features/t
 import { useToduStore } from '../../features/todu/toduSay';
 import { bondLevel, canFeed, dayKey, feedBond, finishBond, greetLine, touchBond, visitBond, type ToduBond } from '../../features/todu/toduBond';
 import { loadToduBond, loadToduMemory, saveToduBond, saveToduMemory } from '../../storage/appStorage';
-import { onTabScroll, scrolledRecently, useContentBehind } from '../../navigation/tabBarAutoHide';
+import { onTabScroll, onTabScrollDirection, scrolledRecently, useContentBehind } from '../../navigation/tabBarAutoHide';
 import { scanBehind } from '../../features/todu/toduScan';
 import {
   CLIMB_CHANCE, CLIMB_SECONDS, fallStep, peekX, perchSeconds, pickWalkTarget, sitSeconds, snackX,
-  COL_DP, coversContent, nearestEmptyX, TODU_SIT_SIZE, TODU_WALK_BOB, TODU_WALK_FPS, TODU_WALK_SCALE, TODU_WALK_SPEED,
+  busyAmount, COL_DP, coversContent, leastBusyX, nearestEmptyX, TODU_SIT_SIZE, TODU_WALK_BOB, TODU_WALK_FPS, TODU_WALK_SCALE, TODU_WALK_SPEED,
 } from '../../features/todu/toduWalk';
 import { TODU_WALK_BOUNDS as WB, TODU_WALK_FRAMES } from '../../features/todu/toduWalkArt';
 import { TODU_WALK_PROPS, TODU_WALK_PROPS_TOP, type ToduWalkPropPart } from '../../features/todu/toduProps';
-import { PropPath, ToduCat, TODU_INK, TODU_PEACH, toduHeight, type ToduGrab, type ToduTouch } from '../home/Todu';
+import { PropPath, ToduCat, TODU_INK, TODU_PEACH, toduHeight, type ToduCueSignal, type ToduGrab, type ToduTouch } from '../home/Todu';
+import { onTodu } from '../../features/todu/toduEvents';
 
 // 탭 바 윗선을 땅 삼아 돌아다니는 토두. 화면 내용 위·탭 바 아래에 그려서, 가운데 캘린더 동그라미 앞을 지날 땐 그 뒤로 지나간다.
 // 말은 머리 위에 잠깐 뜬다(상자 없이 글자만): 누를 때, 가끔 앉을 때, 일정 30분 전(깡충 부르기), 그날 처음 열 때 인사(아침이면 기지개 + 하루 요약).
@@ -121,7 +122,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   // 중요한 말(일정 알림·날씨 경고)은 진한 말풍선으로 오래, 스크롤·수다에 가려지지 않게
   const [urgent, setUrgent] = useState(false);
   const urgentRef = useRef(false);
-  const [cue, setCue] = useState<{ n: number; name: ToduCue }>();
+  const [cue, setCue] = useState<ToduCueSignal>();
   const [hour, setHour] = useState(() => new Date().getHours());
   const [touchedAt, setTouchedAt] = useState(0);
   const [play, setPlay] = useState<Play | null>(null);
@@ -182,11 +183,14 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   useEffect(() => {
     Animated.timing(fade, { duration: 220, toValue: dim ? 0.4 : 1, useNativeDriver: true }).start();
   }, [dim, fade]);
-  const act = (name: ToduCue) => setCue((c) => ({ n: (c?.n ?? 0) + 1, name }));
-  // 평소 한마디: 남은 일정 요약과 날씨 한마디를 번갈아
+  const act = (name: ToduCue, gx?: number, gy?: number) => setCue((c) => ({ at: Date.now(), gx, gy, n: (c?.n ?? 0) + 1, name }));
+  // 평소 한마디: 남은 일정 요약과 날씨 한마디를 번갈아. 날씨 한마디는 누를 때마다 다음 문장으로
+  const sayIndex = useRef(0);
   const chatLine = () => {
     const brief = planBrief(plans, new Date());
-    return brief && tapCount.current++ % 2 === 0 ? brief : say?.line ?? brief;
+    if (brief && tapCount.current++ % 2 === 0) return brief;
+    const lines = say?.lines ?? [];
+    return lines.length ? lines[sayIndex.current++ % lines.length] : say?.line ?? brief;
   };
 
   // 시간대가 바뀌는지, 일정 30분 전인지 30초마다 확인(앱이 앞에 있을 때만). 걷거나 들려 있을 땐 다음에.
@@ -290,6 +294,30 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   // 2초마다(스크롤이 멈추면 바로) 토두 뒤를 재고, 앉아 있는데 글·그림을 가리면 가까운 빈 자리로 옮겨 감
   const boardRef = useRef<ComponentRef<typeof View>>(null);
   const live = useRef({ mode: pose.mode, width, x });
+  const colsRef = useRef<number[] | null>(null);
+  const asleepRef = useRef(asleep);
+  useEffect(() => { asleepRef.current = asleep; }, [asleep]);
+  // 손가락·스크롤·앱 일에 반응: 누른 곳을 쳐다보고, 가까운 바닥 빈 곳을 누르면 그리로 걸어옴. 일정 추가엔 폴짝, 새로고침엔 깜짝.
+  useEffect(() => onTodu((event) => {
+    const n = live.current;
+    if (asleepRef.current || reduceMotion || playRef.current || n.mode !== 'sit') return;
+    if (event.kind === 'eventAdded') { act('happy'); return; }
+    if (event.kind === 'refresh') { act('hop'); return; }
+    boardRef.current?.measureInWindow((bx, by, _bw, bh) => {
+      const ground = by + bh, catX = bx + n.x, catY = ground - SIT_H * 0.7;
+      if (Math.abs(event.x - catX) < TODU_SIT_SIZE * 0.6 && event.y > ground - SIT_H - 10) return; // 토두를 누른 건 ToduCat이 따로 처리
+      const spot = event.x - bx, back = TODU_SIT_SIZE * SIT_CENTER, c = colsRef.current;
+      if (event.y > ground - BOX_H * 1.5 && event.y < ground && Math.abs(spot - n.x) > COL_DP * 2 && Math.abs(spot - n.x) < 170 && c && !coversContent(c, spot - back, spot - back + TODU_SIT_SIZE)) {
+        target.current = spot;
+        setPose((p) => (p.mode === 'sit' ? { ...p, dir: spot > n.x ? 1 : -1, frame: 0, mode: 'walk', x: n.x } : p));
+        return;
+      }
+      act('look', Math.sign(event.x - catX) * Math.max(0.5, Math.abs(event.x - catX) / 100), (event.y - catY) / 200);
+    });
+  }), [reduceMotion]);
+  useEffect(() => onTabScrollDirection((dy) => {
+    if (!asleepRef.current && !reduceMotion && !playRef.current && live.current.mode === 'sit') act('look', 0, dy > 0 ? -0.8 : 0.8);
+  }), [reduceMotion]);
   useEffect(() => { live.current = { mode: pose.mode, width, x }; });
   useEffect(() => {
     if (!width) return undefined;
@@ -301,11 +329,17 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       scanBehind(tag, BOX_H, COL_DP).then((c) => {
         if (!alive || !c) return;
         setCols(c);
+        colsRef.current = c;
         const n = live.current;
         if (n.mode !== 'sit' || playRef.current || reduceMotion || scrolledRecently()) return;
         const back = TODU_SIT_SIZE * SIT_CENTER;
         if (!coversContent(c, n.x - back, n.x - back + TODU_SIT_SIZE)) return;
-        const spot = nearestEmptyX(n.x, c, n.width, back + SPOT_PAD, TODU_SIT_SIZE + SPOT_PAD * 2);
+        let spot = nearestEmptyX(n.x, c, n.width, back + SPOT_PAD, TODU_SIT_SIZE + SPOT_PAD * 2);
+        if (spot === null) {
+          // 빈 자리가 없으면 덜 가리는 곳으로. 지금보다 확실히(40% 넘게) 덜 가릴 때만 옮겨서 2초마다 왔다 갔다 하지 않게
+          const alt = leastBusyX(n.x, c, n.width, back, TODU_SIT_SIZE);
+          if (alt.cost < busyAmount(c, n.x - back, n.x - back + TODU_SIT_SIZE) * 0.6) spot = alt.x;
+        }
         if (spot === null || Math.abs(spot - n.x) < COL_DP * 2) return;
         target.current = spot;
         setPose((p) => (p.mode === 'sit' ? { ...p, dir: spot > n.x ? 1 : -1, frame: 0, mode: 'walk', x: n.x } : p));

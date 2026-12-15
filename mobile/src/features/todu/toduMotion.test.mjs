@@ -214,3 +214,15 @@ test('쓰다듬다 바로 들어도 눈 감은 채로 매달리지 않음', () =
   assert.equal(motion.isPetting, false);
   assert.ok(motion.frame().hlOpacity > 0.9, `눈 반짝이 ${motion.frame().hlOpacity}`);
 });
+
+test('새 몸짓(쳐다보기·하품·세수·털기)을 시키면 실제로 움직임', () => {
+  const diff = (a, b) => Math.max(...nums(a).map((v, i) => Math.abs(v - nums(b)[i])));
+  for (const [cue, gx, gy] of [['look', 1, 0.5], ['yawn'], ['groom'], ['shake']]) {
+    const motion = new ToduMotion(seeded());
+    run(motion, 0.5);
+    const rest = motion.frame().white;
+    motion.perform(cue, gx, gy);
+    run(motion, 0.7);
+    assert.ok(diff(motion.frame().white, rest) > 15, `${cue}: 움직임`);
+  }
+});
