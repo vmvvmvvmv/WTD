@@ -79,3 +79,21 @@ export function nearestEmptyX(target: number, cols: number[], width: number, bac
   }
   return best;
 }
+
+// 몸 뒤에 그림·글이 얼마나 있는지(칸마다 채워진 정도의 합)
+export function busyAmount(cols: number[], left: number, right: number) {
+  let sum = 0;
+  for (let i = Math.max(0, Math.floor(left / COL_DP)); i < Math.min(cols.length, Math.ceil(right / COL_DP)); i++) sum += cols[i];
+  return sum;
+}
+
+// 빈 자리가 아예 없을 때: 가장 덜 가리는 자리(같으면 target에 가까운 쪽)
+export function leastBusyX(target: number, cols: number[], width: number, back: number, body: number) {
+  let best = { cost: Infinity, x: target };
+  for (let x = EDGE; x <= width - EDGE; x += COL_DP) {
+    if (Math.abs(x - width / 2) < CENTER_GAP) continue;
+    const cost = busyAmount(cols, x - back, x - back + body);
+    if (cost < best.cost - 1e-9 || (Math.abs(cost - best.cost) < 1e-9 && Math.abs(x - target) < Math.abs(best.x - target))) best = { cost, x };
+  }
+  return best;
+}

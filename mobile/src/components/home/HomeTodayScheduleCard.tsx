@@ -12,6 +12,12 @@ import { COPY } from '../../constants/copy';
 
 const LINE_HEIGHT = 44;
 let rememberedOpen: boolean | null = null;
+// 캘린더·설정 탭으로 가면 돌아왔을 때 접힌 처음 상태로(앱을 다시 켜도 접힘)
+export function resetHomeTodayOpen() {
+  if (rememberedOpen === false) return;
+  rememberedOpen = false;
+  saveHomeTodayOpen(false);
+}
 const ROTATE_MS = 5000;
 const EASING = Easing.out(Easing.cubic);
 const fadeIn = FadeIn.duration(300).reduceMotion(ReduceMotion.System);
@@ -52,7 +58,7 @@ export function HomeTodayScheduleCard({
   onOpenCalendar?: () => void;
 }) {
   const reduceMotion = useReducedMotion();
-  // 홈은 탭을 바꿀 때마다 새로 그려지므로, 열림 상태를 메모리에 두고 처음부터 그 상태로 그립니다(다시 불러오며 줄이 튀지 않게).
+  // 홈은 큰 지도에 갔다 오면 새로 그려지므로, 열림 상태를 메모리에 두고 처음부터 그 상태로 그립니다(다시 불러오며 줄이 튀지 않게).
   const [open, setOpen] = useState(rememberedOpen ?? false);
   const progress = useSharedValue(rememberedOpen ? 1 : 0);
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Alert, Animated, BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
@@ -28,6 +28,7 @@ import { confirmCalendarEventRemoval } from './confirmCalendarEventRemoval';
 import { useCalendarDaySheet } from './useCalendarDaySheet';
 import { useCalendarEventDraft } from './useCalendarEventDraft';
 import { useCalendarNavigation, VIEW_MODES } from './useCalendarNavigation';
+import { askConfirm } from '../shared/ConfirmSheet';
 
 export function CalendarPanel({
   currentPm10,
@@ -370,7 +371,7 @@ export function CalendarPanel({
       draft.openEditorForEvent(event);
       return;
     }
-    Alert.alert('\uBC18\uBCF5 \uC77C\uC815 \uD3B8\uC9D1', '\uC5B4\uB290 \uBC94\uC704\uB97C \uBC14\uAFC0\uAE4C\uC694?', [
+    askConfirm('\uBC18\uBCF5 \uC77C\uC815 \uD3B8\uC9D1', '\uC5B4\uB290 \uBC94\uC704\uB97C \uBC14\uAFC0\uAE4C\uC694?', [
       { style: 'cancel', text: '\uCDE8\uC18C' },
       { text: '\uC774 \uC77C\uC815\uB9CC', onPress: () => draft.openEditorForEvent(event, 'single') },
       { text: '\uBC18\uBCF5 \uC804\uCCB4', onPress: () => draft.openEditorForEvent(event, 'series') },

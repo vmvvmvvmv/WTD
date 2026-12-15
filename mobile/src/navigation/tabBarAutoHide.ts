@@ -67,8 +67,17 @@ export function setTabBarHidden(next: boolean) {
   listeners.forEach((listener) => listener());
 }
 
+// 스크롤 방향을 토두에게(0.7초에 한 번까지): 눈이 화면 따라 위아래로
+const directionListeners = new Set<(dy: number) => void>();
+export function onTabScrollDirection(listener: (dy: number) => void) {
+  directionListeners.add(listener);
+  return () => { directionListeners.delete(listener); };
+}
+let toduY = 0;
+let toduAt = 0;
 export function tabBarOnScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
   const y = event.nativeEvent.contentOffset.y;
+  if (Date.now() - toduAt > 2000) { toduY = y; toduAt = Date.now(); } else if (Date.now() - toduAt > 700 && Math.abs(y - toduY) > 40) { { const dy = y - toduY; directionListeners.forEach((listener) => listener(dy)); } toduY = y; toduAt = Date.now(); }
   Object.assign(view, { contentH: event.nativeEvent.contentSize.height, viewH: event.nativeEvent.layoutMeasurement.height, y });
   updateBehind();
   if (Date.now() - scrolledAt > 300) scrollListeners.forEach((listener) => listener());

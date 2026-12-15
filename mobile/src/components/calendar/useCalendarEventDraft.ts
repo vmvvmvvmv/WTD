@@ -30,6 +30,8 @@ type EditScope = 'single' | 'series';
 function nextWholeHourDateTime(selectedDate: string) {
   const now = new Date();
   const todayDate = formatDate(now.getFullYear(), now.getMonth(), now.getDate());
+  // 다른 날은 지금 시각과 상관없으니 무난한 오전 9시로(밤에 내일 일정을 넣으면 23시로 잡히던 것)
+  if (selectedDate !== todayDate) return { date: selectedDate, time: '09:00' };
   const start = new Date(now);
   if (now.getMinutes() > 0 || now.getSeconds() > 0 || now.getMilliseconds() > 0) {
     start.setHours(now.getHours() + 1, 0, 0, 0);
@@ -37,7 +39,7 @@ function nextWholeHourDateTime(selectedDate: string) {
     start.setMinutes(0, 0, 0);
   }
   return {
-    date: selectedDate === todayDate ? formatDate(start.getFullYear(), start.getMonth(), start.getDate()) : selectedDate,
+    date: formatDate(start.getFullYear(), start.getMonth(), start.getDate()),
     time: `${String(start.getHours()).padStart(2, '0')}:00`,
   };
 }

@@ -21,7 +21,7 @@ import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
-import { toduLine, toduMood } from '../../features/todu/toduLine';
+import { toduLine, toduMood, toduTapLines } from '../../features/todu/toduLine';
 import { setToduSay } from '../../features/todu/toduSay';
 import { pickProps, type ToduPropName } from '../../features/todu/toduProps';
 import { COPY } from '../../constants/copy';
@@ -38,6 +38,12 @@ function comparedToNow(value: number | undefined, nowValue: number | undefined, 
 
 // 홈 맨 위 배너: 지표 슬라이드(미세먼지·기온 등), 시간별 예보 줄, 산책하기 좋은 시간.
 // 예보 줄에서 시간을 고르면 기온·강수량 슬라이드와 배너 날씨 효과가 그 시간을 따라갑니다.
+// 홈 위 날씨 표시를 누르면 아래 날짜별 예보에서 '오늘'을 펼친다(헤더와 배너가 따로 그려져서 신호로 잇는다).
+const todayForecastListeners = new Set<() => void>();
+export function openTodayForecast() {
+  todayForecastListeners.forEach((listener) => listener());
+}
+
 export function HomeHeroBanner({
   bestOutingWindow,
   currentO3,
@@ -138,6 +144,14 @@ export function HomeHeroBanner({
   const selectedDayLabel = forecastDays.find((day) => day.date === selectedForecastDate)?.label;
   // 시간별 예보 줄에서 고른 시간. null이면 "지금"입니다. 고른 시간이 지나가 목록에서 빠지면 저절로 "지금"으로 돌아갑니다.
   const [selectedForecastKey, setSelectedForecastKey] = useState<string | null>(null);
+  useEffect(() => {
+    const open = () => {
+      setSelectedForecastKey(null);
+      setSelectedForecastDate(todayDateLabel);
+    };
+    todayForecastListeners.add(open);
+    return () => { todayForecastListeners.delete(open); };
+  }, [todayDateLabel]);
   const selectedForecastIndex = selectedForecastKey ? bannerForecastItems.findIndex((item) => item.key === selectedForecastKey) : -1;
   // 배너에서 고른 시간을 따라가는 값은 기온과 강수량뿐입니다. 습도·바람·미세먼지는 계속 "지금" 값입니다.
   // "지금" 칸이 맨 앞이 아닐 수 있습니다(직전 시각의 실측이 먼저 오는 경우). 그래서 위치가 아니라 isCurrent로 찾습니다.
@@ -146,6 +160,7 @@ export function HomeHeroBanner({
   // 강수량 칸 한 줄: 지금부터 24시간 안에 비·눈이 언제 오거나 그치는지.
   const rainOutlook = rainOutlookText(bannerForecastItems.filter((item) => !item.isPast), now, weather ?? undefined);
   const firstDayTemperatures = forecastDays[0]?.temperatures.join(',');
+  const secondDayTemperatures = forecastDays[1]?.temperatures.join(',');
   const infoSlides = useMemo(() => buildHomeMetricSlides({
     currentO3,
     currentPm10,
@@ -157,6 +172,7 @@ export function HomeHeroBanner({
     todayDateLabel,
     todayDustItems: dustHourlyItems,
     todayTemperatures: forecastDays[0]?.temperatures,
+    tomorrowTemperatures: forecastDays[1]?.temperatures,
     weather: peekForecast && weather
       ? { ...weather, label: peekForecast.label, rainMm: peekForecast.rainMm, temperature: peekForecast.temperature }
       : weather,
@@ -173,7 +189,7 @@ export function HomeHeroBanner({
     return { ...slide, title: `${slide.title} · 지금` };
   // forecastDays는 그릴 때마다 새로 만들어서, 기온 목록은 값으로 비교한다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, firstDayTemperatures]);
+  }), [currentO3, currentPm10, currentPm25, dataResolved, dustHourlyItems, infoGaugeSize, loadFailed, pastItems, peekForecast, rainOutlook, todayDateLabel, weather, whoDust, yesterdayWeather, firstDayTemperatures, secondDayTemperatures]);
   const infoSlideCount = infoSlides.length;
   const carouselSlides = [infoSlides[infoSlideCount - 1], ...infoSlides, infoSlides[0]];
   const visibleSlideLabels = [infoSlides[activeInfoSlide]?.label, carouselSlides[carouselIndex]?.label].filter((label): label is string => !!label);
@@ -249,12 +265,13 @@ export function HomeHeroBanner({
   // 토두는 탭 바 위를 돌아다님(AppContent의 ToduRoamer). 날씨를 아는 여기서 기분·한마디·파란 면 색만 정해 둠.
   const mood = toduMood(weatherBackgroundKind, weatherMotionKind);
   const toduSayLine = toduLine({ day: now.getDate(), hour: bannerHour, mood, rainOutlook });
+  const toduLines = toduTapLines({ mood, now: weather?.temperature ?? undefined, rainOutlook, tomorrow: forecastDays[1]?.temperatures, yesterday: yesterdayWeather?.temperature ?? undefined }).join('|');
   const toduAccent = SCENE_ACCENT[weatherBackgroundKind].blue;
   // 소품은 배너가 보여 주는 시간의 날씨·기온과 지금 미세먼지(먼지 효과와 같은 기준)로
   const toduProps = pickProps({ dusty: bannerHazy, rain: mood === 'rain' || mood === 'thunder', temperature: toNumber(peekForecast ? peekForecast.temperature : weather?.temperature) }).join();
   useEffect(() => {
-    if (!loading) setToduSay({ accent: toduAccent, line: toduSayLine, mood, props: toduProps ? (toduProps.split(',') as ToduPropName[]) : [] });
-  }, [loading, mood, toduAccent, toduProps, toduSayLine]);
+    if (!loading) setToduSay({ accent: toduAccent, line: toduSayLine, lines: toduLines.split('|'), mood, props: toduProps ? (toduProps.split(',') as ToduPropName[]) : [] });
+  }, [loading, mood, toduAccent, toduLines, toduProps, toduSayLine]);
 
   if (loading) return <HomeBannerSkeleton bannerHeight={infoSlideHeight + 12} reduceMotion={reduceMotion} />;
   return (

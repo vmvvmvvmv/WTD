@@ -7,7 +7,8 @@ import type { ToduMood } from './toduLine';
 import type { ToduPropName } from './toduProps';
 
 // props: 날씨 소품(배너가 지금 날씨·기온·미세먼지로 고름)
-type ToduSay = { accent: string; line: string; mood: ToduMood; props: readonly ToduPropName[] };
+// lines: 누를 때마다 돌아가며 하는 날씨 한마디
+type ToduSay = { accent: string; line: string; lines: readonly string[]; mood: ToduMood; props: readonly ToduPropName[] };
 export type ToduPrefs = { quiet: boolean; show: boolean };
 type Store = { plans: readonly ToduPlan[]; prefs: ToduPrefs; say: ToduSay | null };
 let current: Store = { plans: [], prefs: { quiet: false, show: true }, say: null };
@@ -16,7 +17,7 @@ const emit = (next: Store) => { current = next; listeners.forEach((listener) => 
 
 export function setToduSay(next: ToduSay) {
   const say = current.say;
-  if (say && say.accent === next.accent && say.line === next.line && say.mood === next.mood && say.props.join() === next.props.join()) return;
+  if (say && say.accent === next.accent && say.line === next.line && say.mood === next.mood && say.props.join() === next.props.join() && say.lines.join('|') === next.lines.join('|')) return;
   emit({ ...current, say: next });
 }
 

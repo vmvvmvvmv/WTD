@@ -30,6 +30,7 @@ const SPILL = 0.45;
 const TOP_SPILL = 0.25;
 const NO_PROPS: readonly ToduPropName[] = [];
 export type ToduTouch = 'tap' | 'double' | 'long' | 'pet';
+export type ToduCueSignal = { at: number; gx?: number; gy?: number; n: number; name: ToduCue };
 // 몸통·꼬리를 잡고 끌 때 화면 좌표(pageX·pageY)를 넘김
 // start의 localX·localY: 처음 잡은 자리(그림 안, dp)
 export type ToduGrab = { end: () => void; move: (pageX: number, pageY: number) => void; start: (pageX: number, pageY: number, localX: number, localY: number) => void };
@@ -38,7 +39,7 @@ export type ToduGrab = { end: () => void; move: (pageX: number, pageY: number) =
 // asleep: 눈 감고 Zz(누르면 잠깐 깸). cue: 밖에서 시키는 동작(n이 바뀔 때마다 한 번).
 // props: 날씨 소품(우산·목도리·마스크·부채·혀). 움직임과 같이 휨(움직임 줄이기 설정이면 안 보임)
 export function ToduCat({ accent, animate, asleep = false, bond = 0, color, cue, grab, mood, onTouched, props = NO_PROPS, size }: {
-  accent: string; animate: boolean; asleep?: boolean; bond?: number; color: string; cue?: { n: number; name: ToduCue }; grab?: ToduGrab; mood: ToduMood; onTouched?: (kind: ToduTouch) => void; props?: readonly ToduPropName[]; size: number;
+  accent: string; animate: boolean; asleep?: boolean; bond?: number; color: string; cue?: ToduCueSignal; grab?: ToduGrab; mood: ToduMood; onTouched?: (kind: ToduTouch) => void; props?: readonly ToduPropName[]; size: number;
 }) {
   const [motion] = useState(() => new ToduMotion());
   const [frame, setFrame] = useState(() => motion.frame());
@@ -48,7 +49,8 @@ export function ToduCat({ accent, animate, asleep = false, bond = 0, color, cue,
   const height = toduHeight(size);
 
   useEffect(() => { motion.setTemper(asleep ? 'asleep' : TEMPER[mood]); motion.setWeather(WEATHER[mood] ?? null); }, [asleep, motion, mood]);
-  useEffect(() => { if (cue) motion.perform(cue.name); }, [cue, motion]);
+  // 걷다가 다시 앉아 새로 그려질 때 지난 신호를 되풀이하지 않게, 방금(1초 안) 온 신호만
+  useEffect(() => { if (cue && Date.now() - cue.at < 1000) motion.perform(cue.name, cue.gx, cue.gy); }, [cue, motion]);
   useEffect(() => { motion.setProps(props); }, [motion, props]);
   // 친한 단계(toduBond): 친구=스스로 눈인사, 단짝=꾹꾹이
   useEffect(() => { motion.setBond(bond); }, [bond, motion]);

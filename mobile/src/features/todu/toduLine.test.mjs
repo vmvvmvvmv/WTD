@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { toduLine, toduMood } = await import('./toduLine.ts');
+const { toduLine, toduMood, toduTapLines } = await import('./toduLine.ts');
 
 test('천둥·바람 효과가 장면보다 앞서고, 밤 바람은 밤 모습', () => {
   assert.equal(toduMood('rain', 'thunder'), 'thunder');
@@ -34,4 +34,14 @@ test('모든 모습에 문장이 있다', () => {
   for (const mood of ['clear', 'cloudy', 'night', 'nightCloudy', 'rain', 'snow', 'wind', 'thunder']) {
     for (let day = 1; day <= 31; day += 1) assert.ok(toduLine({ day, hour: 12, mood }).length > 0, `${mood} ${day}`);
   }
+});
+
+test('누를 때 한마디: 지금 기온·어제 비교·내일 기온·비 소식 다음에 기분 문장', () => {
+  const lines = toduTapLines({ mood: 'cloudy', now: 7.6, rainOutlook: '내일 오전 9시쯤부터 비가 와요', tomorrow: [3, 5.4, 4], yesterday: 9.4 });
+  assert.equal(lines[0], '지금 8°예요. 어제보다 2° 추워요');
+  assert.equal(lines[1], '내일은 3~5°래요. 목도리 챙겨요');
+  assert.equal(lines[2], '내일 오전 9시쯤부터 비가 와요');
+  assert.ok(lines.length > 3);
+  // 날씨 값을 모르면 기분 문장만
+  assert.equal(toduTapLines({ mood: 'clear' })[0], toduLine({ day: 0, hour: 12, mood: 'clear' }));
 });

@@ -14,7 +14,7 @@ registerHooks({
   },
 });
 
-const { buildHomeMetricSlides, humidityStatus, rainOutlookText, rainStatus, temperatureStatus, todayRangeText, windStatus } = await import('./homeMetricPresenter.ts');
+const { temperatureRangeText, buildHomeMetricSlides, humidityStatus, rainOutlookText, rainStatus, temperatureStatus, todayRangeText, windStatus } = await import('./homeMetricPresenter.ts');
 
 test('날씨 값은 좋음·나쁨 대신 체감 낱말로 보여 준다', () => {
   assert.equal(temperatureStatus(16).status, '선선함');
@@ -90,4 +90,10 @@ test('반 넘게 지난 지금 시각의 비는 앞으로의 비로 치지 않�
   const items = Array.from({ length: 6 }, (_, i) => ({ date: '2026-12-15', hour: `0${3 + i}:00`, isRainy: i === 0 || i === 3, label: '비' }));
   assert.equal(rainOutlookText(items, new Date(2026, 11, 15, 3, 59)), '아침 6시쯤부터 비가 와요');
   assert.equal(rainOutlookText(items, new Date(2026, 11, 15, 3, 10)), '새벽 3시쯤부터 비가 와요');
+});
+
+test('기온 칸 아래 줄: 내일 예보가 있으면 오늘과 나란히', () => {
+  assert.equal(temperatureRangeText([6.2, 9.6, 8], [4.6, 11]), '오늘 6~10° · 내일 5~11°');
+  assert.equal(temperatureRangeText([7], [4.6, 11]), '내일 5~11°');
+  assert.equal(temperatureRangeText([14, 20], []), '오늘 최저 14° · 최고 20°');
 });

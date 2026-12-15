@@ -31,6 +31,8 @@ type BuildHomeMetricSlidesInput = {
   // 오늘 시간별 기온(지난 실측 + 남은 예보), 오늘 시간별 미세먼지(측정 + 예측).
   todayDustItems?: HourlyDustItem[];
   todayTemperatures?: number[];
+  // 내일 시간별 기온 예보. 있으면 기온 칸 아래 줄을 '오늘 6~10° · 내일 5~11°'로.
+  tomorrowTemperatures?: number[];
   weather?: WeatherState | null;
   // 설정에서 WHO 미세먼지 기준을 골랐을 때.
   whoDust?: boolean;
@@ -69,6 +71,13 @@ function yesterdayComparison(current: number | undefined, yesterday: number | un
   const roundedDifference = Number(Math.abs(difference).toFixed(decimals));
   if (roundedDifference === 0) return '어제와 같아요';
   return `어제보다 ${roundedDifference}${unit} ${difference > 0 ? '높아요' : '낮아요'}`;
+}
+
+// 기온 칸 아래 줄: 내일 예보가 있으면 오늘과 나란히 짧게(한 줄에 들어가게), 없으면 오늘 최저·최고만.
+export function temperatureRangeText(today: number[], tomorrow: number[]) {
+  if (tomorrow.length < 2) return todayRangeText(today.map((value) => ({ value })), '°');
+  const range = (values: number[]) => `${Math.round(Math.min(...values))}~${Math.round(Math.max(...values))}°`;
+  return today.length >= 2 ? `오늘 ${range(today)} · 내일 ${range(tomorrow)}` : `내일 ${range(tomorrow)}`;
 }
 
 // 오늘 최저·최고 문구. 미세먼지처럼 시각이 중요한 값은 최고일 때 시각을 붙인다.
@@ -128,7 +137,7 @@ export function rainOutlookText(items: OutlookHour[], now: Date, current?: { lab
   return first ? `${when(first)}쯤부터 ${words(first.label)[1]} 와요` : `${when(ahead[ahead.length - 1])}까지 비·눈 소식이 없어요`;
 }
 
-export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, rainOutlook, todayDateLabel, todayDustItems = [], todayTemperatures = [], weather, whoDust = false, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
+export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, rainOutlook, todayDateLabel, todayDustItems = [], todayTemperatures = [], tomorrowTemperatures = [], weather, whoDust = false, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
   const yesterdayDate = new Date(`${todayDateLabel}T12:00:00`);
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
   const yesterdayDateKey = [yesterdayDate.getFullYear(), String(yesterdayDate.getMonth() + 1).padStart(2, '0'), String(yesterdayDate.getDate()).padStart(2, '0')].join('');
@@ -144,7 +153,7 @@ export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gau
   const pm25 = getAirQualityMeta('pm25', currentPm25, whoDust);
   const o3 = getAirQualityMeta('o3', currentO3);
   return [
-    { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), gaugeSize, label: '기온', todayRange: todayRangeText(todayTemperatures.map((value) => ({ value })), '°'), progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
+    { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), gaugeSize, label: '기온', todayRange: temperatureRangeText(todayTemperatures, tomorrowTemperatures), progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
     { comparison: yesterdayComparison(weather?.humidity, yesterdayWeather?.humidity, '%p'), gaugeSize, label: '습도', progress: gaugeProgress(weather?.humidity, 100), status: humidity.status, title: '습도', tone: humidity.tone, unit: '%', value: metricValue(weather?.humidity, 0) },
     { comparison: yesterdayComparison(weather?.windSpeed, yesterdayWeather?.windSpeed, 'm/s', 1), gaugeSize, label: '풍속', progress: gaugeProgress(weather?.windSpeed, 20), status: wind.status, title: '풍속', tone: wind.tone, unit: 'm/s', value: metricValue(weather?.windSpeed, 1) },
     { comparison: rainOutlook ?? yesterdayComparison(weather?.rainMm, yesterdayWeather?.rainMm, 'mm', 1), gaugeSize, label: '강수량', progress: gaugeProgress(weather?.rainMm, 20), status: rain.status, title: '강수량', tone: rain.tone, unit: 'mm', value: metricValue(weather?.rainMm, 1) },

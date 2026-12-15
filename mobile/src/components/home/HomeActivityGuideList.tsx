@@ -22,6 +22,7 @@ export function HomeActivityGuideList({
   onDeleteCalendarEvent,
   onDeleteFollowingCalendarEvents,
   onMoveCalendarEvent,
+  onAddToday,
   onOpenCalendar,
   todayCalendarEvents,
 }: {
@@ -31,6 +32,8 @@ export function HomeActivityGuideList({
   onDeleteCalendarEvent?: (eventId: string) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
+  // 오늘 일정 입력 창을 바로 엶(없으면 캘린더로 이동)
+  onAddToday?: () => void;
   onOpenCalendar?: () => void;
   todayCalendarEvents: CalendarEvent[];
 }) {
@@ -148,10 +151,10 @@ export function HomeActivityGuideList({
           );
         })}
       </View>}
-      {/* 일정이 있든 없든 목록 아래에 같은 '일정 추가' 버튼을 둡니다(누르면 캘린더로). */}
+      {/* 일정이 있든 없든 목록 아래에 같은 '일정 추가' 버튼을 둡니다(다른 '+ 일정 추가'처럼 오늘 입력 창을 바로 엶). */}
       <Pressable
-        accessibilityLabel={`${COPY.addEvent}, 캘린더로 이동`}
-        onPress={onOpenCalendar}
+        accessibilityLabel={onAddToday ? `오늘 ${COPY.addEvent}` : `${COPY.addEvent}, 캘린더로 이동`}
+        onPress={onAddToday ?? onOpenCalendar}
         style={({ pressed }) => [styles.activityGuideAddScheduleButton, pressed && styles.pressedFeedback]}
       >
         <View style={styles.activityGuideAddScheduleIcon}>

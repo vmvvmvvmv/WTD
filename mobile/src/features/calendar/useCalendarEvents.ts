@@ -4,6 +4,7 @@ import { MAX_STORED_EVENTS, withAddedEvents, withoutFollowingOccurrences } from 
 import { saveCalendarEvents } from '../../storage/appStorage';
 import type { CalendarEvent } from '../../types/calendar';
 import { refreshWidget } from '../../widget/refreshWidget';
+import { emitTodu } from '../todu/toduEvents';
 
 export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: string) => void) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -26,8 +27,8 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
     if (hasLoadedStore) void saveCalendarEvents(events).then(() => refreshWidget());
   }, [events, hasLoadedStore]);
 
-  const addEvent = (event: CalendarEvent) => addWithLimit([event]);
-  const addEvents = (newEvents: CalendarEvent[]) => addWithLimit(newEvents);
+  const addEvent = (event: CalendarEvent) => { addWithLimit([event]); emitTodu({ kind: 'eventAdded' }); };
+  const addEvents = (newEvents: CalendarEvent[]) => { addWithLimit(newEvents); if (newEvents.length) emitTodu({ kind: 'eventAdded' }); };
   const removeEvent = (eventId: string) => {
     setEvents((current) => current.filter((event) => event.id !== eventId));
   };

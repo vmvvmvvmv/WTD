@@ -1,12 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
-import { DoodleIcon } from '../components/shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
 import { HomeHeader } from '../components/home/HomeHeader';
-import { HomePanel } from '../components/home/HomePanel';
+import { HomePanel, resetHomeSection } from '../components/home/HomePanel';
 import { HomeRegionSearchPanel } from '../components/home/HomeRegionSearchPanel';
 import { useRegionTransition } from '../components/home/useRegionTransition';
 import { FullMapScreen } from '../components/map/FullMapScreen';
@@ -20,6 +19,7 @@ import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScree
 import { refreshStatusBarWeather, refreshWidget } from '../widget/refreshWidget';
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
+import { ConfirmHost } from '../components/shared/ConfirmSheet';
 import { LocationGate } from '../components/shared/LocationGate';
 import { CalendarTip, NotifyIntro, OnboardingStart, tutorialTarget } from '../components/shared/TutorialTour';
 import { ScreenTransition, WeatherBackdrop } from '../components/shared/ScreenChrome';
@@ -53,9 +53,13 @@ import { useToast } from './useToast';
 import { accentTone, applyAccentPalette } from '../theme/appTheme';
 import { SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../theme/weatherTheme';
 import { weatherIconKind } from '../components/shared/WeatherIcon';
-import type { ScrollViewInstance } from 'react-native';
+import type { GestureResponderEvent, ScrollViewInstance } from 'react-native';
+import { emitTodu } from '../features/todu/toduEvents';
 import { TODU_ROOM } from '../features/todu/toduWalk';
 import { useToduStore } from '../features/todu/toduSay';
+
+// 화면 어디를 누르든 토두가 쳐다봄(누른 걸 가로채지 않고 위치만 알림)
+const noteTouch = (event: GestureResponderEvent) => emitTodu({ kind: 'touch', x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
 
 // 탭 이동, 화면 사이 연결(지역 전환·검색 패널·토스트), 저장된 설정 복원을 맡는 최상위 화면입니다.
 // 데이터와 상태는 기능별 훅이 관리합니다: 지역(useRegions), 측정소(useStations), 홈 데이터(useDashboardData),
@@ -445,6 +449,8 @@ export function AppContent() {
   function switchTab(nextTab: TabKey) {
     if (nextTab === activeTab) return;
     Keyboard.dismiss();
+    // 홈에서 캘린더·설정으로 가면 돌아왔을 때 홈을 처음 상태로(큰 지도는 홈 안의 화면이라 유지)
+    if (nextTab !== 'home' && nextTab !== 'map') resetHomeSection();
     setActiveTab(nextTab);
   }
 
@@ -464,6 +470,7 @@ export function AppContent() {
   const bottomToast = (
     <>
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
+      <ConfirmHost />
       {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
       <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
       {tutorialMode === 'start' && (
@@ -533,7 +540,7 @@ export function AppContent() {
   if (activeTab === 'calendar') {
     return (
       <SceneInkContext.Provider value={topInk}>
-      <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={[]}>
+      <SafeAreaView onTouchStart={noteTouch} ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={[]}>
         <StatusBar style={topInk.light ? 'dark' : 'light'} />
         {themedStatusArea}
         <ScreenTransition topColor={topThemeColor} transitionKey="calendar">
@@ -584,7 +591,7 @@ export function AppContent() {
   return (
     // appRoot: 튜토리얼이 강조할 자리를 재는 기준(화면 꼭대기). 탭마다 화면 뿌리가 달라 셋 다 붙인다. TutorialTour의 measureTarget 참고.
     <SceneInkContext.Provider value={topInk}>
-    <SafeAreaView ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['left', 'right']}>
+    <SafeAreaView onTouchStart={noteTouch} ref={tutorialTarget('appRoot')} style={styles.safeArea} edges={['left', 'right']}>
       <StatusBar style={topInk.light ? 'dark' : 'light'} />
       {themedStatusArea}
       <KeyboardAvoidingView
@@ -601,7 +608,7 @@ export function AppContent() {
         style={styles.screenTransitionScroll}
         contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, toduShown && { paddingBottom: 30 + TODU_ROOM }]}
         keyboardShouldPersistTaps="handled"
-       refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={loadCurrentDust} />}
+       refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={() => { emitTodu({ kind: 'refresh' }); loadCurrentDust(); }} />}
       >
         {activeTab === 'home' ? (
           <View>
@@ -646,7 +653,6 @@ export function AppContent() {
             <View>
               <Text style={[styles.tabPageTitle, { color: topInk.main }]}>설정</Text>
             </View>
-            <DoodleIcon color={topInk.main} name="options-outline" size={24} />
           </View>
         )}
         {activeTab === 'home' && (
