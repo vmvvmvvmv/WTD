@@ -20,7 +20,7 @@ import { HomeMapPreview } from './HomeMapPreview';
 import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
 import { HomeNewsList } from './HomeNewsList';
 import { setToduPlans } from '../../features/todu/toduSay';
-import { hotPlaceEvent, hotPlaceSlot } from '../../features/dashboard/hotPlaces';
+import { hotPlaceEvent, hotPlaceSlot, isOutsidePlace } from '../../features/dashboard/hotPlaces';
 import { useHotPlaces } from './useHotPlaces';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
@@ -51,7 +51,7 @@ export function HomePanel({
   onMoveCalendarEvent,
   onAddForDate,
   onAddToday,
-  onAddCalendarEvent,
+  onOpenCalendarDraft,
   onDeleteFollowingCalendarEvents,
   onOpenCalendar,
   onOpenMap,
@@ -91,7 +91,8 @@ export function HomePanel({
   onAddForDate?: (date: string) => void;
   onAddToday?: () => void;
   // 추천 가이드의 동네 핫플을 눌러 바로 일정으로 넣음
-  onAddCalendarEvent?: (event: CalendarEvent) => void;
+  // 추천 장소를 누르면 시간·장소를 채운 일정 입력 창을 캘린더에서 엶(바로 저장하지 않음)
+  onOpenCalendarDraft?: (event: CalendarEvent) => void;
   onOpenCalendar?: () => void;
   onOpenMap: () => void;
   outfitEnabled: boolean;
@@ -182,9 +183,12 @@ export function HomePanel({
   );
   // 일정이 없으면 추천 가이드: 동네 핫플(리뷰 많은 순). 산책 좋은 시간이 있으면 바깥 명소, 없으면 실내.
   const hotOutdoor = !!bestOutingWindow;
-  const hotPlaces = useHotPlaces(outfitFallbackLocation, hotOutdoor, activityGuideRows.length === 0);
-  const hotSlot = hotPlaceSlot(bestOutingWindow, nowHour, todayDateLabel);
-  const hotPlaceSlotText = `${hotSlot.date === todayDateLabel ? '오늘' : '내일'} ${Number(hotSlot.time.slice(0, 2))}~${Number(hotSlot.endTime.slice(0, 2))}시`;
+  const hotPlaces = useHotPlaces(outfitFallbackLocation, hotOutdoor, activityGuideRows.length === 0, todayDateLabel);
+  // 장소마다 종류(음식점·바깥·실내)에 맞는 시간
+  const hotRows = hotPlaces.map((place) => {
+    const slot = hotPlaceSlot(place, bestOutingWindow, nowHour, todayDateLabel);
+    return { ...place, slot, slotText: `${slot.date === todayDateLabel ? '오늘' : '내일'} ${Number(slot.time.slice(0, 2))}~${Number(slot.endTime.slice(0, 2))}시` };
+  });
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -269,9 +273,8 @@ export function HomePanel({
           onMoveCalendarEvent={onMoveCalendarEvent}
           onDeleteFollowingCalendarEvents={onDeleteFollowingCalendarEvents}
           onAddToday={onAddToday}
-          hotPlaces={hotPlaces}
-          hotPlaceSlotText={hotPlaceSlotText}
-          onAddHotPlace={onAddCalendarEvent ? (place) => onAddCalendarEvent(hotPlaceEvent(place, hotSlot, hotOutdoor, makeCalendarId(), outfitFallbackLocation)) : undefined}
+          hotPlaces={hotRows}
+          onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, place.slot, isOutsidePlace(place), makeCalendarId(), outfitFallbackLocation)) : undefined}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}
         />
