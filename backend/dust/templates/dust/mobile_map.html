@@ -663,13 +663,13 @@
           zoomControl: false
         });
         window.__naverMapReady = true;
-        // 위치 고르기: 지도 칸을 웹뷰가 실제로 보여 주는 크기에 맞춤. ensureMapElementSize는 화면 전체 높이(screen.height)까지
+        // 모든 지도(위치 고르기·홈 미리보기·전체 지도): 지도 칸을 웹뷰가 실제로 보여 주는 크기에 맞춤. ensureMapElementSize는 화면 전체 높이(screen.height)까지
         // 써서 칸이 웹뷰보다 커지고, 그러면 지도 가운데가 앱의 가운데 핀보다 아래로 어긋남(아래 목록이 붙으면 더 크게).
         // 크기가 바뀔 때마다(목록이 붙고 빠질 때) 다시 맞추고 원래 가운데를 다시 가운데로.
         function fitPickerMap() {
           const width = Math.round(window.innerWidth || 0);
           const height = Math.round(window.innerHeight || 0);
-          if (!pickerMode || width < 1 || height < 1) return;
+          if (width < 1 || height < 1) return;
           if (mapElement.clientWidth === width && mapElement.clientHeight === height) return;
           // 검색 장소로 옮기는 중에 크기가 바뀌면(목록이 붙음) 지나가는 자리 말고 그 장소를 다시 가운데로
           const keepPicked = pickedPlace;
@@ -687,6 +687,8 @@
             pickedPlace = keepPicked;
             pickerCenterVersion++;
           }
+          // 가운데가 그대로면 '멈춤'(idle)이 안 올 때가 있어, 앱이 '움직이는 중'에 멈춰 있지 않게 잠깐 뒤 한 번 더 알림
+          setTimeout(() => { if (pickerMoving) postPickerCenter(); }, 400);
         }
         window.addEventListener('resize', fitPickerMap);
         // 바로 부르지 않음: 아래의 pickedPlace(let)가 아직 안 만들어져 있음

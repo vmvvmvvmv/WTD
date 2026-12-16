@@ -80,9 +80,16 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
         return null;
       }
 
-      const position =
-        (fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 1000 * 60 * 10 })) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      // 직접 누른 경우(fresh)도 1분 안의 위치면 바로 쓴다. 새 신호는 5초만 기다리고, 안 오면 10분 안의 위치로 대신한다.
+      // 측정소만 고르면 돼서 정밀한 좌표까지 기다릴 필요가 없다. 둘 다 없을 때만 새 신호를 끝까지 기다린다.
+      const recent = await Location.getLastKnownPositionAsync({ maxAge: fresh ? 1000 * 60 : 1000 * 60 * 10 });
+      // 실패해도 null(늦게 실패해 처리 안 된 오류로 남지 않게). 그때는 아래 안내 문구로.
+      const current = recent ? null : Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+      const position = recent
+        ?? (await Promise.race([current, new Promise<null>((resolve) => { setTimeout(() => resolve(null), 5000); })]))
+        ?? (await Location.getLastKnownPositionAsync({ maxAge: 1000 * 60 * 10 }))
+        ?? (await current);
+      if (!position) throw new Error('현재 위치를 못 찾았어요.\n위치 권한과 위치 서비스를 확인해 주세요.');
       const gpsCoords = normalizeLatLng(position.coords.latitude, position.coords.longitude);
       if (!gpsCoords) {
         // 에뮬레이터 설정 안내는 개발할 때만. 실제 폰에선 할 수 있는 일을 알려 준다.

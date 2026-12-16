@@ -1,13 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { DoodleIcon } from '../shared/DoodleIcon';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import type { SearchNear } from '../../features/places/naverPlaces';
-import { searchPlacesNear } from '../../features/places/placeSearch';
+import { searchPlacesHere, searchPlacesNear } from '../../features/places/placeSearch';
 import { correctPlaceQuery } from '../../features/places/typoCorrect';
 import { formatDistanceKm, isLandmarkPlace } from '../../features/region/regionPlaceSearch';
 import { haversineKm } from '../../utils/geo';
@@ -154,6 +154,17 @@ export function CalendarEventEditor({
   const [mapPickerSearchResults, setMapPickerSearchResults] = useState<CalendarLocationCandidate[]>([]);
   // 검색한 때의 지도 가운데(목록에 거리를 보여 줄 기준). 장소를 고르면 지도가 움직여도 이 값은 그대로.
   const [mapPickerSearchNear, setMapPickerSearchNear] = useState<SearchNear | null>(null);
+  // 정렬: 정확도순(검색이 준 순서 = 이름이 맞는 곳 먼저, 그다음 가까운 곳) / 가까운 순(거리만). 지도 번호도 이 순서.
+  const [mapPickerSort, setMapPickerSort] = useState<'accuracy' | 'distance'>('accuracy');
+  // '현 지도에서 검색'에 쓸 마지막 검색어와 그 버튼 상태
+  const [mapPickerLastQuery, setMapPickerLastQuery] = useState('');
+  const [mapPickerHereStatus, setMapPickerHereStatus] = useState<'idle' | 'loading' | 'empty'>('idle');
+  const mapPickerShownResults = useMemo(() => {
+    const near = mapPickerSearchNear;
+    if (mapPickerSort !== 'distance' || !near) return mapPickerSearchResults;
+    const km = (place: CalendarLocationCandidate) => haversineKm(near.lat, near.lng, place.lat, place.lng);
+    return [...mapPickerSearchResults].sort((a, b) => km(a) - km(b));
+  }, [mapPickerSearchNear, mapPickerSearchResults, mapPickerSort]);
   const [mapPickerSearchText, setMapPickerSearchText] = useState('');
   // 찾는 중에 검색 버튼을 누르면 결과가 오자마자 맨 위 결과로 갑니다.
   const mapPickerSubmitPendingRef = useRef(false);
@@ -229,6 +240,7 @@ export function CalendarEventEditor({
           .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
         if (cancelled) return;
         setMapPickerSearchNear(mapPickerCenterRef.current);
+        setMapPickerLastQuery(query);
         setMapPickerSearchResults(results);
         setMapPickerSearchMessage(results.length === 0 ? COPY.searchEmpty : '');
         // 맨 위 결과가 친 이름과 같거나 그 이름으로 시작하면('서울역' → '서울역 (고속철도)') 목록에서 고르지 않아도
@@ -257,11 +269,34 @@ export function CalendarEventEditor({
     if (!isMapPickerOpen) return;
     mapPickerWebViewRef.current?.injectJavaScript(`
       if (typeof window.setPickerSearchResults === 'function') {
-        window.setPickerSearchResults(${JSON.stringify(mapPickerSearchResults)});
+        window.setPickerSearchResults(${JSON.stringify(mapPickerShownResults)});
       }
       true;
     `);
-  }, [isMapPickerOpen, mapPickerSearchResults]);
+  }, [isMapPickerOpen, mapPickerShownResults]);
+
+  const searchMapHere = async () => {
+    const near = mapPickerCenterRef.current;
+    if (!near || !mapPickerLastQuery) return;
+    setMapPickerHereStatus('loading');
+    try {
+      const results = (await searchPlacesHere(mapPickerLastQuery, near))
+        .filter(isLandmarkPlace)
+        .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
+      if (results.length === 0) {
+        setMapPickerHereStatus('empty');
+        return;
+      }
+      setMapPickerSearchNear(near);
+      setMapPickerSearchResults(results);
+      setMapPickerHereStatus('idle');
+    } catch {
+      setMapPickerHereStatus('empty');
+    }
+  };
+  // 검색한 뒤 지도를 0.5km 넘게 옮겨 핀으로 고르는 중이면 '현 지도에서 검색'을 보임
+  const showSearchHere = !!mapPickerLastQuery && !isMapMoving && !isMapPickerSearchOpen && pendingLocation?.source === 'naver_map'
+    && !!mapPickerSearchNear && haversineKm(mapPickerSearchNear.lat, mapPickerSearchNear.lng, pendingLocation.lat, pendingLocation.lng) > 0.5;
 
   const applyPickedLocation = (candidate: CalendarLocationCandidate) => {
     onChangeLocation(candidate.label);
@@ -292,6 +327,7 @@ export function CalendarEventEditor({
       };
       setIsMapReady(true);
       if (payload.type === 'map-moving') {
+        setMapPickerHereStatus('idle');
         setIsMapMoving(true);
         return;
       }
@@ -652,6 +688,21 @@ export function CalendarEventEditor({
                   style={styles.calendarMapPickerWebView}
                 />
                 {/* 가운데 고정 핀: 핀 끝이 지도 정가운데에 닿습니다. 지도를 만지는 데 방해되지 않게 터치는 통과시킵니다. */}
+                {showSearchHere && (
+                  <View pointerEvents="box-none" style={styles.calendarMapPickerHereWrap}>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={mapPickerHereStatus === 'loading'}
+                      onPress={searchMapHere}
+                      style={({ pressed }) => [styles.calendarMapPickerHereButton, pressed && styles.pressedFeedback]}
+                    >
+                      <AppActionIcon name="search" size={16} />
+                      <Text style={styles.calendarMapPickerHereText}>
+                        {mapPickerHereStatus === 'loading' ? '찾고 있어요' : mapPickerHereStatus === 'empty' ? '이 근처엔 결과가 없어요' : '현 지도에서 검색'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
                 {!isMapReady && (
                   <View pointerEvents="none" style={styles.calendarMapPickerLoading}>
                     <ActivityIndicator color={accentTone} />
@@ -671,9 +722,23 @@ export function CalendarEventEditor({
             <View style={styles.calendarMapPickerBottom}>
             {!isMapPickerSearchOpen && !isKeyboardOpen && mapPickerSearchResults.length > 0 && (
               <>
-              <Text style={styles.calendarMapPickerResultHead}>{mapPickerSearchNear ? '가까운 순' : '검색 결과'} · {mapPickerSearchResults.length}곳</Text>
+              <View style={styles.calendarMapPickerResultHeadRow}>
+                <Text style={styles.calendarMapPickerResultHead}>{mapPickerSearchResults.length}곳</Text>
+                {([['accuracy', '정확도순'], ['distance', '가까운 순']] as const).filter(([key]) => key === 'accuracy' || !!mapPickerSearchNear).map(([key, label]) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: mapPickerSort === key }}
+                    hitSlop={6}
+                    key={key}
+                    onPress={() => setMapPickerSort(key)}
+                    style={[styles.calendarMapPickerSortChip, mapPickerSort === key && { borderColor: accentTone }]}
+                  >
+                    <Text style={[styles.calendarMapPickerSortChipText, mapPickerSort === key && { color: accentTone }]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
               <ScrollView keyboardShouldPersistTaps="handled" style={styles.calendarMapPickerResultList}>
-                {mapPickerSearchResults.map((place, index) => {
+                {mapPickerShownResults.map((place, index) => {
                   const selected = pendingLocation?.label === place.label && Math.abs(pendingLocation.lat - place.lat) < 0.0003 && Math.abs(pendingLocation.lng - place.lng) < 0.0003;
                   return (
                     <Pressable
@@ -687,13 +752,15 @@ export function CalendarEventEditor({
                       <View style={[styles.calendarMapPickerResultNumber, { borderColor: accentTone }, selected && { backgroundColor: accentTone }]}>
                         <Text style={[styles.calendarMapPickerResultNumberText, { color: selected ? '#FFFFFF' : accentTone }]}>{index + 1}</Text>
                       </View>
+                      {/* 네이버 지도처럼: 이름(강조색) / 업종 / 거리 · 동네 */}
                       <View style={styles.calendarMapPickerSearchResultMain}>
-                        <Text numberOfLines={1} style={[styles.calendarMapPickerSearchResultTitle, selected && { color: accentTone }]}>{place.label}</Text>
-                        <Text numberOfLines={1} style={styles.calendarMapPickerSearchResultMeta}>{[place.category?.split('>').pop(), place.address?.split(/\s+/)[1]].filter(Boolean).join(' · ')}</Text>
+                        <Text numberOfLines={1} style={[styles.calendarMapPickerResultName, { color: accentTone }]}>{place.label}</Text>
+                        {!!place.category && <Text numberOfLines={1} style={styles.calendarMapPickerSearchResultMeta}>{place.category.split('>').pop()}</Text>}
+                        <Text numberOfLines={1} style={styles.calendarMapPickerResultPlaceLine}>
+                          {!!mapPickerSearchNear && <Text style={styles.calendarMapPickerResultDistance}>{formatDistanceKm(haversineKm(mapPickerSearchNear.lat, mapPickerSearchNear.lng, place.lat, place.lng))}  </Text>}
+                          {place.address?.split(/\s+/).slice(1, 3).join(' ')}
+                        </Text>
                       </View>
-                      {!!mapPickerSearchNear && (
-                        <Text style={styles.calendarMapPickerResultDistance}>{formatDistanceKm(haversineKm(mapPickerSearchNear.lat, mapPickerSearchNear.lng, place.lat, place.lng))}</Text>
-                      )}
                     </Pressable>
                   );
                 })}
@@ -734,4 +801,3 @@ export function CalendarEventEditor({
     </>
   );
 }
-
