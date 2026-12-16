@@ -110,6 +110,9 @@ test('서울역처럼 콕 집어 찾으면 멀어도 그 장소가 맨 앞에 �
   assert.deepEqual(sortByDistanceFrom(places, busan, '서울역').map((p) => p.label), ['서울역', '서울역 1호선', '부산역']);
   assert.equal(needsLocalSearch(places.slice(1), busan, '서울역'), false);
   assert.equal(needsLocalSearch(places.slice(1), busan, 'cgv'), true);
+  assert.equal(needsLocalSearch([{ label: '서울역 (고속철도)', lat: 37.554, lng: 126.97 }], busan, '서울역'), false);
+  // 이름이 검색어로 시작만 하는 서울 지점들(부산에서 'CGV')은 가까운 곳을 다시 찾는다
+  assert.equal(needsLocalSearch([{ label: 'CGV 명동입구', lat: 37.563, lng: 126.985 }, { label: '포토하임 CGV명동점', lat: 37.563, lng: 126.985 }], busan, 'CGV'), true);
 });
 
 test('추천 검색어: 시·군·구(주소에서 읽음)를 동네보다 먼저, 앞이 맞는 것을 뒷말이 맞는 것보다 먼저, 똑같은 이름은 빼고 낸다', () => {

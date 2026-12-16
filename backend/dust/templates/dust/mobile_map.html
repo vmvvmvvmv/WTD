@@ -62,51 +62,37 @@
         position: relative;
         z-index: 2;
       }
+      /* 검색 결과 표시(시안 B): 상자 말풍선 대신 번호 동그라미 + 그 아래 이름. 동그라미 가운데가 장소 자리 */
       .picker-search-marker {
         align-items: center;
-        background: #ffffff;
-        box-sizing: border-box;
-        border: 1px solid #d7e4f2;
-        border-radius: 14px;
-        box-shadow: 0 4px 12px rgba(35, 50, 77, .16);
         color: #17202a;
         cursor: pointer;
-        display: inline-flex;
-        font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        gap: 7px;
-        height: 40px;
-        max-width: 180px;
-        padding: 3px 9px 3px 3px;
-        position: relative;
-        white-space: nowrap;
-      }
-      .picker-search-marker::after {
-        background: #ffffff;
-        border-bottom: 1px solid #d7e4f2;
-        border-right: 1px solid #d7e4f2;
-        bottom: -5px;
-        content: '';
-        height: 9px;
-        left: 15px;
-        position: absolute;
-        transform: rotate(45deg);
-        width: 9px;
+        display: flex;
+        flex-direction: column;
+        font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        width: 120px;
       }
       .picker-search-number {
         align-items: center;
         background: var(--picker-accent, #3d7fea);
-        border-radius: 11px;
+        border: 2px solid #ffffff;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(35, 50, 77, .3);
+        box-sizing: border-box;
         color: #ffffff;
         display: flex;
         flex: none;
-        height: 32px;
+        height: 24px;
         justify-content: center;
-        width: 32px;
+        width: 24px;
       }
       .picker-search-label {
-        max-width: 124px;
+        margin-top: 2px;
+        max-width: 120px;
         overflow: hidden;
         text-overflow: ellipsis;
+        text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff;
+        white-space: nowrap;
       }
       .marker-wrap {
         align-items: center;
@@ -741,8 +727,8 @@
               title: place.label,
               icon: {
                 content: '<div class="picker-search-marker"><span class="picker-search-number">' + (index + 1) + '</span><span class="picker-search-label">' + escapeHtml(place.label) + '</span></div>',
-                size: new naver.maps.Size(180, 54),
-                anchor: new naver.maps.Point(20, 51)
+                size: new naver.maps.Size(120, 44),
+                anchor: new naver.maps.Point(60, 12)
               }
             });
             naver.maps.Event.addListener(marker, 'click', () => {
