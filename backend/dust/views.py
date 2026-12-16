@@ -330,15 +330,16 @@ PLACE_IMAGE_CACHE_SECONDS = 24 * 60 * 60
 def naver_place_image(request):
     # 홈 추천 가이드의 장소 사진(첫 썸네일 주소). 같은 장소는 하루 동안 한 번만 네이버에 묻는다.
     query = " ".join((request.GET.get("query") or "").split())[:PLACE_SEARCH_QUERY_MAX]
+    name = " ".join((request.GET.get("name") or "").split())[:PLACE_SEARCH_QUERY_MAX]
     if len(query) < 1:
         return Response({"url": ""})
-    cache_key = f"place_image_v1_{hashlib.sha256(query.lower().encode('utf-8')).hexdigest()}"
+    cache_key = f"place_image_v2_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
     cached = cache.get(cache_key)
     if cached is not None:
         return Response({"url": cached})
     if not _place_search_allowed(request):
         return error_response(429, "검색이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.")
-    url = search_place_image(query)
+    url = search_place_image(query, name=name)
     if url:
         cache.set(cache_key, url, PLACE_IMAGE_CACHE_SECONDS)
     return Response({"url": url})

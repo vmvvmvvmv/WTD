@@ -141,6 +141,11 @@ class NaverPlaceSearchTests(TestCase):
             {"thumbnail": "http://insecure.example/a.jpg"}, {"thumbnail": "https://search.pstatic.net/b.jpg"},
         ]}))
         self.assertEqual(places.search_place_image("민주공원"), "https://search.pstatic.net/b.jpg")
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "광안리 <b>조개구이</b> 맛집", "thumbnail": "https://x/other.jpg"}, {"title": "조개 대표 광안본점 후기", "thumbnail": "https://x/mine.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("부산 조개대표 광안본점", name="조개대표 광안본점"), "https://x/mine.jpg")
+        self.assertEqual(places.search_place_image("부산 해목", name="해목"), "")
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_image("민주공원"), "")
 
@@ -148,6 +153,6 @@ class NaverPlaceSearchTests(TestCase):
     @patch("dust.views.search_place_image", return_value="https://search.pstatic.net/b.jpg")
     def test_place_image_endpoint_is_cached(self, image):
         for _ in range(2):
-            response = self.client.get("/dust/places/naver-image/", {"query": "민주공원"})
+            response = self.client.get("/dust/places/naver-image/", {"name": "민주공원", "query": "민주공원"})
             self.assertEqual(response.json(), {"url": "https://search.pstatic.net/b.jpg"})
-        image.assert_called_once_with("민주공원")
+        image.assert_called_once_with("민주공원", name="민주공원")

@@ -24,7 +24,7 @@ export function useHotPlaces(area: { city?: string; lat?: number; lng?: number; 
       const picked = pickHotPlaces(lists, near);
       if (!alive) return;
       setPlaces(picked);
-      const images = await Promise.all(picked.map((place) => getPlaceImage(`${areaName} ${place.label}`).then((data) => data?.url || undefined).catch(() => undefined)));
+      const images = await Promise.all(picked.map((place) => getPlaceImage(`${areaName} ${place.label}`, place.label).then((data) => data?.url || undefined).catch(() => undefined)));
       if (alive) setPlaces(picked.map((place, index) => ({ ...place, image: images[index] })));
     });
     return () => { alive = false; };
