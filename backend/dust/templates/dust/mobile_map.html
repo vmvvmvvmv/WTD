@@ -793,7 +793,8 @@
         function markPickerSelection() {
           pickerSearchMarkers.forEach((marker) => {
             const place = marker.pickerPlace;
-            const selected = !!pickedPlace && Math.abs(pickedPlace.lat - place.lat) < 0.0003 && Math.abs(pickedPlace.lng - place.lng) < 0.0003;
+            // 이름도 같아야 함: 'CGV 대연'과 'CGV 대연주차장입출구'처럼 30m 안에 붙은 곳이 함께 골라지지 않게
+            const selected = !!pickedPlace && pickedPlace.label === place.label && Math.abs(pickedPlace.lat - place.lat) < 0.0003 && Math.abs(pickedPlace.lng - place.lng) < 0.0003;
             if (selected === place.selected) return;
             place.selected = selected;
             marker.setIcon(pickerSearchIcon(place, place.index, selected));
