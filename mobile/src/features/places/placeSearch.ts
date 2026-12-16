@@ -17,6 +17,16 @@ async function searchCorrected(query: string) {
   }
 }
 
+// 일정 지도 선택의 '현 지도에서 검색': 지금 지도 가운데 지역 이름('부산광역시 대연동' → '부산광역시')을 붙여 찾고 가까운 순.
+// 지역 이름으로 아무것도 안 나오면 보통 검색(searchPlacesNear)으로 대신합니다.
+export async function searchPlacesHere(query: string, near: SearchNear): Promise<NaverPlace[]> {
+  for (const area of localAreaNames(near.areaName)) {
+    const local = parseNaverPlaceItems((await searchNaverPlaces({ query: `${area} ${query}`, size: 5 }))?.items);
+    if (local.length) return sortByDistanceFrom(local, near, query);
+  }
+  return searchPlacesNear(query, near);
+}
+
 // 홈·지도·일정 지도 선택이 함께 쓰는 장소 검색.
 // 1) 친 검색어 그대로 찾고, 2) 결과가 모두 기준 위치에서 멀면('cgv'·'은행'처럼 흔한 이름이면 네이버가 서울 중구 근처만 줌)
 //    기준 지역 이름('부산 대신동')을, 그래도 없으면 시·도 이름('부산')만 붙여 다시 찾아 합친 뒤, 3) 가까운 순으로 정렬합니다.
