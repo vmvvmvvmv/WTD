@@ -64,7 +64,12 @@ export const LOCAL_SEARCH_FAR_KM = 30;
 export function needsLocalSearch(places: NaverPlace[], near: { lat: number; lng: number }, query?: string) {
   const spots = places.filter((place) => place.source !== 'naver_geocode');
   const wanted = query ? compactName(query) : '';
-  if (wanted && spots.some((place) => compactName(place.label).startsWith(wanted))) return false;
+  // 콕 집은 이름('서울역', '서울역(고속철도)')이 있으면 멀어도 다시 찾지 않음. 'CGV 명동입구'처럼 검색어로 시작만 하는 건
+  // 브랜드·흔한 이름이라 가까운 지점을 다시 찾아야 함(부산에서 'cgv'를 찾으면 서울 명동 것만 나오던 문제).
+  if (wanted && spots.some((place) => {
+    const name = compactName(place.label);
+    return name === wanted || name.startsWith(`${wanted}(`);
+  })) return false;
   return spots.every((place) => haversineKm(near.lat, near.lng, place.lat, place.lng) > LOCAL_SEARCH_FAR_KM);
 }
 

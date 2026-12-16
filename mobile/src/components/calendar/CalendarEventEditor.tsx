@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
@@ -9,7 +9,8 @@ import type { WebView as WebViewType } from 'react-native-webview';
 import type { SearchNear } from '../../features/places/naverPlaces';
 import { searchPlacesNear } from '../../features/places/placeSearch';
 import { correctPlaceQuery } from '../../features/places/typoCorrect';
-import { isLandmarkPlace } from '../../features/region/regionPlaceSearch';
+import { formatDistanceKm, isLandmarkPlace } from '../../features/region/regionPlaceSearch';
+import { haversineKm } from '../../utils/geo';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { askConfirm } from '../shared/ConfirmSheet';
 import { styles } from '../../styles/appStyles';
@@ -151,12 +152,16 @@ export function CalendarEventEditor({
   const [isMapPickerSearchOpen, setIsMapPickerSearchOpen] = useState(false);
   const [mapPickerSearchMessage, setMapPickerSearchMessage] = useState('');
   const [mapPickerSearchResults, setMapPickerSearchResults] = useState<CalendarLocationCandidate[]>([]);
+  // 검색한 때의 지도 가운데(목록에 거리를 보여 줄 기준). 장소를 고르면 지도가 움직여도 이 값은 그대로.
+  const [mapPickerSearchNear, setMapPickerSearchNear] = useState<SearchNear | null>(null);
   const [mapPickerSearchText, setMapPickerSearchText] = useState('');
   // 찾는 중에 검색 버튼을 누르면 결과가 오자마자 맨 위 결과로 갑니다.
   const mapPickerSubmitPendingRef = useRef(false);
   const [pendingLocation, setPendingLocation] = useState<CalendarLocationCandidate | null>(null);
   // 지도를 움직이는 동안 가운데 핀을 살짝 띄웁니다. 멈추면 내려앉고 그 자리 주소가 아래 카드에 뜹니다.
   const [isMapMoving, setIsMapMoving] = useState(false);
+  // 지도 웹페이지가 처음 뜨는 1~2초 동안 빈 회색 화면 대신 '불러오는 중'을 보임. 페이지가 첫 신호를 보내면 걷음.
+  const [isMapReady, setIsMapReady] = useState(false);
   const pinLift = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(pinLift, { friction: 6, tension: 120, toValue: isMapMoving ? 1 : 0, useNativeDriver: true }).start();
@@ -170,7 +175,8 @@ export function CalendarEventEditor({
     const showSubscription = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardOpen(true));
     const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
       setIsKeyboardOpen(false);
-      setIsMapPickerSearchOpen(false);
+      // 찾는 중에 검색 버튼을 눌렀으면(키보드가 닫혀도) 검색을 끊지 않고 결과가 오면 맨 위로 갑니다.
+      if (!mapPickerSubmitPendingRef.current) setIsMapPickerSearchOpen(false);
     });
     return () => {
       showSubscription.remove();
@@ -222,6 +228,7 @@ export function CalendarEventEditor({
           .filter(isLandmarkPlace)
           .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
         if (cancelled) return;
+        setMapPickerSearchNear(mapPickerCenterRef.current);
         setMapPickerSearchResults(results);
         setMapPickerSearchMessage(results.length === 0 ? COPY.searchEmpty : '');
         // 맨 위 결과가 친 이름과 같거나 그 이름으로 시작하면('서울역' → '서울역 (고속철도)') 목록에서 고르지 않아도
@@ -283,6 +290,7 @@ export function CalendarEventEditor({
         station?: Record<string, unknown>;
         type?: string;
       };
+      setIsMapReady(true);
       if (payload.type === 'map-moving') {
         setIsMapMoving(true);
         return;
@@ -573,7 +581,7 @@ export function CalendarEventEditor({
                     setMapPickerSearchText(text);
                     setIsMapPickerSearchOpen(!!text.trim());
                   }}
-                  onBlur={() => setTimeout(() => setIsMapPickerSearchOpen(false), 120)}
+                  onBlur={() => setTimeout(() => { if (!mapPickerSubmitPendingRef.current) setIsMapPickerSearchOpen(false); }, 120)}
                   onSubmitEditing={() => {
                     // 검색 버튼을 누르면 맨 위 결과로 바로 갑니다. 아직 찾는 중이면 결과가 오자마자 갑니다.
                     if (mapPickerSearchResults[0]) {
@@ -593,6 +601,22 @@ export function CalendarEventEditor({
                   style={styles.calendarMapPickerSearchInput}
                   value={mapPickerSearchText}
                 />
+                {!!mapPickerSearchText && (
+                  <Pressable
+                    accessibilityLabel="검색어 지우기"
+                    accessibilityRole="button"
+                    hitSlop={10}
+                    onPress={() => {
+                      mapPickerSubmitPendingRef.current = false;
+                      setMapPickerSearchText('');
+                      setMapPickerSearchResults([]);
+                      setIsMapPickerSearchOpen(false);
+                    }}
+                    style={({ pressed }) => pressed && styles.pressedFeedback}
+                  >
+                    <DoodleIcon name="close" size={20} />
+                  </Pressable>
+                )}
               </View>
               {isMapPickerSearchOpen && mapPickerSearchResults.length > 0 && (
                 <View style={styles.calendarMapPickerSearchResults}>
@@ -623,11 +647,19 @@ export function CalendarEventEditor({
                   originWhitelist={['*']}
                   setSupportMultipleWindows={false}
                   thirdPartyCookiesEnabled
+                  onLoadStart={() => setIsMapReady(false)}
                   onMessage={handleMapPickerMessage}
                   style={styles.calendarMapPickerWebView}
                 />
                 {/* 가운데 고정 핀: 핀 끝이 지도 정가운데에 닿습니다. 지도를 만지는 데 방해되지 않게 터치는 통과시킵니다. */}
-                <View pointerEvents="none" style={styles.calendarMapPickerCenterPin}>
+                {!isMapReady && (
+                  <View pointerEvents="none" style={styles.calendarMapPickerLoading}>
+                    <ActivityIndicator color={accentTone} />
+                    <Text style={styles.calendarMapPickerLoadingText}>지도를 불러오고 있어요</Text>
+                  </View>
+                )}
+                {/* 검색 장소를 고르면 그 자리 번호 핀이 위치를 보여 주니 가운데 핀은 숨김(겹침 방지). 지도를 움직이면 다시 보임 */}
+                <View pointerEvents="none" style={[styles.calendarMapPickerCenterPin, (!isMapReady || (pendingLocation?.source === 'naver_local' && !isMapMoving && mapPickerSearchResults.length > 0)) && { opacity: 0 }]}>
                   <Animated.View style={{ transform: [{ translateY: pinLift.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }}>
                     <DoodleIcon name="location-sharp" size={46} />
                   </Animated.View>
@@ -635,7 +667,40 @@ export function CalendarEventEditor({
                 </View>
               </View>
             )}
-            <View style={[styles.calendarMapPickerConfirmBar, { paddingBottom: Math.max(14, insets.bottom + 10) }]}>
+            {/* 아래 칸: 검색 결과 목록(지도 번호와 같은 순서) + 고른 위치·'이 위치로 설정'. 검색창 목록이 닫혀 있을 때만 보임 */}
+            <View style={styles.calendarMapPickerBottom}>
+            {!isMapPickerSearchOpen && !isKeyboardOpen && mapPickerSearchResults.length > 0 && (
+              <>
+              <Text style={styles.calendarMapPickerResultHead}>{mapPickerSearchNear ? '가까운 순' : '검색 결과'} · {mapPickerSearchResults.length}곳</Text>
+              <ScrollView keyboardShouldPersistTaps="handled" style={styles.calendarMapPickerResultList}>
+                {mapPickerSearchResults.map((place, index) => {
+                  const selected = pendingLocation?.label === place.label && Math.abs(pendingLocation.lat - place.lat) < 0.0003 && Math.abs(pendingLocation.lng - place.lng) < 0.0003;
+                  return (
+                    <Pressable
+                      accessibilityLabel={`${index + 1}번 ${place.label}${selected ? ', 고름' : ''}`}
+                      accessibilityRole="button"
+                      key={`list-${place.label}-${place.lat}-${place.lng}-${index}`}
+                      onPress={() => focusMapPickerPlace(place)}
+                      style={({ pressed }) => [styles.calendarMapPickerResultRow, pressed && styles.pressedFeedback]}
+                    >
+                      {/* 번호는 지도 위 동그라미와 같은 모양: 고른 곳은 채우고 나머지는 테두리만 */}
+                      <View style={[styles.calendarMapPickerResultNumber, { borderColor: accentTone }, selected && { backgroundColor: accentTone }]}>
+                        <Text style={[styles.calendarMapPickerResultNumberText, { color: selected ? '#FFFFFF' : accentTone }]}>{index + 1}</Text>
+                      </View>
+                      <View style={styles.calendarMapPickerSearchResultMain}>
+                        <Text numberOfLines={1} style={[styles.calendarMapPickerSearchResultTitle, selected && { color: accentTone }]}>{place.label}</Text>
+                        <Text numberOfLines={1} style={styles.calendarMapPickerSearchResultMeta}>{[place.category?.split('>').pop(), place.address?.split(/\s+/)[1]].filter(Boolean).join(' · ')}</Text>
+                      </View>
+                      {!!mapPickerSearchNear && (
+                        <Text style={styles.calendarMapPickerResultDistance}>{formatDistanceKm(haversineKm(mapPickerSearchNear.lat, mapPickerSearchNear.lng, place.lat, place.lng))}</Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              </>
+            )}
+            <View style={[styles.calendarMapPickerConfirmBar, styles.calendarMapPickerConfirmBarInFlow, { paddingBottom: Math.max(14, insets.bottom + 10) }]}>
               <View style={styles.calendarMapPickerConfirmTextGroup}>
                 <Text numberOfLines={2} style={styles.calendarMapPickerConfirmTitle}>
                   {isMapMoving ? '위치 찾는 중…' : pendingLocation ? pendingLocation.label : '지도를 움직여 핀을 맞춰 주세요'}
@@ -660,6 +725,7 @@ export function CalendarEventEditor({
               >
                 <Text style={styles.calendarMapPickerConfirmButtonText}>이 위치로 설정</Text>
               </Pressable>
+            </View>
             </View>
           </View>
         </Modal>
