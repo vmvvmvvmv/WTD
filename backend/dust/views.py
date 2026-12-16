@@ -23,7 +23,7 @@ from dust.services.weather import collected_weather_grid
 from dust.services.dust_history import _fetch_past_dust_items_by_station, _latest_past_item_date, _load_recent_realtime_hourly_dust, _load_stored_past_dust, _load_stored_realtime_daily_dust, _load_stored_realtime_hourly_dust, _merge_past_items, _store_past_dust_items
 from dust.services.holidays import holidays_for_year
 from dust.services.news import NewsUnavailable, search_weather_news
-from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places
+from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, search_place_image
 from dust.services.stations import dust_cache_version, _find_air_quality_station, _find_current_realtime_value, _load_latest_daily_station_values, _load_realtime_station_values, _load_station_locations, _resolve_station_name, _station_lookup_name
 from dust.services.weather import _latest_weather_by_grid_for_locations, _nearest_asos_station, _serialize_asos_daily_item, _serialize_midterm_forecast, _weather_measurement_to_response
 from rest_framework.decorators import api_view
@@ -293,8 +293,10 @@ def naver_place_search(request):
         display = max(1, min(int(request.GET.get("size") or 5), 5))
     except (TypeError, ValueError):
         display = 5
+    # sort=comment: 리뷰 많은 순(홈 추천 가이드의 동네 핫플). 주소 검색은 필요 없어 건너뜀.
+    popular = request.GET.get("sort") == "comment"
     # 캐시 키는 검색어 해시라 검색어 원문은 저장하지 않는다. 값은 공개된 장소 정보뿐이다.
-    cache_key = f"place_search_v1_{display}_{hashlib.sha256(query.lower().encode('utf-8')).hexdigest()}"
+    cache_key = f"place_search_v1_{display}{'_comment' if popular else ''}_{hashlib.sha256(query.lower().encode('utf-8')).hexdigest()}"
     cached = cache.get(cache_key)
     if cached is not None:
         return Response(cached)
@@ -302,10 +304,10 @@ def naver_place_search(request):
         return error_response(429, "검색이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.")
     # 주소처럼 보이면 주소 검색 결과(최대 2개)를 장소 결과 앞에 둔다. 한쪽이 실패해도 다른 쪽 결과는 보여 준다.
     # '대신동'처럼 동네 이름만 치면 전국에 같은 이름이 여럿이라 5개까지 받는다(앱이 가까운 순으로 정렬).
-    address_items = geocode_address(query, count=5 if re.fullmatch(r"[가-힣]+(?:동|읍|면|리)", query) else 2)
+    address_items = [] if popular else geocode_address(query, count=5 if re.fullmatch(r"[가-힣]+(?:동|읍|면|리)", query) else 2)
     place_failed = False
     try:
-        place_items = search_naver_places(query, display)
+        place_items = search_naver_places(query, display, sort="comment") if popular else search_naver_places(query, display)
     except PlaceSearchUnavailable:
         if not address_items:
             return error_response(503, "장소 검색을 지금 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요.")
@@ -319,6 +321,27 @@ def naver_place_search(request):
     if not place_failed:
         cache.set(cache_key, result, PLACE_SEARCH_CACHE_SECONDS)
     return Response(result)
+
+
+PLACE_IMAGE_CACHE_SECONDS = 24 * 60 * 60
+
+
+@api_view(['GET'])
+def naver_place_image(request):
+    # 홈 추천 가이드의 장소 사진(첫 썸네일 주소). 같은 장소는 하루 동안 한 번만 네이버에 묻는다.
+    query = " ".join((request.GET.get("query") or "").split())[:PLACE_SEARCH_QUERY_MAX]
+    if len(query) < 1:
+        return Response({"url": ""})
+    cache_key = f"place_image_v1_{hashlib.sha256(query.lower().encode('utf-8')).hexdigest()}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return Response({"url": cached})
+    if not _place_search_allowed(request):
+        return error_response(429, "검색이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.")
+    url = search_place_image(query)
+    if url:
+        cache.set(cache_key, url, PLACE_IMAGE_CACHE_SECONDS)
+    return Response({"url": url})
 
 
 WEATHER_NEWS_CACHE_SECONDS = 15 * 60

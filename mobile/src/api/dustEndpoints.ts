@@ -126,11 +126,18 @@ export function getKoreaStations() {
   return fetchJson<{ items?: unknown[] }>('/dust/korea-stations/');
 }
 
-export function searchNaverPlaces(params: { query: string; size?: number }) {
+// sort: 'comment'면 리뷰 많은 순(홈 추천 가이드의 동네 핫플)
+export function searchNaverPlaces(params: { query: string; size?: number; sort?: 'comment' }) {
   return fetchOptionalJson<{ items?: unknown[] }>('/dust/places/naver-search/', {
     query: params.query,
     size: params.size,
+    sort: params.sort,
   });
+}
+
+// 장소 사진(네이버 이미지 검색 첫 썸네일). 없으면 url이 빈 문자열.
+export function getPlaceImage(query: string) {
+  return fetchOptionalJson<{ url?: string }>('/dust/places/naver-image/', { query });
 }
 
 export type MemoEventPlace = { address?: string; label: string; lat: number; lng: number; source: string };

@@ -21,7 +21,7 @@ import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { ConfirmHost } from '../components/shared/ConfirmSheet';
 import { LocationGate } from '../components/shared/LocationGate';
-import { CalendarTip, NotifyIntro, OnboardingStart, tutorialTarget } from '../components/shared/TutorialTour';
+import { CalendarTip, NotifyIntro, tutorialTarget, UsageGuide, WelcomeBanner } from '../components/shared/TutorialTour';
 import { ScreenTransition, WeatherBackdrop } from '../components/shared/ScreenChrome';
 import { IS_EXPO_GO } from '../config/runtime';
 import { DEFAULT_OUTFIT_SETTINGS } from '../constants/dust';
@@ -58,6 +58,8 @@ import { emitTodu } from '../features/todu/toduEvents';
 import { TODU_ROOM } from '../features/todu/toduWalk';
 import { useToduStore } from '../features/todu/toduSay';
 
+const REGION_NOTICE_MS = 4000;
+
 // 화면 어디를 누르든 토두가 쳐다봄(누른 걸 가로채지 않고 위치만 알림)
 const noteTouch = (event: GestureResponderEvent) => emitTodu({ kind: 'touch', x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
 
@@ -86,8 +88,8 @@ export function AppContent() {
   const locationDeferredRef = useRef(false);
   const [onboardingBusy, setOnboardingBusy] = useState(false);
   const {
-    calendarTipSeen, dismissCalendarTip, finishTutorial, firstEventPending, hydrate: hydrateTutorial,
-    onEditorClosed, onEventSaved, setTutorialMode, skipTutorialForNow, startFirstEvent, tutorialMode,
+    calendarTipSeen, closeTutorialForNow, dismissCalendarTip, finishTutorial, finishTutorialWithHint, firstEventPending, hydrate: hydrateTutorial,
+    onEditorClosed, onEventSaved, setTutorialMode, startFirstEvent, tutorialMode,
   } = useAppTutorial({ notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
     openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())),
@@ -257,9 +259,16 @@ export function AppContent() {
   };
 
   // 홈 기준 지역을 바꾸고 관련 화면 데이터를 새로 불러올 준비를 합니다.
+  // '○○ 기준으로 바꿨어요'는 바꾼 직후에만 필요한 안내라 잠깐 보이고 사라진다(설정 맨 위에 계속 남아 있었음). 위치 오류 안내는 그대로 남김.
+  const regionNoticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(regionNoticeTimer.current), []);
   const applyRegion = (region: RegionState, message?: string) => {
     closeHomeRegionPanels();
-    if (message) setLocationMessage(message);
+    if (message) {
+      setLocationMessage(message);
+      clearTimeout(regionNoticeTimer.current);
+      regionNoticeTimer.current = setTimeout(() => setLocationMessage((current) => (current === message ? '' : current)), REGION_NOTICE_MS);
+    }
     if (selectedRegion && isSameRegion(region, selectedRegion)) {
       if (!currentItem || !prediction || pastItems.length === 0) {
         regionTransition.start();
@@ -474,11 +483,20 @@ export function AppContent() {
       {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
       <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
       {tutorialMode === 'start' && (
-        <OnboardingStart
+        <WelcomeBanner
           busy={onboardingBusy}
           motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)}
           scene={topScene}
-          onLater={() => void afterDeferredLocation(skipTutorialForNow)}
+          onClose={() => void afterDeferredLocation(closeTutorialForNow)}
+          onGuide={() => setTutorialMode('guide')}
+          onNeverShow={() => void afterDeferredLocation(finishTutorialWithHint)}
+        />
+      )}
+      {tutorialMode === 'guide' && (
+        <UsageGuide
+          busy={onboardingBusy}
+          headerColor={topThemeColor}
+          onBack={() => void afterDeferredLocation(finishTutorialWithHint)}
           onStart={() => void afterDeferredLocation(startFirstEvent)}
         />
       )}
@@ -520,6 +538,7 @@ export function AppContent() {
           onRetryMap={() => setMapViewKey((key) => key + 1)}
           onToggleFavorite={toggleStationFavorite}
           isMapSearching={mapSearch.isMapSearching}
+          searchKeywords={mapSearch.searchKeywords}
           searchSuggestions={mapSearch.searchSuggestions}
           selectedStation={mapSearch.selectedStation}
           selectedStationWeather={mapSearch.selectedStationWeather}
@@ -637,6 +656,7 @@ export function AppContent() {
                 isLoadingStations={isLoadingStations}
                 isLocating={isLocating}
                 isSearching={homeRegionSearch.isSearching}
+                keywords={homeRegionSearch.keywords}
                 onUseCurrentLocation={() => applyNearestGpsRegion(true)}
                 onChangeText={setHomeRegionSearchText}
                 onSelectResult={selectHomeRegionSuggestion}
@@ -665,6 +685,7 @@ export function AppContent() {
             calendarEvents={calendarEvents}
             eventLocationForecasts={calendarLocationForecasts}
             onDeleteCalendarEvent={removeCalendarEvent}
+            onAddCalendarEvent={addCalendarEvent}
             onMoveCalendarEvent={updateCalendarEvent}
             onDeleteFollowingCalendarEvents={removeFollowingCalendarEvents}
             onAddForDate={(date) => {
@@ -727,7 +748,7 @@ export function AppContent() {
               text: notificationRegionSearchText,
             }}
             onUpdateOutfitSetting={updateOutfitSetting}
-            onOpenTutorial={() => setTutorialMode('start')}
+            onOpenTutorial={() => setTutorialMode('guide')}
             onUseCurrentLocation={() => applyNearestGpsRegion()}
             selectedRegion={selectedRegion}
           />

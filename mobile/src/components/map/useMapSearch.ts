@@ -39,7 +39,7 @@ export function useMapSearch(
   // GPS 지역 측정소에서 가까운 결과부터 보여 줍니다.
   const gpsStation = stationForRegion(mapStations, gpsRegion);
   const gpsCoords = normalizeLatLng(gpsStation?.lat, gpsStation?.lng);
-  const { isSearching: isMapSearching, results: searchSuggestions } = useRegionPlaceSearch(
+  const { isSearching: isMapSearching, keywords: searchKeywords, results: searchSuggestions } = useRegionPlaceSearch(
     mapSearchText,
     mapStations,
     gpsCoords && { ...gpsCoords, areaName: gpsRegion ? `${gpsRegion.city} ${gpsRegion.region}` : undefined },
@@ -191,7 +191,7 @@ export function useMapSearch(
     closeMapSearch, dismissMapSearchKeyboard, findStationForRegion, focusGpsMapRegion, focusMapStation,
     isMapSearchFocused, isMapSearching, mapMarkerMode, mapRecentSearches, mapSearchInputRef, mapSearchMessage,
     mapSearchOverlayInputRef, mapSearchOverlayOpacity, mapSearchOverlayTranslateY, mapSearchText,
-    mapViewKey, mapWebViewRef, removeMapRecentSearch, searchSuggestions, selectedStation,
+    mapViewKey, mapWebViewRef, removeMapRecentSearch, searchKeywords, searchSuggestions, selectedStation,
     selectedStationWeather, setIsMapSearchFocused, setMapRecentSearches, setMapSearchMessage,
     setMapSearchText, setMapViewKey, setSelectedStation, setSelectedStationWeather,
     setShowSearchSuggestions, showSearchSuggestions, switchMapMarkerMode,

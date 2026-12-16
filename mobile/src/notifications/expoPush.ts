@@ -101,6 +101,10 @@ export async function showStatusBarWeatherNotification(content: { body: string; 
   if (IS_EXPO_GO || Platform.OS !== 'android') return;
   if (!(await ensureNotificationPermission())) throw new Error('알림 권한이 꺼져 있어요.\n휴대폰 설정에서 알림을 켜 주세요.');
   const Notifications = await import('expo-notifications');
+  // 위젯을 새로 그릴 때마다 불려서, 내용이 같아도 다시 쓰면 알림이 또 온 것처럼 보였다. 떠 있는 것과 같으면 그대로 둔다.
+  const shown = (await Notifications.getPresentedNotificationsAsync().catch(() => []))
+    .find((item) => item.request.identifier === STATUS_BAR_WEATHER_ID)?.request.content;
+  if (shown && shown.title === content.title && shown.body === content.body && (shown.subtitle ?? content.subtitle) === content.subtitle) return;
   await Notifications.scheduleNotificationAsync({
     content: { ...content, autoDismiss: false, priority: Notifications.AndroidNotificationPriority.LOW, sound: false, sticky: true },
     identifier: STATUS_BAR_WEATHER_ID,

@@ -11,6 +11,7 @@ import { useSubmitTopResult } from '../../features/region/useSubmitTopResult';
 import { accentTone } from '../../theme/appTheme';
 import { useSceneInk } from '../../theme/weatherTheme';
 import { COPY } from '../../constants/copy';
+import { RegionKeywordRows, RegionPlaceTitle } from '../shared/RegionSearchRows';
 
 type Props = {
   favoriteRegions: RegionState[];
@@ -18,6 +19,8 @@ type Props = {
   isLoadingStations: boolean;
   isLocating: boolean;
   isSearching: boolean;
+  // 검색어로 시작하는 지역 이름(추천 검색어). 누르면 그 이름으로 다시 찾는다.
+  keywords: string[];
   // 지금 위치를 새로 읽어 가장 가까운 지역으로 바꾼다. 이미 현재 위치 기준이어도 누를 수 있다(그새 움직였을 수 있어서).
   onUseCurrentLocation: () => void;
   onChangeText: (value: string) => void;
@@ -38,6 +41,7 @@ export function HomeRegionSearchPanel({
   isLoadingStations,
   isLocating,
   isSearching,
+  keywords,
   onUseCurrentLocation,
   onChangeText,
   onSelectResult,
@@ -94,8 +98,13 @@ export function HomeRegionSearchPanel({
           <Text style={styles.mutedText}>찾고 있어요.</Text>
         </View>
       )}
-      {!!searchText.trim() && !isSearching && suggestions.length === 0 && !isLoadingStations && (
+      {!!searchText.trim() && !isSearching && suggestions.length === 0 && keywords.length === 0 && !isLoadingStations && (
         <Text style={styles.homeRegionSearchEmpty}>{COPY.searchEmpty}</Text>
+      )}
+      {!!searchText.trim() && keywords.length > 0 && (
+        <View style={styles.homeRegionKeywordList}>
+          <RegionKeywordRows keywords={keywords} onPick={onChangeText} query={searchText} />
+        </View>
       )}
       {suggestions.length > 0 && (
         // 결과는 많아야 6개라 따로 스크롤하지 않습니다. 목록 안 스크롤이 끝에 닿으면 홈 화면 전체가 같이 움직였습니다.
@@ -108,15 +117,18 @@ export function HomeRegionSearchPanel({
               <View key={result.key} style={styles.homeRegionSuggestionItem}>
                 <Pressable
                   onPress={() => onSelectResult(result)}
-                  style={({ pressed }) => [styles.homeRegionSuggestionTextGroup, pressed && styles.pressedFeedback]}
+                  style={({ pressed }) => [styles.homeRegionSuggestionSelect, pressed && styles.pressedFeedback]}
                 >
-                  <Text numberOfLines={1} style={styles.homeRegionSuggestionTitle}>{result.title}</Text>
-                  {!!result.meta && <Text numberOfLines={1} style={styles.homeRegionSuggestionMeta}>{result.meta}</Text>}
-                  {result.distanceKm !== null && (
-                    <Text numberOfLines={1} style={[styles.homeRegionSuggestionMeta, { color: accentTone }]}>
-                      {`근처 측정소 ${station.sido ?? ''} ${regionName} · ${formatDistanceKm(result.distanceKm)}`}
-                    </Text>
-                  )}
+                  <DoodleIcon color={textColors.secondary} name="location-outline" size={18} style={styles.homeRegionSuggestionPin} />
+                  <View style={styles.homeRegionSuggestionTextGroup}>
+                    <RegionPlaceTitle category={result.category} query={searchText} style={styles.homeRegionSuggestionTitle} title={result.title} />
+                    {!!result.meta && <Text numberOfLines={1} style={styles.homeRegionSuggestionMeta}>{result.meta}</Text>}
+                    {result.distanceKm !== null && (
+                      <Text numberOfLines={1} style={[styles.homeRegionSuggestionMeta, { color: accentTone }]}>
+                        {`근처 측정소 ${station.sido ?? ''} ${regionName} · ${formatDistanceKm(result.distanceKm)}`}
+                      </Text>
+                    )}
+                  </View>
                 </Pressable>
                 <Pressable
                   accessibilityLabel={alreadyFavorite ? `${regionName} 즐겨찾기 삭제` : `${regionName} 즐겨찾기 추가`}

@@ -19,6 +19,7 @@ import { StationBottomSheet } from './StationBottomSheet';
 import { accentBorderTone, accentTone } from '../../theme/appTheme';
 import { useSubmitTopResult } from '../../features/region/useSubmitTopResult';
 import { COPY } from '../../constants/copy';
+import { RegionKeywordRows, RegionPlaceTitle } from '../shared/RegionSearchRows';
 
 type FullMapScreenProps = {
   bottomToast: ReactNode;
@@ -46,6 +47,7 @@ type FullMapScreenProps = {
   onRemoveRecentSearch: (station: StationDustItem) => void;
   onRetryMap: () => void;
   onToggleFavorite: (station: StationDustItem) => void;
+  searchKeywords: string[];
   searchSuggestions: RegionSearchResult[];
   selectedStation: StationDustItem | null;
   selectedStationWeather?: WeatherState | null;
@@ -85,6 +87,7 @@ export function FullMapScreen({
   onRemoveRecentSearch,
   onRetryMap,
   onToggleFavorite,
+  searchKeywords,
   searchSuggestions,
   selectedStation,
   selectedStationWeather,
@@ -245,15 +248,29 @@ export function FullMapScreen({
           )}
           {(mapSearchText.trim() || mapRecentSearches.length > 0) && (
             <View style={[styles.mapSearchOverlayList, { borderColor: accentBorderTone, shadowColor: accentTone }]}>
+              {!!mapSearchText.trim() && (
+                <RegionKeywordRows
+                  keywords={searchKeywords}
+                  onPick={(keyword) => {
+                    setMapSearchText(keyword);
+                    setMapSearchMessage('');
+                  }}
+                  query={mapSearchText}
+                  rowStyle={styles.mapSearchKeywordRow}
+                />
+              )}
               {overlayItems.length === 0 ? (
-                <Text style={styles.mapSearchEmptyText}>{isMapSearching ? '찾고 있어요.' : COPY.searchEmpty}</Text>
+                // 추천 검색어가 있으면 '결과 없음' 대신 그 줄만 보여 준다.
+                (isMapSearching || !mapSearchText.trim() || searchKeywords.length === 0) && (
+                  <Text style={styles.mapSearchEmptyText}>{isMapSearching ? '찾고 있어요.' : COPY.searchEmpty}</Text>
+                )
               ) : (
                 overlayItems.map((result) => (
                   <View key={`${result.key}-overlay`} style={styles.mapSearchOverlayItem}>
                     <Pressable onPressIn={dismissMapSearchKeyboard} onPress={() => focusResult(result)} style={({ pressed }) => [styles.mapSearchOverlaySelect, pressed && styles.pressedFeedback]}>
                       <AppActionIcon name="location" size={25} />
                       <View style={styles.mapSearchOverlayTextGroup}>
-                        <Text numberOfLines={1} style={styles.mapSearchOverlayTitle}>{result.title}</Text>
+                        <RegionPlaceTitle category={result.category} query={mapSearchText} style={styles.mapSearchOverlayTitle} title={result.title} />
                         {!!result.meta && <Text numberOfLines={1} style={styles.mapSearchOverlayMeta}>{result.meta}</Text>}
                         {result.distanceKm !== null && (
                           <Text numberOfLines={1} style={[styles.mapSearchOverlayMeta, { color: accentTone }]}>

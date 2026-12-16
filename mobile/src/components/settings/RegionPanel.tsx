@@ -18,6 +18,7 @@ import { NotificationToggleRow } from '../shared/DustWidgets';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { accentTone } from '../../theme/appTheme';
 import { COPY } from '../../constants/copy';
+import { HighlightedText, RegionKeywordRows } from '../shared/RegionSearchRows';
 import { WidgetShelf } from './WidgetShelf';
 import { ToduCat, TODU_INK } from '../home/Todu';
 import { setToduPrefs, useToduStore, type ToduPrefs } from '../../features/todu/toduSay';
@@ -53,6 +54,7 @@ export function RegionPanel({
   notificationsUnavailable: boolean;
   notificationRegionSearch: {
     isSearching: boolean;
+    keywords: string[];
     onChangeText: (text: string) => void;
     regionOf: (station: StationDustItem) => RegionState | null;
     results: RegionSearchResult[];
@@ -249,11 +251,20 @@ export function RegionPanel({
               />
             </View>
             {/* 검색어가 있으면 검색 결과를, 없으면 바로 고를 수 있는 지역을 보여 준다. */}
-            {notificationRegionSearch.text.trim() ? (
-              notificationRegionSearch.isSearching ? (
+            {notificationRegionSearch.text.trim() ? (<>
+              <RegionKeywordRows
+                keywords={notificationRegionSearch.keywords}
+                onPick={notificationRegionSearch.onChangeText}
+                query={notificationRegionSearch.text}
+                rowStyle={styles.notificationRegionChoice}
+              />
+              {notificationRegionSearch.isSearching ? (
                 <ActivityIndicator color={accentTone} style={styles.notificationRegionChoice} />
               ) : notificationRegionSearch.results.length === 0 ? (
-                <Text style={[styles.notificationRegionChoiceHint, styles.notificationRegionChoice]}>{COPY.searchEmpty}</Text>
+                // 추천 검색어가 있으면 '결과 없음' 대신 그 줄만 보여 준다.
+                notificationRegionSearch.keywords.length === 0 && (
+                  <Text style={[styles.notificationRegionChoiceHint, styles.notificationRegionChoice]}>{COPY.searchEmpty}</Text>
+                )
               ) : (
                 notificationRegionSearch.results.map((result) => {
                   const region = notificationRegionSearch.regionOf(result.station);
@@ -267,13 +278,15 @@ export function RegionPanel({
                     >
                       <View style={styles.notificationRegionChoiceText}>
                         <Text style={styles.notificationRegionChoiceLabel}>{region.city} {region.region}</Text>
-                        <Text numberOfLines={1} style={styles.notificationRegionChoiceHint}>{result.title} 근처 · 이 지역으로 고정해요</Text>
+                        <Text numberOfLines={1} style={styles.notificationRegionChoiceHint}>
+                          <HighlightedText query={notificationRegionSearch.text} text={result.title} /> 근처 · 이 지역으로 고정해요
+                        </Text>
                       </View>
                     </Pressable>
                   );
                 })
-              )
-            ) : [null, ...notificationRegionChoices].map((region) => {
+              )}
+            </>) : [null, ...notificationRegionChoices].map((region) => {
               const isChosen = region ? !!fixedNotificationRegion && isSameRegion(region, fixedNotificationRegion) : !fixedNotificationRegion;
               return (
                 <Pressable
@@ -441,13 +454,13 @@ export function RegionPanel({
           <Text style={[styles.settingsInfoValue, { color: accentTone }]}>전문 보기 ›</Text>
         </Pressable>
         <Pressable
-          accessibilityLabel="튜토리얼 다시 보기"
+          accessibilityLabel="사용법 보기"
           accessibilityRole="button"
           onPress={onOpenTutorial}
           style={({ pressed }) => [styles.settingsInfoRow, pressed && styles.pressedFeedback]}
         >
-          <Text style={styles.settingsInfoLabel}>튜토리얼</Text>
-          <Text style={[styles.settingsInfoValue, { color: accentTone }]}>다시 보기 ›</Text>
+          <Text style={styles.settingsInfoLabel}>사용법</Text>
+          <Text style={[styles.settingsInfoValue, { color: accentTone }]}>보기 ›</Text>
         </Pressable>
         <View style={[styles.settingsInfoRow, styles.settingsInfoRowLast]}>
           <Text style={styles.settingsInfoLabel}>버전</Text>

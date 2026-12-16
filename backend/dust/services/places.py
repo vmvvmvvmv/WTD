@@ -80,7 +80,8 @@ def geocode_address(query, count=2, timeout=4):
     return items[:count]
 
 
-def search_naver_places(query, display=5, timeout=6):
+# sort="comment"면 리뷰 많은 순(홈 추천 가이드의 동네 핫플). 없으면 네이버 정확도 순.
+def search_naver_places(query, display=5, timeout=6, sort=None):
     display = max(1, min(int(display), 5))
     if NAVER_API_HUB_CLIENT_ID and NAVER_API_HUB_CLIENT_SECRET:
         url = NAVER_API_HUB_LOCAL_SEARCH_URL
@@ -98,7 +99,10 @@ def search_naver_places(query, display=5, timeout=6):
         logger.warning("Naver search credentials are not configured.")
         raise PlaceSearchUnavailable()
     try:
-        response = public_api_get(url, params={"query": query, "display": display}, headers=headers, timeout=timeout)
+        params = {"query": query, "display": display}
+        if sort == "comment":
+            params["sort"] = "comment"
+        response = public_api_get(url, params=params, headers=headers, timeout=timeout)
         data = response.json()
     except Exception as exc:
         logger.exception("Naver place search request failed")
@@ -131,3 +135,25 @@ def search_naver_places(query, display=5, timeout=6):
             "source": "naver_local",
         })
     return items
+
+
+NAVER_IMAGE_SEARCH_URL = "https://openapi.naver.com/v1/search/image"
+
+
+# 홈 추천 가이드의 장소 사진: 장소 이름으로 네이버 이미지 검색을 해 첫 https 썸네일만 준다. 없거나 실패하면 빈 문자열.
+def search_place_image(query, timeout=5):
+    if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
+        return ""
+    headers = {"X-Naver-Client-Id": NAVER_SEARCH_CLIENT_ID, "X-Naver-Client-Secret": NAVER_SEARCH_CLIENT_SECRET}
+    try:
+        response = public_api_get(NAVER_IMAGE_SEARCH_URL, params={"query": query, "display": 5, "filter": "medium"}, headers=headers, timeout=timeout)
+        data = response.json() if response.status_code < 400 else {}
+    except Exception:
+        logger.exception("Naver image search request failed")
+        return ""
+    items = data.get("items") if isinstance(data, dict) else None
+    for item in items if isinstance(items, list) else []:
+        url = item.get("thumbnail") if isinstance(item, dict) else None
+        if isinstance(url, str) and url.startswith("https://"):
+            return url
+    return ""

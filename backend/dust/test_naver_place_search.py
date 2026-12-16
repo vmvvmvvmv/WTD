@@ -112,3 +112,42 @@ class NaverPlaceSearchTests(TestCase):
         for _ in range(2):
             self.client.get("/dust/places/naver-search/", {"query": "영동대로 513"})
         self.assertEqual(search.call_count, 2)
+
+    @patch.object(places, "NAVER_SEARCH_CLIENT_ID", "legacy-id")
+    @patch.object(places, "NAVER_SEARCH_CLIENT_SECRET", "legacy-secret")
+    @patch.object(places, "public_api_get")
+    def test_comment_sort_is_sent_only_when_asked(self, api_get):
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": []}))
+        places.search_naver_places("대신동 카페", 5, sort="comment")
+        self.assertEqual(api_get.call_args.kwargs["params"]["sort"], "comment")
+        places.search_naver_places("대신동 카페", 5)
+        self.assertNotIn("sort", api_get.call_args.kwargs["params"])
+
+    @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+    @patch("dust.views.geocode_address", return_value=[])
+    @patch("dust.views.search_naver_places", return_value=[{"label": "카페", "lat": 35.1, "lng": 129.0}])
+    def test_popular_search_skips_geocode_and_caches_apart(self, search, geocode):
+        self.client.get("/dust/places/naver-search/", {"query": "대신동 카페", "sort": "comment"})
+        self.client.get("/dust/places/naver-search/", {"query": "대신동 카페"})
+        search.assert_any_call("대신동 카페", 5, sort="comment")
+        self.assertEqual(search.call_count, 2)
+        geocode.assert_called_once()
+
+    @patch.object(places, "NAVER_SEARCH_CLIENT_ID", "legacy-id")
+    @patch.object(places, "NAVER_SEARCH_CLIENT_SECRET", "legacy-secret")
+    @patch.object(places, "public_api_get")
+    def test_place_image_takes_first_https_thumbnail(self, api_get):
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"thumbnail": "http://insecure.example/a.jpg"}, {"thumbnail": "https://search.pstatic.net/b.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("민주공원"), "https://search.pstatic.net/b.jpg")
+        api_get.side_effect = RuntimeError("down")
+        self.assertEqual(places.search_place_image("민주공원"), "")
+
+    @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+    @patch("dust.views.search_place_image", return_value="https://search.pstatic.net/b.jpg")
+    def test_place_image_endpoint_is_cached(self, image):
+        for _ in range(2):
+            response = self.client.get("/dust/places/naver-image/", {"query": "민주공원"})
+            self.assertEqual(response.json(), {"url": "https://search.pstatic.net/b.jpg"})
+        image.assert_called_once_with("민주공원")

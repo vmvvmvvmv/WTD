@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { StationDustItem } from '../../types/dust';
 import type { SearchNear } from '../places/naverPlaces';
 import { searchPlacesNear } from '../places/placeSearch';
 import { findStationSuggestions } from '../stations/stationUtils';
-import { placesWithNearestStation, stationResults, type RegionSearchResult } from './regionPlaceSearch';
+import { placesWithNearestStation, regionKeywordSuggestions, regionPhraseStation, stationResults, type RegionSearchResult } from './regionPlaceSearch';
 
 // 홈·지도 지역 검색: 네이버 장소 검색으로 아무 장소·주소·지역이나 찾고, 각 결과에 가장 가까운 측정소를 붙입니다.
 // 검색어(필요하면 기준 지역 이름을 붙인 검색어)만 서버(→네이버)로 보내고, 가까운 측정소·거리 계산은 휴대폰 안에서 합니다.
@@ -42,6 +42,9 @@ export function useRegionPlaceSearch(searchText: string, stations: StationDustIt
         // 이름이 정확히 같은 측정소만('대신동'으로 '대신면'이 끼지 않게).
         const areaStations = stationResults(findStationSuggestions(stations, query, 6).filter((station) => station.name === query.trim()));
         next = [...areaStations, ...next];
+      } else {
+        const regionStation = regionPhraseStation(stations, query);
+        if (regionStation) next = [...stationResults([regionStation]), ...next];
       }
       if (cancelled) return;
       setResults(next);
@@ -53,5 +56,8 @@ export function useRegionPlaceSearch(searchText: string, stations: StationDustIt
     };
   }, [nearArea, nearLat, nearLng, searchText, stations]);
 
-  return { isSearching, results };
+  // 추천 검색어는 휴대폰 안에서 바로 만든다(서버를 기다리지 않음).
+  const keywords = useMemo(() => regionKeywordSuggestions(stations, searchText), [searchText, stations]);
+
+  return { isSearching, keywords, results };
 }

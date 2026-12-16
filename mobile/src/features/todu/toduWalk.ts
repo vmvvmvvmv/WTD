@@ -97,3 +97,28 @@ export function leastBusyX(target: number, cols: number[], width: number, back: 
   }
   return best;
 }
+
+// ── 뒤에 누를 것(버튼 등)이 있으면 급히 비켜 주기. spans는 [왼, 오른, 왼, 오른, …] dp ──
+export function overlapsSpans(spans: readonly number[], left: number, right: number) {
+  for (let k = 0; k + 1 < spans.length; k += 2) if (spans[k] < right && spans[k + 1] > left) return true;
+  return false;
+}
+
+// 누를 것이 있는 칸은 가득 찬 칸으로(그 위엔 앉지 않게)
+export function markSpans(cols: readonly number[], spans: readonly number[]) {
+  const out = cols.slice();
+  for (let k = 0; k + 1 < spans.length; k += 2) {
+    for (let i = Math.max(0, Math.floor(spans[k] / COL_DP)); i < Math.min(out.length, Math.ceil(spans[k + 1] / COL_DP)); i++) out[i] = 1;
+  }
+  return out;
+}
+
+// 누를 것과 안 겹치는 가장 가까운 자리(글·그림은 따지지 않음). 없으면 null.
+export function nearestClearX(target: number, spans: readonly number[], width: number, back: number, body: number) {
+  let best: number | null = null;
+  for (let x = EDGE; x <= width - EDGE; x += COL_DP) {
+    if (Math.abs(x - width / 2) < CENTER_GAP || overlapsSpans(spans, x - back, x - back + body)) continue;
+    if (best === null || Math.abs(x - target) < Math.abs(best - target)) best = x;
+  }
+  return best;
+}

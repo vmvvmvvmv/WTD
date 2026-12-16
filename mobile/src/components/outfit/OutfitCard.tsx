@@ -1,12 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
   ReduceMotion,
-  SlideInRight,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -52,31 +51,11 @@ function OutfitSkeleton() {
   );
 }
 
-function TempRangeBar({ maximum, minimum }: { maximum?: number | null; minimum?: number | null }) {
-  const reduceMotion = useReducedMotion();
-  const progress = useSharedValue(reduceMotion ? 1 : 0);
-  useEffect(() => {
-    progress.value = reduceMotion || !OUTFIT_MOTION.enabled ? 1 : withTiming(1, { duration: OUTFIT_MOTION.emphasis, easing: Easing.out(Easing.cubic) });
-  }, [progress, reduceMotion]);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
+// 체감온도 한 줄(그림 옆 머리줄 오른쪽). 최저·최고가 같으면 하나만.
+function feelsText(minimum?: number | null, maximum?: number | null) {
   if (minimum == null || maximum == null) return null;
-  // 최저·최고가 같으면 막대가 뜻이 없어서 체감온도 하나만 보여 준다.
-  if (Math.round(minimum) === Math.round(maximum)) {
-    return (
-      <View accessibilityLabel={`체감온도 ${Math.round(minimum)}도`} style={outfitStyles.temperatureRow}>
-        <Text style={outfitStyles.temperatureText}>{`체감 ${Math.round(minimum)}°`}</Text>
-      </View>
-    );
-  }
-  const width = Math.max(14, Math.min(100, ((maximum - minimum + 5) / 25) * 100));
-  return (
-    <View accessibilityLabel={`체감온도 최저 ${Math.round(minimum)}도, 최고 ${Math.round(maximum)}도`} style={outfitStyles.temperatureRow}>
-      <Text style={outfitStyles.temperatureText}>{`${Math.round(minimum)}° ~ ${Math.round(maximum)}°`}</Text>
-      <View style={outfitStyles.temperatureTrack}>
-        <Animated.View style={[outfitStyles.temperatureFill, { width: `${width}%`, transformOrigin: 'left' }, animated]} />
-      </View>
-    </View>
-  );
+  const low = Math.round(minimum), high = Math.round(maximum);
+  return low === high ? `체감 ${low}°` : `체감 ${low}~${high}°`;
 }
 
 function MustHaveChip({ item, index }: { item: OutfitRecommendation['must_have'][number]; index: number }) {
@@ -135,6 +114,7 @@ export function OutfitCard({ figure, onRetry, result, showBothFigures = false, s
     ...result.outfit.bottom.slice(0, 1),
     ...result.outfit.outer.slice(0, 1),
   ], [result.outfit.bottom, result.outfit.outer, result.outfit.top]);
+  const feels = feelsText(result.weather_snapshot.feels_min, result.weather_snapshot.feels_max);
   const essentials = useMemo(() => result.must_have.map((item) => item.label).join(' · '), [result.must_have]);
 
   if (showBothFigures) {
@@ -143,16 +123,7 @@ export function OutfitCard({ figure, onRetry, result, showBothFigures = false, s
         entering={FadeInDown.duration(OUTFIT_MOTION.transition).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
         style={[outfitStyles.card, outfitStyles.dualCard]}
       >
-        <View style={outfitStyles.dualVisualRow}>
-          <View style={outfitStyles.dualVisualPanel}>
-            <Text style={outfitStyles.dualVisualLabel}>남성 옷차림</Text>
-            <OutfitVisual figure="male" imageStyle={outfitStyles.dualVisualImage} result={result} />
-          </View>
-          <View style={outfitStyles.dualVisualPanel}>
-            <Text style={outfitStyles.dualVisualLabel}>여성 옷차림</Text>
-            <OutfitVisual figure="female" imageStyle={outfitStyles.dualVisualImage} result={result} />
-          </View>
-        </View>
+        <FigurePager first={figure} result={result} />
         <WeatherAlertRow result={result} />
         <View style={outfitStyles.dualDescription}>
           <Text style={outfitStyles.dualDescriptionText}>{description}</Text>
@@ -166,21 +137,54 @@ export function OutfitCard({ figure, onRetry, result, showBothFigures = false, s
 
   return (
     <Animated.View entering={FadeInDown.duration(OUTFIT_MOTION.transition).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)} style={outfitStyles.card}>
+      {/* 그림 옆에 요약·옷·챙길 것을 모은다(그림 옆이 비고 아래가 흩어지던 것 정리). 비·눈 경고는 폭 가득 맨 위. */}
+      <WeatherAlertRow result={result} />
       <View style={outfitStyles.cardHeader}>
         <View style={outfitStyles.visualFrame}><OutfitVisual figure={figure} result={result} /></View>
         <View style={outfitStyles.cardHeaderText}>
-          <Text style={outfitStyles.eyebrow}>옷차림 추천</Text>
+          <View style={outfitStyles.headLine}>
+            <Text style={outfitStyles.eyebrow}>옷차림 추천</Text>
+            {!!feels && <Text style={outfitStyles.temperatureText}>{feels}</Text>}
+          </View>
           <Text style={outfitStyles.summary}>{result.summary}</Text>
+          {/* outfit_note('…를 추천해요')는 이 옷 목록과 같은 말이라 여기선 쓰지 않는다(두 사람 그림 카드엔 목록이 없어 씀). */}
+          {!!clothes.length && <Text style={outfitStyles.outfitLine}>{clothes.join(' · ')}</Text>}
+          {!!result.must_have.length && <View style={outfitStyles.chipRow}>{result.must_have.map((item, index) => <MustHaveChip index={index} item={item} key={`${item.type}-${item.level}`} />)}</View>}
+          {!!result.layering_tip && <Text style={outfitStyles.layerTip}>{result.layering_tip}</Text>}
         </View>
       </View>
-      <WeatherAlertRow result={result} />
-      <TempRangeBar maximum={result.weather_snapshot.feels_max} minimum={result.weather_snapshot.feels_min} />
-      {!!result.must_have.length && <View style={outfitStyles.chipRow}>{result.must_have.map((item, index) => <MustHaveChip index={index} item={item} key={`${item.type}-${item.level}`} />)}</View>}
-      <View style={outfitStyles.outfitRow}>{clothes.map((item, index) => <Animated.Text entering={SlideInRight.delay(index * 80).duration(OUTFIT_MOTION.transition).reduceMotion(ReduceMotion.System)} key={`${item}-${index}`} style={outfitStyles.outfitItem}>{item}</Animated.Text>)}</View>
-      {/* outfit_note('…를 추천해요')는 바로 위 옷 목록과 같은 말이라 여기선 쓰지 않는다(두 사람 그림 카드엔 목록이 없어 씀). */}
-      {!!result.layering_tip && <Text style={outfitStyles.layerTip}>{result.layering_tip}</Text>}
       {showRetry && onRetry && <Pressable accessibilityLabel="옷차림 추천 다시 시도" onPress={onRetry} style={outfitStyles.retry}><Text style={outfitStyles.retryText}>다시 시도</Text></Pressable>}
     </Animated.View>
+  );
+}
+
+const FIGURES: { key: OutfitFigure; label: string }[] = [{ key: 'male', label: '남성 옷차림' }, { key: 'female', label: '여성 옷차림' }];
+
+// 남성 ↔ 여성을 좌우로 넘겨 본다. 설정에서 고른 쪽이 먼저(폭을 재기 전엔 그리지 않아 첫 장이 튀지 않게).
+function FigurePager({ first, result }: { first: OutfitFigure; result: OutfitRecommendation }) {
+  const pages = first === 'female' ? [...FIGURES].reverse() : FIGURES;
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  return (
+    <View onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
+      {width > 0 && (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / width))}
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+        >
+          {pages.map((item) => (
+            <View accessibilityLabel={item.label} key={item.key} style={[outfitStyles.pagerPage, { width }]}>
+              <OutfitVisual figure={item.key} imageStyle={outfitStyles.pagerImage} result={result} />
+            </View>
+          ))}
+        </ScrollView>
+      )}
+      <Text style={outfitStyles.dualVisualLabel}>{pages[page]?.label}</Text>
+      <View style={outfitStyles.pagerDots}>{pages.map((item, index) => <View key={item.key} style={[outfitStyles.pagerDot, index === page && outfitStyles.pagerDotOn]} />)}</View>
+    </View>
   );
 }
 
