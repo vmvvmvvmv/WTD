@@ -672,7 +672,8 @@
           if (!pickerMode || width < 1 || height < 1) return;
           if (mapElement.clientWidth === width && mapElement.clientHeight === height) return;
           // 검색 장소로 옮기는 중에 크기가 바뀌면(목록이 붙음) 지나가는 자리 말고 그 장소를 다시 가운데로
-          const keep = pickedPlace ? new naver.maps.LatLng(pickedPlace.lat, pickedPlace.lng) : map.getCenter();
+          const keepPicked = pickedPlace;
+          const keep = keepPicked ? new naver.maps.LatLng(keepPicked.lat, keepPicked.lng) : map.getCenter();
           mapElement.style.width = width + 'px';
           mapElement.style.height = height + 'px';
           mapElement.style.minWidth = width + 'px';
@@ -681,6 +682,11 @@
           document.body.style.height = height + 'px';
           map.setSize(new naver.maps.Size(width, height));
           map.setCenter(keep);
+          // setSize 도중 '멈춤'이 먼저 불려 고른 장소가 지워졌을 수 있어 되돌리고, 그 사이 시작한 주소 찾기는 무시
+          if (keepPicked && pickedPlace !== keepPicked) {
+            pickedPlace = keepPicked;
+            pickerCenterVersion++;
+          }
         }
         window.addEventListener('resize', fitPickerMap);
         // 바로 부르지 않음: 아래의 pickedPlace(let)가 아직 안 만들어져 있음
@@ -964,6 +970,8 @@
           focusedKey = target ? stationKey(target) : null;
           const targetCoords = target ? normalizeLatLng(target.lat, target.lng) : coords;
           if (pickerMode && window.ReactNativeWebView) {
+            // 앞서 시작한 가운데 주소 찾기가 늦게 와서 이 장소를 덮지 않게
+            pickerCenterVersion++;
             pickedPlace = {
               label: target ? (target.name || target.city || '지도 선택 위치') : (data.label || data.name || data.city || '지도 선택 위치'),
               address: target ? target.addr : (data.address || ''),
