@@ -174,6 +174,7 @@ export const calendarStyles = StyleSheet.create({
   calendarMapPickerWebView: { backgroundColor: '#f9faf9', flex: 1 },
   // 핀 아이콘(46) 뾰족한 끝과 그림자가 지도 정가운데에 오도록 위로 올립니다.
   calendarMapPickerLoading: { alignItems: 'center', backgroundColor: '#F5F6F8', bottom: 0, gap: 10, justifyContent: 'center', left: 0, position: 'absolute', right: 0, top: 0 },
+  calendarMapPickerLoadingRetry: { fontSize: 14, fontWeight: '800', marginTop: 10, paddingVertical: 4 },
   calendarMapPickerLoadingText: { color: '#6B6F78', fontSize: 14, fontWeight: '600' },
   calendarMapPickerCenterPin: { alignItems: 'center', left: '50%', marginLeft: -23, marginTop: -44, position: 'absolute', top: '50%', width: 46 },
   calendarMapPickerPinShadow: { backgroundColor: '#1C1C22', borderRadius: 999, height: 5, marginTop: -4, width: 12 },

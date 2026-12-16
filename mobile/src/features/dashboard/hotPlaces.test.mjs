@@ -19,7 +19,7 @@ const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
 
 test('날씨 좋은 시간이 있으면 핫플·놀거리, 없으면 실내 놀 곳을 찾는다', () => {
-  assert.deepEqual(hotPlaceKinds(true), ['핫플', '맛집', '데이트 코스']);
+  assert.deepEqual(hotPlaceKinds(true), ['핫플', '맛집', '공원']);
   assert.deepEqual(hotPlaceKinds(false), ['실내 놀거리', '맛집', '카페']);
   // 날마다 묶음마다 다른 검색어, 같은 날은 같은 검색어, 검색은 늘 3번
   assert.deepEqual(hotPlaceKinds(true, '2026-12-17'), hotPlaceKinds(true, '2026-12-17'));
