@@ -140,20 +140,23 @@ def search_naver_places(query, display=5, timeout=6, sort=None):
 NAVER_IMAGE_SEARCH_URL = "https://openapi.naver.com/v1/search/image"
 
 
-# 홈 추천 가이드의 장소 사진: 장소 이름으로 네이버 이미지 검색을 해 첫 https 썸네일만 준다. 없거나 실패하면 빈 문자열.
-def search_place_image(query, timeout=5):
+# 홈 추천 가이드의 장소 사진: 네이버 이미지 검색에서 https 썸네일을 준다. 없거나 실패하면 빈 문자열.
+# name을 주면 사진 제목에 그 이름(첫 낱말, 띄어쓰기 무시)이 든 것만 쓴다 — 첫 결과가 다른 가게 사진인 일이 잦아서.
+def search_place_image(query, timeout=5, name=""):
     if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
         return ""
     headers = {"X-Naver-Client-Id": NAVER_SEARCH_CLIENT_ID, "X-Naver-Client-Secret": NAVER_SEARCH_CLIENT_SECRET}
     try:
-        response = public_api_get(NAVER_IMAGE_SEARCH_URL, params={"query": query, "display": 5, "filter": "medium"}, headers=headers, timeout=timeout)
+        response = public_api_get(NAVER_IMAGE_SEARCH_URL, params={"query": query, "display": 10, "filter": "medium"}, headers=headers, timeout=timeout)
         data = response.json() if response.status_code < 400 else {}
     except Exception:
         logger.exception("Naver image search request failed")
         return ""
+    key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
     items = data.get("items") if isinstance(data, dict) else None
     for item in items if isinstance(items, list) else []:
         url = item.get("thumbnail") if isinstance(item, dict) else None
-        if isinstance(url, str) and url.startswith("https://"):
+        title = re.sub(r"\s", "", _strip_html(item.get("title"))).lower() if isinstance(item, dict) else ""
+        if isinstance(url, str) and url.startswith("https://") and (not key or key in title):
             return url
     return ""

@@ -136,8 +136,8 @@ export function searchNaverPlaces(params: { query: string; size?: number; sort?:
 }
 
 // 장소 사진(네이버 이미지 검색 첫 썸네일). 없으면 url이 빈 문자열.
-export function getPlaceImage(query: string) {
-  return fetchOptionalJson<{ url?: string }>('/dust/places/naver-image/', { query });
+export function getPlaceImage(query: string, name: string) {
+  return fetchOptionalJson<{ url?: string }>('/dust/places/naver-image/', { name, query });
 }
 
 export type MemoEventPlace = { address?: string; label: string; lat: number; lng: number; source: string };
