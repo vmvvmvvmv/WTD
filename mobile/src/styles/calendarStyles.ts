@@ -177,7 +177,8 @@ export const calendarStyles = StyleSheet.create({
   calendarMapPickerLoadingText: { color: '#6B6F78', fontSize: 14, fontWeight: '600' },
   calendarMapPickerCenterPin: { alignItems: 'center', left: '50%', marginLeft: -23, marginTop: -44, position: 'absolute', top: '50%', width: 46 },
   calendarMapPickerPinShadow: { backgroundColor: '#1C1C22', borderRadius: 999, height: 5, marginTop: -4, width: 12 },
-  calendarMapPickerBottom: { backgroundColor: 'rgba(255,255,255,0.98)', bottom: 0, left: 0, position: 'absolute', right: 0, zIndex: 6 },
+  // 지도 밑에 붙임(겹치지 않음): 지도 가운데 = 보이는 지도의 가운데라 고른 장소·가운데 핀이 목록에 가리지 않음
+  calendarMapPickerBottom: { backgroundColor: '#ffffff' },
   calendarMapPickerResultHead: { borderTopColor: '#DDDDE1', borderTopWidth: 1, color: textColors.secondary, fontSize: 12, fontWeight: '600', paddingHorizontal: 18, paddingTop: 8 },
   calendarMapPickerResultList: { maxHeight: 186 },
   calendarMapPickerResultRow: { alignItems: 'center', borderBottomColor: '#F0F0F2', borderBottomWidth: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 18 },
