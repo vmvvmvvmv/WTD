@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { saveCalendarTipSeen, saveTutorialSeen } from '../storage/appStorage';
 import type { TabKey } from '../types/navigation';
 
-// 첫 시작 흐름: 시작 화면('start') → "첫 일정 적어 보기"면 캘린더의 일정 입력 창을 열고, 거기서 저장하면 알림 안내('notify').
-// "나중에"면 바로 끝. 캘린더 말풍선은 첫 일정을 넣지 않은 사람에게만 캘린더를 처음 열 때 보여 줍니다. 저장된 값은 앱 시작 때 hydrate로 채웁니다.
+// 첫 시작 흐름: 홈 위 가운데 안내 배너('start') → '사용법 보기'면 사용법 페이지('guide') → "첫 일정 적어 보기"면 캘린더의 일정 입력 창을 열고,
+// 거기서 저장하면 알림 안내('notify'). 배너의 '다시 보지 않기'는 끝(저장), '닫기'는 이번만 닫아 다음 실행 때 또 뜸. 캘린더 말풍선은 첫 일정을 넣지 않은 사람에게만 캘린더를 처음 열 때 보여 줍니다. 저장된 값은 앱 시작 때 hydrate로 채웁니다.
 export function useAppTutorial({ notify, openCalendarAdd, switchTab }: {
   notify: (message: string) => void;
   openCalendarAdd: () => void;
   switchTab: (tab: TabKey) => void;
 }) {
-  const [tutorialMode, setTutorialMode] = useState<'none' | 'start' | 'notify'>('none');
+  const [tutorialMode, setTutorialMode] = useState<'none' | 'start' | 'guide' | 'notify'>('none');
   const [calendarTipSeen, setCalendarTipSeen] = useState(true);
   // 시작 화면에서 연 일정 입력 창이 아직 열려 있는 동안 true. 그때 저장하면 알림 안내로 이어집니다.
   const [firstEventPending, setFirstEventPending] = useState(false);
@@ -28,9 +28,12 @@ export function useAppTutorial({ notify, openCalendarAdd, switchTab }: {
     switchTab('calendar');
     openCalendarAdd();
   };
-  const skipTutorialForNow = () => {
+  // 배너 '닫기': 저장하지 않으므로 다음 실행 때 다시 뜬다.
+  const closeTutorialForNow = () => setTutorialMode('none');
+  // '다시 보지 않기'·사용법 페이지 뒤로: 끝으로 저장하고, 사용법은 설정에서 다시 볼 수 있다고 알려 줌.
+  const finishTutorialWithHint = () => {
     finishTutorial();
-    notify('설정 > 앱 정보에서 언제든 다시 볼 수 있어요.');
+    notify('사용법은 설정 > 앱 정보에서 언제든 볼 수 있어요.');
   };
   const dismissCalendarTip = () => {
     void saveCalendarTipSeen();
@@ -45,14 +48,15 @@ export function useAppTutorial({ notify, openCalendarAdd, switchTab }: {
   };
   return {
     calendarTipSeen,
+    closeTutorialForNow,
     dismissCalendarTip,
     finishTutorial,
+    finishTutorialWithHint,
     firstEventPending,
     hydrate,
     onEditorClosed: () => setFirstEventPending(false),
     onEventSaved,
     setTutorialMode,
-    skipTutorialForNow,
     startFirstEvent,
     tutorialMode,
   };

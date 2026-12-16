@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { formatDistanceKm, placesWithNearestStation, stationResults } = await import('./regionPlaceSearch.ts');
+const { addrDistricts, formatDistanceKm, placesWithNearestStation, regionKeywordSuggestions, regionPhraseStation, stationResults } = await import('./regionPlaceSearch.ts');
 const { nearestStation, stationForRegion } = await import('../stations/stationUtils.ts');
 const { localAreaNames, mergePlaces, needsLocalSearch, sortByDistanceFrom } = await import('../places/naverPlaces.ts');
 
@@ -86,6 +86,13 @@ test('지역 검색은 가게·ATM은 빼고 랜드마크·주소만 남긴다',
   assert.equal(isLandmarkPlace({ category: '생활,편의>편의점' }), false);
   assert.equal(isLandmarkPlace({ category: '금융,보험>현금인출기' }), false);
   assert.equal(isLandmarkPlace({ category: '음식점>한식' }), false);
+  // 폰에서 본 실제 업종: 음식 종류가 대분류로 옴
+  assert.equal(isLandmarkPlace({ category: '한식>국밥' }), false);
+  assert.equal(isLandmarkPlace({ category: '분식>종합분식' }), false);
+  assert.equal(isLandmarkPlace({ category: '카페,디저트>베이커리' }), false);
+  assert.equal(isLandmarkPlace({ category: '부동산>부동산중개' }), false);
+  assert.equal(isLandmarkPlace({ category: '여행,명소>산' }), true);
+  assert.equal(isLandmarkPlace({ category: '문화,예술>박람회,전시회' }), true);
   assert.equal(isLandmarkPlace({ category: '교통,수송>지하철,전철' }), true);
   assert.equal(isLandmarkPlace({ category: '여행,명소>공원' }), true);
   assert.equal(isLandmarkPlace({ category: '쇼핑,유통>백화점' }), true);
@@ -103,4 +110,43 @@ test('서울역처럼 콕 집어 찾으면 멀어도 그 장소가 맨 앞에 �
   assert.deepEqual(sortByDistanceFrom(places, busan, '서울역').map((p) => p.label), ['서울역', '서울역 1호선', '부산역']);
   assert.equal(needsLocalSearch(places.slice(1), busan, '서울역'), false);
   assert.equal(needsLocalSearch(places.slice(1), busan, 'cgv'), true);
+});
+
+test('추천 검색어: 시·군·구(주소에서 읽음)를 동네보다 먼저, 앞이 맞는 것을 뒷말이 맞는 것보다 먼저, 똑같은 이름은 빼고 낸다', () => {
+  // 실제 서버처럼 city는 측정소 이름 그대로, 구 이름은 주소에만 있다.
+  const stations = [
+    { addr: '부산광역시 서구 대신공원로 32', city: '대신동', name: '대신동', sido: '부산' },
+    { addr: '부산광역시 해운대구 좌동순환로 46', city: '좌동', name: '좌동', sido: '부산' },
+    { addr: '서울 강남구 학동로 426', city: '강남구', name: '강남구', sido: '서울' },
+    { addr: '서울 강남구 도곡로 1', city: '도곡동', name: '도곡동', sido: '서울' },
+    { addr: '경기도 수원시 장안구 경수대로 1', city: '광교동', name: '광교동', sido: '경기' },
+  ];
+  assert.deepEqual(regionKeywordSuggestions(stations, '부산'), ['부산 서구', '부산 해운대구', '부산 대신동']);
+  assert.deepEqual(regionKeywordSuggestions(stations, '해운대'), ['부산 해운대구']);
+  assert.deepEqual(regionKeywordSuggestions(stations, '서울'), ['서울 강남구', '서울 도곡동']);
+  assert.deepEqual(regionKeywordSuggestions(stations, '장안'), ['경기 장안구']);
+  assert.deepEqual(regionKeywordSuggestions(stations, '부산 대신'), ['부산 대신동']);
+  assert.deepEqual(regionKeywordSuggestions(stations, '서울 강남구'), []);
+  assert.deepEqual(regionKeywordSuggestions(stations, ' '), []);
+});
+
+test('주소에서 시·군·구 이름을 읽는다', () => {
+  assert.deepEqual(addrDistricts('경기도 수원시 장안구 경수대로 1'), ['수원시', '장안구']);
+  assert.deepEqual(addrDistricts('부산광역시 해운대구 좌동순환로 46'), ['해운대구']);
+  assert.deepEqual(addrDistricts('세종특별자치시 한누리대로 2130'), []);
+  assert.deepEqual(addrDistricts(undefined), []);
+});
+
+test('장소 결과에 업종 마지막 칸을 붙인다', () => {
+  const [result] = placesWithNearestStation([{ category: '교통,수송>지하철,전철', label: '서울역', lat: 35.11, lng: 129.02 }], [daesin]);
+  assert.equal(result.category, '지하철,전철');
+});
+
+test('추천 검색어 모양의 검색어는 그 지역 측정소를 찾는다', () => {
+  assert.equal(regionPhraseStation([jeonpo, daesin], '부산 대신동'), daesin);
+  assert.equal(regionPhraseStation([jeonpo, daesin], ' 부산  서구 '), daesin);
+  assert.equal(regionPhraseStation([jeonpo, daesin], '서울 대신동'), undefined);
+  assert.equal(regionPhraseStation([jeonpo, daesin], '대신동'), undefined);
+  const jwa = { addr: '부산광역시 해운대구 좌동순환로 46', name: '좌동', sido: '부산' };
+  assert.equal(regionPhraseStation([daesin, jwa], '부산 해운대구'), jwa);
 });

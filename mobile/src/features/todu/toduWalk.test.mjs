@@ -93,3 +93,21 @@ test('빈 자리가 없으면 가장 덜 가리는 자리로', async () => {
   assert.ok(spot.x - 24 >= 330, `자리 ${spot.x}`);
   assert.ok(spot.cost < busyAmount(cols, 120 - 24, 120 + 32));
 });
+
+const { markSpans, nearestClearX, overlapsSpans } = await import('./toduWalk.ts');
+
+test('누를 것 범위: 겹침 판정, 칸 채우기, 안 겹치는 가장 가까운 자리', () => {
+  assert.equal(overlapsSpans([100, 160], 150, 200), true);
+  assert.equal(overlapsSpans([100, 160], 160, 200), false);
+  assert.equal(overlapsSpans([], 0, 400), false);
+  const cols = markSpans(new Array(100).fill(0), [40, 48]);
+  assert.deepEqual(cols.slice(9, 13), [0, 1, 1, 0]);
+  // 폭 400, 몸은 x-20~x+30. 누를 것 250~330 위에 앉은 고양이(x=290)는 그 밖 가장 가까운 자리로
+  const x = nearestClearX(290, [250, 330], 400, 20, 50);
+  assert.ok(x !== null && !overlapsSpans([250, 330], x - 20, x + 30));
+  assert.equal(x, 352); // 오른쪽: 몸 왼쪽이 330 넘고 화면 끝 40 안쪽인 첫 자리(왼쪽은 가운데 동그라미 때문에 더 멂)
+  // 가운데 캘린더 동그라미 쪽(200±62)은 고르지 않음
+  assert.ok(Math.abs(x - 200) >= 62);
+  // 어디에도 자리가 없으면 null
+  assert.equal(nearestClearX(200, [0, 400], 400, 20, 50), null);
+});

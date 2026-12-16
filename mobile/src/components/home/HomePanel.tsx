@@ -11,7 +11,7 @@ import { findBestOutingWindow, firstOpenHour } from '../../features/dashboard/be
 import { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
 import { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
 import { buildCalendarRiskByEvent, type CalendarLocationForecast } from '../calendar/calendarForecast';
-import { isDateInEventRange } from '../calendar/calendarUtils';
+import { isDateInEventRange, makeCalendarId } from '../calendar/calendarUtils';
 import type { AppActionIconName } from '../shared/AppActionIcon';
 import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
 import { HomeActivityGuideList } from './HomeActivityGuideList';
@@ -19,8 +19,9 @@ import { HomeHeroBanner } from './HomeHeroBanner';
 import { HomeMapPreview } from './HomeMapPreview';
 import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
 import { HomeNewsList } from './HomeNewsList';
-import { HomeTodayScheduleCard, resetHomeTodayOpen } from './HomeTodayScheduleCard';
 import { setToduPlans } from '../../features/todu/toduSay';
+import { hotPlaceEvent, hotPlaceSlot } from '../../features/dashboard/hotPlaces';
+import { useHotPlaces } from './useHotPlaces';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
   { icon: 'schedule', key: 'guide', label: '일정 가이드' },
@@ -36,7 +37,6 @@ const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: 
 let lastHomeSection: HomeSectionKey = 'guide';
 export function resetHomeSection() {
   lastHomeSection = 'guide';
-  resetHomeTodayOpen();
 }
 
 export function HomePanel({
@@ -51,6 +51,7 @@ export function HomePanel({
   onMoveCalendarEvent,
   onAddForDate,
   onAddToday,
+  onAddCalendarEvent,
   onDeleteFollowingCalendarEvents,
   onOpenCalendar,
   onOpenMap,
@@ -89,6 +90,8 @@ export function HomePanel({
   // 오늘 날짜로 일정 추가(캘린더를 열고 오늘 창과 직접·AI 등록 메뉴를 펼침).
   onAddForDate?: (date: string) => void;
   onAddToday?: () => void;
+  // 추천 가이드의 동네 핫플을 눌러 바로 일정으로 넣음
+  onAddCalendarEvent?: (event: CalendarEvent) => void;
   onOpenCalendar?: () => void;
   onOpenMap: () => void;
   outfitEnabled: boolean;
@@ -177,6 +180,11 @@ export function HomePanel({
     })),
     [activityGuideRows.length, bestOutingWindow, currentPm10, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems, whoDust],
   );
+  // 일정이 없으면 추천 가이드: 동네 핫플(리뷰 많은 순). 산책 좋은 시간이 있으면 바깥 명소, 없으면 실내.
+  const hotOutdoor = !!bestOutingWindow;
+  const hotPlaces = useHotPlaces(outfitFallbackLocation, hotOutdoor, activityGuideRows.length === 0);
+  const hotSlot = hotPlaceSlot(bestOutingWindow, nowHour, todayDateLabel);
+  const hotPlaceSlotText = `${hotSlot.date === todayDateLabel ? '오늘' : '내일'} ${Number(hotSlot.time.slice(0, 2))}~${Number(hotSlot.endTime.slice(0, 2))}시`;
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -219,7 +227,6 @@ export function HomePanel({
   };
   return (
     <View>
-      <HomeTodayScheduleCard activityGuideRows={activityGuideRows} onAddToday={onAddToday} onOpenCalendar={onOpenCalendar} />
       <HomeHeroBanner
         dustHourlyItems={todayDustItems}
         bestOutingWindow={bestOutingWindow}
@@ -262,6 +269,9 @@ export function HomePanel({
           onMoveCalendarEvent={onMoveCalendarEvent}
           onDeleteFollowingCalendarEvents={onDeleteFollowingCalendarEvents}
           onAddToday={onAddToday}
+          hotPlaces={hotPlaces}
+          hotPlaceSlotText={hotPlaceSlotText}
+          onAddHotPlace={onAddCalendarEvent ? (place) => onAddCalendarEvent(hotPlaceEvent(place, hotSlot, hotOutdoor, makeCalendarId(), outfitFallbackLocation)) : undefined}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}
         />

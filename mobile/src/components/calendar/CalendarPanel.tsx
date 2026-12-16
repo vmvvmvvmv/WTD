@@ -22,7 +22,6 @@ import { buildCalendarEventCounts, buildCalendarEventLanes } from './calendarLay
 import type { CalendarLocationCandidate } from './calendarLocation';
 import { addDays, buildMonthCells, buildWeekCells, dayLabel, eventTone, isDateInEventRange, monthLabel, parseDateParts, weekLabel } from './calendarUtils';
 import { dailyPrecipitationIndicator, dailyWeatherByDate as buildDailyWeatherByDate, topWeatherRiskForDate, weatherRiskIndicators, type CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
-import { withoutFollowingOccurrences } from './calendarRepeat';
 import { recentLocationCandidates } from './calendarLocation';
 import { confirmCalendarEventRemoval } from './confirmCalendarEventRemoval';
 import { useCalendarDaySheet } from './useCalendarDaySheet';
@@ -114,13 +113,6 @@ export function CalendarPanel({
 
   // AI 일정 등록으로 추가한 뒤 잠깐 띄우는 알림. '되돌리기'를 누르면 방금 넣은 일정을 모두 뺍니다.
   const [addedNotice, setAddedNotice] = useState<{ ids: string[]; key: number } | null>(null);
-  // 일정을 지운 뒤 5초 동안 띄우는 알림. '되돌리기'를 누르면 지운 일정을 그대로 되살립니다.
-  const [removedNotice, setRemovedNotice] = useState<{ events: CalendarEvent[]; key: number } | null>(null);
-  useEffect(() => {
-    if (!removedNotice) return;
-    const timer = setTimeout(() => setRemovedNotice(null), 5000);
-    return () => clearTimeout(timer);
-  }, [removedNotice]);
   useEffect(() => {
     if (!addedNotice) return;
     const timer = setTimeout(() => setAddedNotice(null), 5000);
@@ -341,26 +333,18 @@ export function CalendarPanel({
     whoDust,
   });
 
-  // 한 번만 있는 일정은 묻지 않고 바로 지우고 '되돌리기'를 띄웁니다. 반복 일정은 '이 일정만 / 이후 모두'를 먼저 고릅니다.
+  // 지우기 전에 확인 시트로 묻습니다(반복 일정은 '이 일정만 / 이후 모두'). 지운 뒤 '되돌리기'는 두지 않습니다(사용자 결정).
   const recentLocations = useMemo(() => recentLocationCandidates(events), [events]);
 
   const removeEvent = (event: CalendarEvent) => {
     const removeOne = () => {
       onRemoveEvent(event.id);
       setAddedNotice(null);
-      setRemovedNotice({ events: [event], key: Date.now() });
     };
-    if (!event.repeatGroupId) {
-      removeOne();
-      return;
-    }
     confirmCalendarEventRemoval(event, {
       removeFollowing: () => {
-        const kept = new Set(withoutFollowingOccurrences(events, event));
-        const removed = events.filter((item) => !kept.has(item));
         onRemoveFollowingEvents(event);
         setAddedNotice(null);
-        setRemovedNotice({ events: removed, key: Date.now() });
       },
       removeOne,
     });
@@ -373,9 +357,9 @@ export function CalendarPanel({
     }
     askConfirm('\uBC18\uBCF5 \uC77C\uC815 \uD3B8\uC9D1', '\uC5B4\uB290 \uBC94\uC704\uB97C \uBC14\uAFC0\uAE4C\uC694?', [
       { style: 'cancel', text: '\uCDE8\uC18C' },
-      { text: '\uC774 \uC77C\uC815\uB9CC', onPress: () => draft.openEditorForEvent(event, 'single') },
-      { text: '\uBC18\uBCF5 \uC804\uCCB4', onPress: () => draft.openEditorForEvent(event, 'series') },
-    ]);
+      { description: '고른 날 하나만 바꿔요', text: '이 일정만', onPress: () => draft.openEditorForEvent(event, 'single') },
+      { description: '같이 반복되는 일정을 모두 바꿔요', text: '반복 전체', onPress: () => draft.openEditorForEvent(event, 'series') },
+    ], 'edit');
   };
 
   return (
@@ -499,30 +483,6 @@ export function CalendarPanel({
             onPress={() => {
               addedNotice.ids.forEach(onRemoveEvent);
               setAddedNotice(null);
-            }}
-          >
-            <Text style={styles.calendarUndoAction}>되돌리기</Text>
-          </Pressable>
-        </Reanimated.View>
-      )}
-      {removedNotice && !addedNotice && (
-        <Reanimated.View
-          entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)}
-          exiting={FadeOut.duration(150).reduceMotion(ReduceMotion.System)}
-          key={removedNotice.key}
-          style={styles.calendarUndoToast}
-        >
-          <Text numberOfLines={1} style={[styles.calendarUndoText, { flexShrink: 1 }]}>
-            {removedNotice.events.length > 1 ? `일정 ${removedNotice.events.length}개를 삭제했어요` : `'${removedNotice.events[0]?.title ?? ''}' 삭제했어요`}
-          </Text>
-          <Pressable
-            accessibilityLabel="삭제한 일정 되돌리기"
-            accessibilityRole="button"
-            hitSlop={10}
-            onPress={() => {
-              if (onAddEvents) onAddEvents(removedNotice.events);
-              else removedNotice.events.forEach(onAddEvent);
-              setRemovedNotice(null);
             }}
           >
             <Text style={styles.calendarUndoAction}>되돌리기</Text>

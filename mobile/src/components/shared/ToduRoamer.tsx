@@ -12,10 +12,10 @@ import { useToduStore } from '../../features/todu/toduSay';
 import { bondLevel, canFeed, dayKey, feedBond, finishBond, greetLine, touchBond, visitBond, type ToduBond } from '../../features/todu/toduBond';
 import { loadToduBond, loadToduMemory, saveToduBond, saveToduMemory } from '../../storage/appStorage';
 import { onTabScroll, onTabScrollDirection, scrolledRecently, useContentBehind } from '../../navigation/tabBarAutoHide';
-import { scanBehind } from '../../features/todu/toduScan';
+import { clickablesBehind, scanBehind } from '../../features/todu/toduScan';
 import {
   CLIMB_CHANCE, CLIMB_SECONDS, fallStep, peekX, perchSeconds, pickWalkTarget, sitSeconds, snackX,
-  busyAmount, COL_DP, coversContent, leastBusyX, nearestEmptyX, TODU_SIT_SIZE, TODU_WALK_BOB, TODU_WALK_FPS, TODU_WALK_SCALE, TODU_WALK_SPEED,
+  busyAmount, COL_DP, coversContent, leastBusyX, markSpans, nearestClearX, nearestEmptyX, overlapsSpans, TODU_SIT_SIZE, TODU_WALK_BOB, TODU_WALK_FPS, TODU_WALK_SCALE, TODU_WALK_SPEED,
 } from '../../features/todu/toduWalk';
 import { TODU_WALK_BOUNDS as WB, TODU_WALK_FRAMES } from '../../features/todu/toduWalkArt';
 import { TODU_WALK_PROPS, TODU_WALK_PROPS_TOP, type ToduWalkPropPart } from '../../features/todu/toduProps';
@@ -61,6 +61,8 @@ const WAND_IDLE_MS = 10000; // 낚싯대를 안 움직이면 이만큼 뒤 치�
 const WAND_W = 48;
 const WAND_H = 96;
 const REACH = 34;
+const FLEE_RUSH = 3; // 뒤에 누를 것이 생겨 급히 비켜 줄 때 걷는 속도 배수
+const FLEE_DELAY_MS = 260; // 깜짝 놀라 폴짝한 뒤 뛰기 시작
 const CHASE_RUSH = 2.5; // 낚싯대 쫓을 때 걷는 속도 배수 // 낚싯대가 이만큼 가까우면 앞발로 탁
 const SNACK_CHANCE = 0.35; // 쓰다듬을 때 간식을 조를 확률(하루 한 번)
 const SNACK_MS = 20000;
@@ -146,6 +148,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const followTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const target = useRef(0);
   const sitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const fleeing = useRef(false); // 뒤에 누를 것이 생겨 급히 비켜 주는 중
   const bubbleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tapCount = useRef(0);
   const grabRef = useRef({ e0: 0, lastPx: 0, px: 0, py: 0, tilt: 0, x0: 0 });
@@ -326,13 +329,34 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       const tag = findNodeHandle(boardRef.current);
       const l = live.current;
       if (!tag || AppState.currentState !== 'active' || (l.mode !== 'sit' && l.mode !== 'walk')) return;
-      scanBehind(tag, BOX_H, COL_DP).then((c) => {
-        if (!alive || !c) return;
+      Promise.all([scanBehind(tag, BOX_H, COL_DP), clickablesBehind(tag, BOX_H)]).then(([raw, spans]) => {
+        if (!alive || !raw) return;
+        const press = spans ?? [];
+        // 누를 것(버튼·줄)이 있는 칸은 가득 찬 칸으로 쳐서 그 위엔 앉지 않음
+        const c = press.length ? markSpans(raw, press) : raw;
         setCols(c);
         colsRef.current = c;
         const n = live.current;
-        if (n.mode !== 'sit' || playRef.current || reduceMotion || scrolledRecently()) return;
+        if (n.mode !== 'sit' || playRef.current || scrolledRecently()) return;
         const back = TODU_SIT_SIZE * SIT_CENTER;
+        // 뒤에 누를 것이 생기면 깜짝 놀라(폴짝) 급히 빈 자리로 뛰어 비켜 줌. 빈 자리가 없으면 누를 것만 피함.
+        if (overlapsSpans(press, n.x - back, n.x - back + TODU_SIT_SIZE)) {
+          const fit = TODU_SIT_SIZE + SPOT_PAD * 2;
+          const spot = nearestEmptyX(n.x, c, n.width, back + SPOT_PAD, fit) ?? nearestClearX(n.x, press, n.width, back + SPOT_PAD, fit);
+          if (spot === null || Math.abs(spot - n.x) < COL_DP * 2) return;
+          if (reduceMotion) { setPose((p) => (p.mode === 'sit' ? { ...p, x: spot } : p)); return; }
+          act('hop');
+          setTimeout(() => {
+            if (!alive || live.current.mode !== 'sit') return;
+            fleeing.current = true;
+            target.current = spot;
+            // 처음 켰을 땐 pose.x가 NaN이라 지금 자리를 꼭 넣음(안 넣으면 제자리걸음이 안 끝남)
+            const from = live.current.x;
+            setPose((p) => (p.mode === 'sit' ? { ...p, dir: spot > from ? 1 : -1, frame: 0, mode: 'walk', x: from } : p));
+          }, FLEE_DELAY_MS);
+          return;
+        }
+        if (reduceMotion) return;
         if (!coversContent(c, n.x - back, n.x - back + TODU_SIT_SIZE)) return;
         let spot = nearestEmptyX(n.x, c, n.width, back + SPOT_PAD, TODU_SIT_SIZE + SPOT_PAD * 2);
         if (spot === null) {
@@ -421,7 +445,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       t += dt;
       if (mode === 'walk') {
         // 낚싯대를 쫓을 땐 종종걸음으로 빠르게
-        const rush = playRef.current?.kind === 'wand' ? CHASE_RUSH : 1;
+        const rush = playRef.current?.kind === 'wand' ? CHASE_RUSH : fleeing.current ? FLEE_RUSH : 1;
         px += dir * TODU_WALK_SPEED * rush * dt;
         savedX = px;
         if ((px - target.current) * dir >= 0) {
@@ -432,9 +456,11 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
             return;
           }
           setPose((p) => ({ ...p, frame: 0, mode: 'sit', x: target.current }));
-          // 다 걸어서 앉으면 가끔 스스로 한마디(놀이 중엔 안 함)
+          const fled = fleeing.current;
+          fleeing.current = false;
+          // 다 걸어서 앉으면 가끔 스스로 한마디(놀이 중·급히 비켜 준 뒤엔 안 함)
           if (playRef.current?.kind === 'wand') setTimeout(() => chase(target.current), 120);
-          else if (!playRef.current && Math.random() < SAY_CHANCE) chat_(chatLine());
+          else if (!fled && !playRef.current && Math.random() < SAY_CHANCE) chat_(chatLine());
           return;
         }
         step += dt * TODU_WALK_FPS * rush;
@@ -551,6 +577,9 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       // 목덜미를 손가락 밑으로 옮겨 잡음(바닥 아래로는 안 감)
       grabRef.current = { e0: pose.elev - (localY - SCRUFF_Y), lastPx: pageX, px: pageX, py: pageY, tilt: 0, x0: x + (localX - SCRUFF_X) };
       clearTimeout(sitTimer.current);
+      // 걷다가 잡히면 그 걷기는 끝: 비켜 주기(3배 빠르기)·숨으러 가기가 다음 걷기로 넘어가지 않게
+      fleeing.current = false;
+      hideNext.current = false;
       setPose((p) => ({ ...p, elev: Math.max(0, grabRef.current.e0), mode: 'held', x: grabRef.current.x0 }));
       say_(pick(TOUCH_LINES.grab));
     },

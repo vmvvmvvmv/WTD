@@ -144,7 +144,7 @@ export function CalendarEventEditor({
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- 열 때 한 번만 기억
   const closeAsking = () => {
     if (snapshot === openedAs.current) { onClose(); return; }
-    askConfirm('저장하지 않고 닫을까요?', '적은 내용은 사라져요.', [{ style: 'cancel', text: '계속 쓰기' }, { onPress: onClose, style: 'destructive', text: '닫기' }]);
+    askConfirm('저장하지 않고 닫을까요?', '적은 내용은 사라져요.', [{ style: 'cancel', text: '계속 쓰기' }, { description: '적은 내용은 저장되지 않아요', onPress: onClose, style: 'destructive', text: '닫기' }], 'edit');
   };
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);

@@ -3,6 +3,7 @@ package expo.modules.toduscan
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.view.ViewGroup
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -39,6 +40,38 @@ class ToduScanModule : Module() {
       bitmap.getPixels(px, 0, w, 0, 0, w, h)
       bitmap.recycle()
       columns(px, w, h, max(1, (colDp * density * scale).toInt()))
+    }.runOnQueue(Queues.MAIN)
+
+    // 토두 뒤 땅 위 띠에 걸친 '누를 수 있는 것'(버튼·줄 등)의 가로 범위 [왼, 오른, 왼, 오른, …] dp.
+    // 접근성 정보로 누를 수 있다고 알리는 것만 셈. 탭 바처럼 땅 아래로 이어지는 것, 화면 거의 전체 폭인 것(스크롤 판 등)은 뺌.
+    AsyncFunction("clickables") { tag: Int, stripDp: Double ->
+      val roamer = appContext.findView<View>(tag) ?: return@AsyncFunction null
+      val root = roamer.rootView
+      val density = roamer.resources.displayMetrics.density
+      val loc = IntArray(2)
+      roamer.getLocationInWindow(loc)
+      val ground = loc[1] + roamer.height
+      val top = ground - (stripDp * density).toInt()
+      val slack = (2 * density).toInt()
+      val out = ArrayList<Double>()
+      fun walk(v: View) {
+        if (v === roamer || !v.isShown) return
+        if (v.isFocusable || v.isClickable) {
+          val info = v.createAccessibilityNodeInfo()
+          val press = info.isClickable || info.isLongClickable
+          @Suppress("DEPRECATION") info.recycle()
+          if (press) {
+            v.getLocationInWindow(loc)
+            val l = loc[0]; val t = loc[1]; val r = l + v.width; val b = t + v.height
+            if (b > top && t < ground && b <= ground + slack && v.width < root.width * 0.9) {
+              out.add(l / density.toDouble()); out.add(r / density.toDouble())
+            }
+          }
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+      }
+      walk(root)
+      out
     }.runOnQueue(Queues.MAIN)
   }
 

@@ -17,6 +17,6 @@ export function confirmCalendarEventMove(event: CalendarEvent, suggestion: RainF
       endDate: suggestion.date && event.endDate ? suggestion.date : event.endDate,
       endTime: suggestion.endTime ?? event.endTime,
       time: suggestion.time,
-    }), text: '옮기기' },
-  ]);
+    }), description: '날짜와 시간만 바뀌어요', text: '옮기기' },
+  ], 'schedule');
 }
