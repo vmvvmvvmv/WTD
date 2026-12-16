@@ -671,7 +671,8 @@
           const height = Math.round(window.innerHeight || 0);
           if (!pickerMode || width < 1 || height < 1) return;
           if (mapElement.clientWidth === width && mapElement.clientHeight === height) return;
-          const keep = map.getCenter();
+          // 검색 장소로 옮기는 중에 크기가 바뀌면(목록이 붙음) 지나가는 자리 말고 그 장소를 다시 가운데로
+          const keep = pickedPlace ? new naver.maps.LatLng(pickedPlace.lat, pickedPlace.lng) : map.getCenter();
           mapElement.style.width = width + 'px';
           mapElement.style.height = height + 'px';
           mapElement.style.minWidth = width + 'px';
@@ -682,7 +683,8 @@
           map.setCenter(keep);
         }
         window.addEventListener('resize', fitPickerMap);
-        fitPickerMap();
+        // 바로 부르지 않음: 아래의 pickedPlace(let)가 아직 안 만들어져 있음
+        setTimeout(fitPickerMap, 0);
         mapDebug('map_created', {
           childCount: mapElement.children.length,
           centerLat: map.getCenter && typeof map.getCenter().lat === 'function' ? map.getCenter().lat() : '',
