@@ -156,3 +156,6 @@ class NaverPlaceSearchTests(TestCase):
             response = self.client.get("/dust/places/naver-image/", {"name": "민주공원", "query": "민주공원"})
             self.assertEqual(response.json(), {"url": "https://search.pstatic.net/b.jpg"})
         image.assert_called_once_with("민주공원", name="민주공원")
+
+    def test_place_names_unescape_html(self):
+        self.assertEqual(places._strip_html("<b>KT&amp;G</b> 상상마당 &lt;부산&gt;"), "KT&G 상상마당 <부산>")

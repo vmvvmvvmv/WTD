@@ -39,7 +39,9 @@ export function CalendarPanel({
   onAddEvent,
   onAddEvents,
   onOpenedAddDate,
+  onOpenedDraftEvent,
   openAddDate,
+  openDraftEvent,
   onEventSaved,
   onEditorClosed,
   openDate,
@@ -68,6 +70,9 @@ export function CalendarPanel({
   mapPickerUrl?: string;
   // 날짜가 오면 그 날짜 창과 일정 입력 창을 펼친 채로 시작하고 onOpenedAddDate를 부릅니다.
   onOpenedAddDate?: () => void;
+  // 홈 추천 장소처럼 미리 채운 새 일정: 그 날짜 창을 열고 값이 채워진 입력 창을 띄운 뒤 onOpenedDraftEvent를 부릅니다(저장은 사용자가).
+  openDraftEvent?: CalendarEvent | null;
+  onOpenedDraftEvent?: () => void;
   openAddDate?: string | null;
   // 일정 입력 창에서 저장했을 때 / 저장하지 않고 닫았을 때(첫 시작 화면의 "첫 일정 적어 보기"가 씀).
   onEventSaved?: () => void;
@@ -283,6 +288,19 @@ export function CalendarPanel({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAddDate]);
+  useEffect(() => {
+    if (!openDraftEvent) return;
+    const openSheet = setTimeout(() => selectDate(openDraftEvent.date), 450);
+    const openMenu = setTimeout(() => {
+      draft.openEditorWithValues(openDraftEvent);
+      onOpenedDraftEvent?.();
+    }, 750);
+    return () => {
+      clearTimeout(openSheet);
+      clearTimeout(openMenu);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDraftEvent]);
 
   const saveEvent = () => {
     draft.saveEvent({

@@ -1,4 +1,5 @@
 """네이버 지역 검색과 결과를 화면용으로 다듬는 보조 함수."""
+import html
 import logging
 import re
 
@@ -21,7 +22,8 @@ class PlaceSearchFailed(RuntimeError):
 
 
 def _strip_html(value):
-    return re.sub(r"<[^>]+>", "", value or "").strip()
+    # 네이버는 이름의 & 를 &amp; 로 보내서 태그를 지운 뒤 HTML 문자도 풂(KT&amp;G → KT&G)
+    return html.unescape(re.sub(r"<[^>]+>", "", value or "")).strip()
 
 
 def _naver_coord(value):

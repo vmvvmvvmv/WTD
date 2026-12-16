@@ -15,6 +15,7 @@ import { WeatherIcon } from '../shared/WeatherIcon';
 import { COPY } from '../../constants/copy';
 import type { NaverPlace } from '../../features/places/naverPlaces';
 import type { HotPlace } from './useHotPlaces';
+import { isOutsidePlace, type HotPlaceSlot } from '../../features/dashboard/hotPlaces';
 
 // 홈 '활동 가이드' 탭: 오늘 일정마다 날씨 판단을 보여 주고, 일정이 없으면 추천 가이드(동네 핫플, 못 찾으면 오늘 날씨 안내)를 보여 줍니다.
 export function HomeActivityGuideList({
@@ -22,7 +23,6 @@ export function HomeActivityGuideList({
   defaultActivityGuides,
   hidden,
   hotPlaces = [],
-  hotPlaceSlotText,
   onAddHotPlace,
   onDeleteCalendarEvent,
   onDeleteFollowingCalendarEvents,
@@ -34,10 +34,9 @@ export function HomeActivityGuideList({
   activityGuideRows: ReturnType<typeof buildHomeActivityGuideItems>;
   defaultActivityGuides: ReturnType<typeof buildDefaultActivityGuides>;
   hidden: boolean;
-  hotPlaces?: HotPlace[];
+  hotPlaces?: (HotPlace & { slot: HotPlaceSlot; slotText: string })[];
   // 핫플을 누르면 들어갈 시간(예: '오늘 15~17시')
-  hotPlaceSlotText?: string;
-  onAddHotPlace?: (place: NaverPlace) => void;
+  onAddHotPlace?: (place: HotPlace & { slot: HotPlaceSlot }) => void;
   onDeleteCalendarEvent?: (eventId: string) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
@@ -48,7 +47,6 @@ export function HomeActivityGuideList({
 }) {
   const showHotPlaces = activityGuideRows.length === 0 && hotPlaces.length > 0 && !!onAddHotPlace;
   // 실내 종류(카페·전시)면 실내 아이콘
-  const hotIcon = hotPlaces.some((place) => /카페|전시|미술|박물/.test(place.category ?? '')) ? 'activityIndoor' : 'activityOutdoor';
   return (
     <View style={hidden && styles.homeSectionHidden}>
       {/* 일정이 없을 때는 추천 가이드라는 것을 먼저 알립니다. 동네 핫플을 찾았으면 그걸, 못 찾았으면 오늘 날씨 안내를 보여 줌. */}
@@ -56,14 +54,14 @@ export function HomeActivityGuideList({
         <View accessibilityLabel={`추천 가이드. 오늘 등록된 일정이 없어서 ${showHotPlaces ? '요즘 인기 있는 놀 곳을 추천해요. 누르면 일정에 넣어요' : '오늘 날씨로 만든 가이드를 보여 드려요'}`} accessible style={styles.defaultGuideSourceRow}>
           <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>추천 가이드</Text>
-          <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>{showHotPlaces ? `요즘 인기 있는 곳 · 누르면 ${hotPlaceSlotText ?? ''} 일정으로 넣어요` : '일정을 넣으면 맞춤 가이드로 바뀌어요'}</Text>
+          <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>{showHotPlaces ? '요즘 인기 있는 곳 · 누르면 적힌 시간으로 일정을 만들어요' : '일정을 넣으면 맞춤 가이드로 바뀌어요'}</Text>
         </View>
       )}
       {showHotPlaces && (
         <View style={styles.activityGuideList}>
           {hotPlaces.map((place) => (
             <Pressable
-              accessibilityLabel={`${place.label}, ${placeKind(place)}. 누르면 ${hotPlaceSlotText ?? ''} 일정으로 넣어요`}
+              accessibilityLabel={`${place.label}, ${placeKind(place)}. 누르면 ${place.slotText} 일정을 만들어요`}
               accessibilityRole="button"
               key={`${place.label}|${place.lat}`}
               onPress={() => onAddHotPlace?.(place)}
@@ -72,12 +70,12 @@ export function HomeActivityGuideList({
               {/* 장소 사진(없으면 실내·실외 아이콘) */}
               {place.image
                 ? <Image accessibilityIgnoresInvertColors source={{ uri: place.image }} style={styles.hotPlacePhoto} />
-                : <View style={styles.activityGuideIconBox}><AppActionIcon name={hotIcon} size={30} /></View>}
+                : <View style={styles.activityGuideIconBox}><AppActionIcon name={isOutsidePlace(place) ? 'activityOutdoor' : 'activityIndoor'} size={30} /></View>}
               <View style={styles.activityGuideTextGroup}>
                 <Text numberOfLines={1} style={styles.activityGuideRowTitle}>{place.label}</Text>
-                <Text numberOfLines={1} style={styles.activityGuideRowDesc}>{[placeKind(place), shortAddress(place.address)].filter(Boolean).join(' · ')}</Text>
+                <Text numberOfLines={1} style={styles.activityGuideRowDesc}>{[place.slotText, placeKind(place), shortAddress(place.address)].filter(Boolean).join(' · ')}</Text>
               </View>
-              <Text style={[styles.homeTodayAddText, { color: accentTone }]}>일정에 넣기</Text>
+              <Text style={[styles.homeTodayAddText, { color: accentTone }]}>일정 만들기</Text>
             </Pressable>
           ))}
         </View>
