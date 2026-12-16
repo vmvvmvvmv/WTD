@@ -9,7 +9,7 @@ import type { BestOutingWindow } from './bestOutingWindow';
 // 날마다 묶음마다 검색어 하나씩을 돌아가며 써서 검색은 하루 3번 그대로, 종류만 다양해짐.
 const HOT_KIND_GROUPS = {
   indoor: [['실내 놀거리', '방탈출', '보드게임카페', '아쿠아리움', '전시'], ['맛집', '브런치', '현지인 맛집', '오션뷰 맛집'], ['카페', '디저트 카페', '복합문화공간', '서점']],
-  outdoor: [['핫플', '놀거리', '테마파크', '야경 명소', '산책 명소'], ['맛집', '브런치', '현지인 맛집', '오션뷰 맛집'], ['데이트 코스', '관광지', '전망대', '명소']],
+  outdoor: [['핫플', '놀거리', '테마파크', '야경 명소', '산책 명소'], ['맛집', '브런치', '현지인 맛집', '오션뷰 맛집'], ['공원', '관광지', '전망대', '명소']],
 };
 export const dayNumber = (day?: string) => (day ? Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000) || 0 : 0);
 export const hotPlaceKinds = (outdoor: boolean, day?: string) => HOT_KIND_GROUPS[outdoor ? 'outdoor' : 'indoor'].map((group) => group[dayNumber(day) % group.length]);

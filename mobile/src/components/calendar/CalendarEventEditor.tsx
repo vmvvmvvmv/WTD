@@ -173,6 +173,13 @@ export function CalendarEventEditor({
   const [isMapMoving, setIsMapMoving] = useState(false);
   // 지도 웹페이지가 처음 뜨는 1~2초 동안 빈 회색 화면 대신 '불러오는 중'을 보임. 페이지가 첫 신호를 보내면 걷음.
   const [isMapReady, setIsMapReady] = useState(false);
+  // 지도 페이지가 12초 넘게 아무 신호도 없으면 '다시 불러오기'를 보여 줌(로딩 표시에 갇히지 않게)
+  const [isMapLoadSlow, setIsMapLoadSlow] = useState(false);
+  useEffect(() => {
+    if (!isMapPickerOpen || isMapReady) return undefined;
+    const timer = setTimeout(() => setIsMapLoadSlow(true), 12000);
+    return () => clearTimeout(timer);
+  }, [isMapPickerOpen, isMapReady]);
   const pinLift = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(pinLift, { friction: 6, tension: 120, toValue: isMapMoving ? 1 : 0, useNativeDriver: true }).start();
@@ -289,6 +296,8 @@ export function CalendarEventEditor({
       }
       setMapPickerSearchNear(near);
       setMapPickerSearchResults(results);
+      // 검색창에는 고른 장소 이름 대신 실제로 찾은 검색어를 보여 줌
+      setMapPickerSearchText(mapPickerLastQuery);
       setMapPickerHereStatus('idle');
     } catch {
       setMapPickerHereStatus('empty');
@@ -683,7 +692,7 @@ export function CalendarEventEditor({
                   originWhitelist={['*']}
                   setSupportMultipleWindows={false}
                   thirdPartyCookiesEnabled
-                  onLoadStart={() => setIsMapReady(false)}
+                  onLoadStart={() => { setIsMapReady(false); setIsMapLoadSlow(false); }}
                   onMessage={handleMapPickerMessage}
                   style={styles.calendarMapPickerWebView}
                 />
@@ -704,9 +713,14 @@ export function CalendarEventEditor({
                   </View>
                 )}
                 {!isMapReady && (
-                  <View pointerEvents="none" style={styles.calendarMapPickerLoading}>
+                  <View pointerEvents={isMapLoadSlow ? 'box-none' : 'none'} style={styles.calendarMapPickerLoading}>
                     <ActivityIndicator color={accentTone} />
-                    <Text style={styles.calendarMapPickerLoadingText}>지도를 불러오고 있어요</Text>
+                    <Text style={styles.calendarMapPickerLoadingText}>{isMapLoadSlow ? '지도가 늦게 열리고 있어요' : '지도를 불러오고 있어요'}</Text>
+                    {isMapLoadSlow && (
+                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => mapPickerWebViewRef.current?.reload()}>
+                        <Text style={[styles.calendarMapPickerLoadingRetry, { color: accentTone }]}>다시 불러오기</Text>
+                      </Pressable>
+                    )}
                   </View>
                 )}
                 {/* 검색 장소를 고르면 그 자리 번호 핀이 위치를 보여 주니 가운데 핀은 숨김(겹침 방지). 지도를 움직이면 다시 보임 */}

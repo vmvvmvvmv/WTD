@@ -54,7 +54,8 @@ export function HomeRegionSearchPanel({
 }: Props) {
   const ink = useSceneInk();
   const isGpsSelected = !!gpsRegion && isSameRegion(gpsRegion, selectedRegion);
-  const submitSearch = useSubmitTopResult(suggestions, isSearching, searchText, onSelectResult);
+  // 검색 키로 기준 지역을 바로 바꾸는 건 동네·측정소 이름이나 주소일 때만. 'CGV' 같은 가게면 목록에서 고르게(엉뚱한 동네로 바뀌지 않게).
+  const submitSearch = useSubmitTopResult(suggestions, isSearching, searchText, onSelectResult, (result) => !result.source || result.source === 'naver_geocode');
   return (
     // 바깥 줄은 날씨 색으로 고정하고 안쪽만 페이드한다. 안쪽이 투명할 때 뒤의 밝은 바탕이 비쳐 흰색이 번쩍였다.
     <View style={{ backgroundColor: themeColor }}>
