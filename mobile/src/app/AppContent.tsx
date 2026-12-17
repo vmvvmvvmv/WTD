@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
@@ -15,6 +15,8 @@ import type { RegionSearchResult } from '../features/region/regionPlaceSearch';
 import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
+import { RecommendScreen } from '../components/recommend/RecommendScreen';
+import { DoodleIcon } from '../components/shared/DoodleIcon';
 import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScreen';
 import { refreshStatusBarWeather, refreshWidget } from '../widget/refreshWidget';
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
@@ -643,6 +645,7 @@ export function AppContent() {
               isSearchOpen={showHomeRegionSearch}
               onApplyRegion={applyRegion}
               onOpenSearch={openHomeRegionSearch}
+              onOpenSettings={() => switchTab('account')}
               onRemoveFavorite={removeFavoriteRegion}
               onRetry={() => void loadDashboard(true)}
               onToggleFavoritePicker={toggleFavoritePicker}
@@ -674,8 +677,14 @@ export function AppContent() {
           </View>
         ) : (
           <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }]}>
-            <View>
-              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>설정</Text>
+            <View style={styles.tabPageTitleRow}>
+              {/* 설정은 홈 톱니바퀴로 들어오는 화면이라 홈으로 돌아가기 */}
+              {activeTab === 'account' && (
+                <Pressable accessibilityLabel="홈으로 돌아가기" accessibilityRole="button" hitSlop={10} onPress={() => switchTab('home')} style={({ pressed }) => pressed && styles.pressedFeedback}>
+                  <DoodleIcon color={topInk.main} name="chevron-back" noSpark size={24} />
+                </Pressable>
+              )}
+              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>{activeTab === 'recommend' ? '추천' : '설정'}</Text>
             </View>
           </View>
         )}
@@ -730,6 +739,27 @@ export function AppContent() {
             dataResolved={weatherForecastResolved}
             loadFailed={!!error && !currentItem}
             loading={regionTransition.isTransitioning}
+          />
+        )}
+
+        {activeTab === 'recommend' && (
+          <RecommendScreen
+            area={selectedRegion && { ...selectedRegion, ...normalizeLatLng(findStationForRegion(selectedRegion)?.lat, findStationForRegion(selectedRegion)?.lng) }}
+            currentPm10={currentPm10}
+            hourlyItems={hourlyItems}
+            onAddToday={() => {
+              setCalendarAddDate(todayDateLabel);
+              setActiveTab('calendar');
+            }}
+            onOpenCalendar={() => setActiveTab('calendar')}
+            onOpenCalendarDraft={(event) => {
+              setCalendarDraftEvent(event);
+              setActiveTab('calendar');
+            }}
+            sensitiveMode={outfitSettings.sensitiveMode}
+            todayDateLabel={todayDateLabel}
+            weatherHourlyItems={weatherHourlyItems}
+            whoDust={outfitSettings.whoDustStandard}
           />
         )}
 
