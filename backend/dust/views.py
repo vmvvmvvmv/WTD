@@ -21,7 +21,7 @@ from dust.notification_registry import notification_device_response, upsert_noti
 from dust.services.common import _dfs_grid_from_lat_lng, _parse_measure_date, _to_float
 from dust.services.weather import collected_weather_grid
 from dust.services.dust_history import _fetch_past_dust_items_by_station, _latest_past_item_date, _load_recent_realtime_hourly_dust, _load_stored_past_dust, _load_stored_realtime_daily_dust, _load_stored_realtime_hourly_dust, _merge_past_items, _store_past_dust_items
-from dust.services.festivals import fetch_culture_events, fetch_event_detail, fetch_national_festivals, festivals_for_area, merge_events
+from dust.services.festivals import attach_summaries, fetch_culture_events, fetch_event_detail, fetch_winter_spots, spots_for_area, fetch_national_festivals, festivals_for_area, merge_events
 from dust.services.holidays import holidays_for_year
 from dust.services.news import NewsUnavailable, search_weather_news
 from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, search_place_image, search_place_review
@@ -357,7 +357,7 @@ def festivals(request):
         return Response({"items": []})
     today = timezone.localdate()
     events = merge_events(fetch_national_festivals(today), fetch_culture_events(area, today))
-    return Response({"items": festivals_for_area(events, area, today)})
+    return Response({"items": attach_summaries(festivals_for_area(events, area, today)), "spots": spots_for_area(fetch_winter_spots(today), area)})
 
 
 @api_view(['GET'])

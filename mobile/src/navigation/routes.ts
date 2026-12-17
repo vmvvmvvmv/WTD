@@ -14,5 +14,5 @@ export const tabRoutes: readonly TabRoute[] = [
   { key: 'home', label: '\uD648', icon: 'home' },
   { key: 'calendar', label: '\uCE98\uB9B0\uB354', icon: 'calendar' },
   // 설정은 탭에서 빼고 홈 오른쪽 위 톱니바퀴로 엶
-  { key: 'recommend', label: '추천', icon: 'compass-outline' },
+  { key: 'recommend', label: '일정 추천', icon: 'compass-outline' },
 ];

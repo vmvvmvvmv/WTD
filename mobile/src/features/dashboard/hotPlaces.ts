@@ -92,12 +92,38 @@ export function hotPlaceEvent(place: NaverPlace, slot: HotPlaceSlot, outdoor: bo
 // shortcut: 행사 시간표는 API 목록에 없어서 저녁 2시간으로 둠, 상세 API(detailIntro2)를 붙이면 실제 시간으로.
 type FestivalLike = { address: string; end: string; kind?: string; lat: number | null; lng: number | null; place?: string; start: string; title: string };
 // hours: 상세의 운영 시간('17:00~23:00')이 있으면 그 시간으로
-export function festivalEvent(item: FestivalLike, today: string, nowHour: number, hours?: string): Omit<CalendarEvent, 'id'> {
+// 일정 추천 자동 테마: 날짜·종류·제목 낱말로 묶음(사람이 고르지 않음). 순서대로 칩에 보임
+export const FESTIVAL_THEMES = ['이번 주말', '비 와도 OK', '연말·크리스마스', '빛축제'] as const;
+export function inFestivalTheme(theme: string, item: FestivalLike, today: string) {
+  if (theme === '이번 주말') {
+    const dow = new Date(`${today}T00:00:00`).getDay();
+    const sat = dow === 0 ? today : addDays(today, 6 - dow);
+    const sun = dow === 0 ? today : addDays(sat, 1);
+    return item.start <= sun && item.end >= sat;
+  }
+  if (theme === '비 와도 OK') return item.kind === '공연' || item.kind === '전시';
+  if (theme === '연말·크리스마스') return /크리스마스|성탄|연말|송년|카운트다운|새해|해넘이|해맞이|산타|캐롤/i.test(item.title);
+  if (theme === '빛축제') return /빛|루미나|일루미|트리|야경|불꽃/.test(item.title);
+  return true;
+}
+
+// 가기 좋은 날: 비·눈 없는 날 중 가장 따뜻한 날(같으면 이른 날). 모두 비면 null
+export function bestOutingDay(days: { day: string; rainy: boolean; temperature?: number }[]) {
+  let best: (typeof days)[number] | null = null;
+  for (const entry of days) if (!entry.rainy && (!best || (entry.temperature ?? -99) > (best.temperature ?? -99))) best = entry;
+  return best?.day ?? null;
+}
+
+// day: 상세에서 고른 날(가기 좋은 날). 없으면 첫 열리는 날
+export function festivalEvent(item: FestivalLike, today: string, nowHour: number, hours?: string, day?: string): Omit<CalendarEvent, 'id'> {
   const match = /(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/.exec(hours ?? '');
   const pad = (value: string) => value.padStart(2, '0');
-  const [time, endTime] = match && `${pad(match[3])}:${match[4]}` > `${pad(match[1])}:${match[2]}` ? [`${pad(match[1])}:${match[2]}`, `${pad(match[3])}:${match[4]}`] : ['18:00', '20:00'];
+  // 운영 시간을 모르면 행사는 저녁, 스키장·눈썰매장(날짜 없는 장소)은 낮
+  const fallback = item.start ? ['18:00', '20:00'] : ['10:00', '16:00'];
+  const [time, endTime] = match && `${pad(match[3])}:${match[4]}` > `${pad(match[1])}:${match[2]}` ? [`${pad(match[1])}:${match[2]}`, `${pad(match[3])}:${match[4]}`] : fallback;
   let date = item.start > today ? item.start : today;
-  if (date === today && nowHour >= Number(endTime.slice(0, 2)) && addDays(today, 1) <= item.end) date = addDays(today, 1);
+  if (date === today && nowHour >= Number(endTime.slice(0, 2)) && (!item.end || addDays(today, 1) <= item.end)) date = addDays(today, 1);
+  if (day) date = day;
   const area = placeArea(item.address);
   return {
     // 공연·전시는 실내

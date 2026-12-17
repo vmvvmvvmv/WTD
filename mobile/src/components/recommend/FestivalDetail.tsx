@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { getFestivalDetail, type FestivalDetailInfo, type FestivalItem } from '../../api/dustEndpoints';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
+import { bestOutingDay } from '../../features/dashboard/hotPlaces';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 // 추천 탭 행사를 누르면 뜨는 상세: 큰 사진, 기간·시간·장소·요금·전화, 소개, 홈페이지·예매 링크, 맨 아래 '일정 만들기'.
 // 상세를 못 받아도 목록에 있던 정보(기간·장소)로 보여 줌.
-export function FestivalDetail({ item, onAdd, onClose, periodText }: { item: FestivalItem | null; onAdd: (detail: FestivalDetailInfo | null) => void; onClose: () => void; periodText: string }) {
+export type FestivalDay = { day: string; label: string; rainy: boolean; temperature?: number; text: string; when: string };
+
+// days: 행사 기간 중 예보 있는 날. '가기 좋은 날'로 보여 주고, 고른 날로 일정을 만듦(처음엔 비 없고 가장 따뜻한 날)
+export function FestivalDetail({ days, item, onAdd, onClose, periodText, weatherText }: { days: FestivalDay[]; item: FestivalItem | null; onAdd: (detail: FestivalDetailInfo | null, day: string | null) => void; onClose: () => void; periodText: string; weatherText?: string }) {
+  const [picked, setPicked] = useState<{ day: string; id: string } | null>(null);
   const insets = useSafeAreaInsets();
   // 받아 온 상세를 행사 id와 함께 둠(다른 행사를 열면 예전 상세가 보이지 않게)
   const [loaded, setLoaded] = useState<{ detail: FestivalDetailInfo | null; id: string } | null>(null);
@@ -25,9 +30,12 @@ export function FestivalDetail({ item, onAdd, onClose, periodText }: { item: Fes
   if (!item) return null;
   const detail = loaded?.id === item.id ? loaded.detail : null;
   const loading = loaded?.id !== item.id;
+  const best = bestOutingDay(days);
+  const chosen = (picked?.id === item.id ? picked.day : null) ?? best;
   const poster = item.kind === '공연' || item.kind === '전시';
   const rows = [
     ['기간', periodText],
+    ['날씨', weatherText],
     ['시간', detail?.time],
     ['장소', detail?.place || item.place],
     ['주소', detail?.address || item.address],
@@ -75,6 +83,29 @@ export function FestivalDetail({ item, onAdd, onClose, periodText }: { item: Fes
                 </Text>
               </View>
             ))}
+            {days.length > 1 && (
+              <View style={styles.festivalDaysSection}>
+                <Text style={styles.festivalDaysTitle}>가기 좋은 날</Text>
+                {days.map((entry) => {
+                  const selected = entry.day === chosen;
+                  return (
+                    <Pressable
+                      accessibilityLabel={`${entry.when} ${entry.label}${entry.day === best ? ', 추천' : ''}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      key={entry.day}
+                      onPress={() => setPicked({ day: entry.day, id: item.id })}
+                      style={({ pressed }) => [styles.festivalDayRow, pressed && styles.pressedFeedback]}
+                    >
+                      <Text style={[styles.festivalDayWhen, selected && { color: accentTone }]}>{entry.when} {weekday(entry.day)}</Text>
+                      <Text style={[styles.festivalDayWeather, entry.rainy && styles.festivalDayRainy]}>{entry.label}</Text>
+                      <Text style={[styles.festivalDayBest, { color: accentTone }]}>{entry.day === best ? '추천' : ''}</Text>
+                      <View style={styles.festivalDayCheck}>{selected && <DoodleIcon color={accentTone} name="checkmark" noSpark size={18} />}</View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
             {loading && <ActivityIndicator color={accentTone} style={{ marginTop: 16 }} />}
             {!!detail?.overview && <Text style={styles.festivalDetailOverview}>{detail.overview}</Text>}
             {links.map(([label, url]) => (
@@ -89,6 +120,19 @@ export function FestivalDetail({ item, onAdd, onClose, periodText }: { item: Fes
                 <DoodleIcon name="chevron-forward" size={16} />
               </Pressable>
             ))}
+            {/* 휴대폰 기본 공유창(카톡 등): 제목·기간·장소·사이트 */}
+            <Pressable
+              accessibilityLabel={`${item.title} 친구에게 보내기`}
+              accessibilityRole="button"
+              onPress={() => {
+                const message = [item.title, [periodText, detail?.place || item.place || item.address].filter(Boolean).join(' · '), detail?.homepage || detail?.booking].filter(Boolean).join('\n');
+                Share.share({ message }).catch(() => {});
+              }}
+              style={({ pressed }) => [styles.festivalDetailLink, pressed && styles.pressedFeedback]}
+            >
+              <Text style={[styles.festivalDetailLinkText, { color: accentTone }]}>친구에게 보내기</Text>
+              <DoodleIcon name="chevron-forward" size={16} />
+            </Pressable>
           </View>
         </ScrollView>
         <Pressable accessibilityLabel="닫기" accessibilityRole="button" hitSlop={10} onPress={onClose} style={[styles.festivalDetailClose, { top: insets.top + 10 }]}>
@@ -96,15 +140,17 @@ export function FestivalDetail({ item, onAdd, onClose, periodText }: { item: Fes
         </Pressable>
         <View style={[styles.festivalDetailBar, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
           <Pressable
-            accessibilityLabel={`${item.title} 일정 만들기`}
+            accessibilityLabel={`${item.title} 일정 만들러 가기`}
             accessibilityRole="button"
-            onPress={() => onAdd(detail)}
+            onPress={() => onAdd(detail, days.length > 1 ? chosen : null)}
             style={({ pressed }) => [styles.festivalDetailAdd, { backgroundColor: accentTone }, pressed && styles.pressedFeedback]}
           >
-            <Text style={styles.festivalDetailAddText}>일정 만들기</Text>
+            <Text style={styles.festivalDetailAddText}>{days.length > 1 && chosen ? `${days.find((entry) => entry.day === chosen)?.when}로 일정 만들러 가기` : '일정 만들러 가기'}</Text>
           </Pressable>
         </View>
       </View>
     </Modal>
   );
 }
+
+const weekday = (day: string) => `(${'일월화수목금토'[new Date(`${day}T00:00:00`).getDay()]})`;

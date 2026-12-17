@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
-from dust.services.festivals import _plain, _web_link, fetch_event_detail, _parse_culture_xml, _parse_items, festivals_for_area, merge_events
+from dust.services.festivals import _parse_spots, _plain, _summary, attach_summaries, fetch_winter_spots, spots_for_area, _web_link, fetch_event_detail, _parse_culture_xml, _parse_items, festivals_for_area, merge_events
 
 
 def _event(title, start, end, address):
@@ -62,6 +62,33 @@ class FestivalTests(SimpleTestCase):
         self.assertEqual(_plain("첫 줄<br>둘째 &amp;lt;줄&amp;gt;"), "첫 줄\n둘째 <줄>")
         self.assertIsNone(fetch_event_detail("../etc"))
         self.assertIsNone(fetch_event_detail("culture-abc"))
+
+    def test_winter_spots_skip_water_ski_and_put_my_area_first(self):
+        data = {"response": {"body": {"items": {"item": [
+            {"contentid": "1", "title": "남한강수상스키장", "addr1": "경기도 양평군"},
+            {"contentid": "2", "title": "비발디파크 스키장", "addr1": "강원특별자치도 홍천군", "firstimage": "http://x/a.jpg"},
+            {"contentid": "3", "title": "곤지암리조트 스키장", "addr1": "경기도 광주시"},
+        ]}}}}
+        spots = _parse_spots(data, "스키장")
+        self.assertEqual([spot["id"] for spot in spots], ["2", "3"])
+        self.assertEqual(spots[0]["image"], "https://x/a.jpg")
+        self.assertEqual([spot["id"] for spot in spots_for_area(spots, "경기")], ["3", "2"])
+        self.assertEqual(fetch_winter_spots(date(2026, 7, 1)), [])
+
+    def test_summary_takes_first_sentence_and_fills_ten_uncached_per_call(self):
+        self.assertEqual(_summary("온천천이 빛으로 물든다.  둘째 문장."), "온천천이 빛으로 물든다.")
+        self.assertEqual(_summary(""), "")
+        self.assertEqual(_summary("해운대구(구청장 김성수)는 빛축제를 연다."), "해운대구는 빛축제를 연다.")
+        long = "가" * 100
+        self.assertEqual(len(_summary(long)), 70)
+        self.assertTrue(_summary(long).endswith("…"))
+        events = [_event(f"e{i}", "2026-12-01", "2026-12-31", "부산") for i in range(12)]
+        with patch("dust.services.festivals.fetch_event_detail", side_effect=lambda event_id: {"overview": f"{event_id} 소개. 끝"}) as fetch, \
+                patch("dust.services.festivals.cache.get", return_value=None):
+            result = attach_summaries(events)
+        self.assertEqual(fetch.call_count, 10)
+        self.assertEqual(result[0]["summary"], "e0 소개.")
+        self.assertEqual(result[11]["summary"], "")
 
     @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
     def test_endpoint_filters_by_city_and_ignores_unknown(self):

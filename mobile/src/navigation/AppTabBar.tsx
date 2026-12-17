@@ -63,7 +63,8 @@ export function AppTabBar({
   return (
     <>
       {/* 토두는 탭 바보다 먼저 그려 캘린더 동그라미 뒤로 지나가게. 탭 바는 언제나 화면 맨 아래라 부모 기준 bottom으로 흰 막대 윗선에 세움 */}
-      {barHeight > 0 && toduPrefs.show && <ToduRoamer groundFromBottom={insets.bottom} hidden={hidden} lift={catLift} />}
+      {/* 일정 추천은 행사 사진 목록이라 토두 없이 */}
+      {barHeight > 0 && toduPrefs.show && activeTab !== 'recommend' && <ToduRoamer groundFromBottom={insets.bottom} hidden={hidden} lift={catLift} />}
       {collapsed ? (
         // 다 내려간 뒤엔 폰 아래 제스처 줄 높이만 남김
         <View pointerEvents="none" style={{ height: insets.bottom }} />
