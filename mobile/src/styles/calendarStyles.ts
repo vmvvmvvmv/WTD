@@ -262,6 +262,11 @@ export const calendarStyles = StyleSheet.create({
   calendarMetricChip: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: 3, minHeight: 28 },
   calendarMetricChipLabel: { color: textColors.muted, fontSize: 11, fontWeight: '500' },
   calendarMetricChipValue: { fontSize: 12, fontWeight: '600' },
+  // 날짜 카드 맨 아래 빠른 추가 한 줄(상자 대신 위 구분선 하나)
+  calendarQuickAddRow: { alignItems: 'center', borderColor: '#F0F0F2', borderTopWidth: 1, flexDirection: 'row', gap: 8, marginTop: 4, minHeight: 48, paddingTop: 6 },
+  calendarQuickAddInput: { color: textColors.primary, flex: 1, fontSize: 15, paddingVertical: 8 },
+  calendarQuickAddButtonText: { fontSize: 15, fontWeight: '700' },
+  calendarQuickAddMessage: { color: textColors.muted, fontSize: 12, paddingBottom: 4 },
   calendarSelectionDivider: { backgroundColor: '#F0F0F2', height: 1 },
   calendarSelectionEmptyRow: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 54 },
   calendarEmptyAddButton: { alignItems: 'center', flexDirection: 'row', gap: 2, minHeight: 40, paddingHorizontal: 6 },

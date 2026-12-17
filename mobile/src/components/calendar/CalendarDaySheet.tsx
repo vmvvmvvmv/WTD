@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Reanimated, {
   cancelAnimation,
   FadeIn,
@@ -56,6 +56,8 @@ type Props = {
   // 좌우로 밀어 다른 날로
   onSwipeDate?: (direction: -1 | 1) => void;
   onRemoveEvent: (event: CalendarEvent) => void;
+  // 맨 아래 한 줄로 빠른 추가('오후 3시 등산'). 실패 문구를 돌려주면 줄 아래에 보입니다.
+  onQuickAdd?: (text: string) => Promise<string | undefined>;
   outfitEnabled: boolean;
   outfitFallbackLocation?: OutfitFallbackLocation;
   outfitFigure: OutfitFigure;
@@ -172,6 +174,7 @@ export function CalendarDaySheet({
   onExpandStateChange,
   onMoveEvent,
   onRemoveEvent,
+  onQuickAdd,
   onSwipeDate,
   outfitEnabled,
   outfitFallbackLocation,
@@ -199,6 +202,22 @@ export function CalendarDaySheet({
   const [openDetailIds, setOpenDetailIds] = useState<string[]>([]);
   const toggleDetail = (eventId: string) => {
     setOpenDetailIds((current) => (current.includes(eventId) ? current.filter((id) => id !== eventId) : [...current, eventId]));
+  };
+
+  const [quickText, setQuickText] = useState('');
+  const [quickBusy, setQuickBusy] = useState(false);
+  // 실패 문구는 그 날짜에만 보입니다(밀어서 다른 날로 가면 사라짐).
+  const [quickFailure, setQuickFailure] = useState({ date: '', text: '' });
+  const quickMessage = quickFailure.date === selectedDate ? quickFailure.text : '';
+  const setQuickMessage = (text: string) => setQuickFailure({ date: selectedDate, text });
+  const submitQuickAdd = async () => {
+    if (!onQuickAdd || !quickText.trim() || quickBusy) return;
+    setQuickBusy(true);
+    setQuickMessage('');
+    const failure = await onQuickAdd(quickText);
+    setQuickBusy(false);
+    if (failure) setQuickMessage(failure);
+    else setQuickText('');
   };
 
   return (
@@ -391,6 +410,40 @@ export function CalendarDaySheet({
           );
         })}
       </ScrollView>
+      {onQuickAdd && (
+        <>
+          <View style={styles.calendarQuickAddRow}>
+            {/* 왼쪽 +는 위 '+ 일정 추가'와 같이 일정 창을 엽니다. */}
+            <Pressable
+              accessibilityLabel="이 날짜에 일정 추가"
+              accessibilityRole="button"
+              disabled={!onAddEvent}
+              hitSlop={10}
+              onPress={onAddEvent}
+              style={({ pressed }) => pressed && styles.pressedFeedback}
+            >
+              <DoodleIcon name="add" size={21} />
+            </Pressable>
+            <TextInput
+              accessibilityLabel={`${Number(selectedDate.slice(8))}일에 빠르게 일정 추가`}
+              editable={!quickBusy}
+              onChangeText={(value) => { setQuickText(value); if (quickMessage) setQuickMessage(''); }}
+              onSubmitEditing={submitQuickAdd}
+              placeholder={`${Number(selectedDate.slice(8))}일에 추가 · 오후 3시 등산`}
+              placeholderTextColor={textColors.muted}
+              returnKeyType="done"
+              style={styles.calendarQuickAddInput}
+              value={quickText}
+            />
+            {quickBusy ? <ActivityIndicator color={accentTone} size="small" /> : !!quickText.trim() && (
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={submitQuickAdd} style={({ pressed }) => pressed && styles.pressedFeedback}>
+                <Text style={[styles.calendarQuickAddButtonText, { color: accentTone }]}>추가</Text>
+              </Pressable>
+            )}
+          </View>
+          {!!quickMessage && <Text style={styles.calendarQuickAddMessage}>{quickMessage}</Text>}
+        </>
+      )}
     </Reanimated.View>
   );
 }

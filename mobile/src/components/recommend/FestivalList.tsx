@@ -202,13 +202,13 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
         </View>
       )}
       {/* 칩 줄마다 무엇을 고르는지 작은 설명 한 줄 */}
-      {themes.length > 0 && <Text style={styles.festivalFilterLabel}>테마 · 다시 누르면 해제</Text>}
+      {themes.length > 0 && <Text style={styles.festivalFilterLabel}>테마</Text>}
       {themes.length > 0 && (
         <ScrollView contentContainerStyle={styles.festivalThemeRow} horizontal showsHorizontalScrollIndicator={false} style={styles.festivalThemeScroll}>
           {themes.map((name) => chip(`# ${name}`, name === theme, () => { setTheme((value) => (value === name ? null : name)); setKind(ALL); }))}
         </ScrollView>
       )}
-      {kinds.length > 2 && <Text style={styles.festivalFilterLabel}>종류 · 축제는 주로 야외, 공연·전시는 실내</Text>}
+      {kinds.length > 2 && <Text style={styles.festivalFilterLabel}>종류</Text>}
       {kinds.length > 2 && <View style={styles.hotPlaceChipRow}>{kinds.map((name) => chip(name, name === kind, () => setKind(name)))}</View>}
       {shown.some((item) => item.kind === '축제' && weatherOf(item)?.rainy) && (
         <Text style={styles.festivalRainHint}>비 소식이 있는 축제가 있어요. 실내 공연·전시도 둘러보세요.</Text>

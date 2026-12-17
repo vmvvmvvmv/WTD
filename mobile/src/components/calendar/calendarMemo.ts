@@ -70,6 +70,17 @@ export function withMemoHistory(history: string[], text: string, limit = 5): str
 // 반복 일정 메모("매주 월요일 9시 회의" 등). '매일유업'·'매월드'처럼 '매일·매월'로 시작하는 이름은 반복으로 보지 않는다. AI 일정 등록은 한 번짜리만 만들 수 있어, 이런 메모는 보내지 않고 직접 등록으로 안내합니다.
 const REPEAT_MEMO_PATTERN = /매\s?(?:일|주|달|월|년|번)(?:(?![가-힣])|(?=[월화수목금토일]요일|아침|저녁|밤|오전|오후|말))|격주|격일|(?:요일|아침|저녁|주말|평일)\s?마다|주\s?\d\s?회/;
 
+// 날짜 카드의 빠른 추가: 날짜 없이 '오후 3시 등산'만 적으면 카드 날짜를 앞에 붙여 서버 규칙(quick_parse)이 읽게 합니다.
+// datePinned면 부르는 쪽이 결과 날짜를 카드 날짜로 고정합니다(서버는 지난 날짜를 내년으로 읽음).
+const MEMO_DATE_START = /^(?:오늘|내일|모레|글피|이번\s?주|다음\s?주|담주|[월화수목금토일]요일|\d{1,2}\s?월|\d{1,2}\s?일|\d{1,2}\/\d{1,2})/;
+
+export function memoWithDate(text: string, date: string) {
+  const trimmed = text.trim();
+  if (MEMO_DATE_START.test(trimmed)) return { datePinned: false, text: trimmed };
+  const [, month, day] = date.split('-').map(Number);
+  return { datePinned: true, text: `${month}월 ${day}일 ${trimmed}` };
+}
+
 export function isRepeatMemo(text: string) {
   return REPEAT_MEMO_PATTERN.test(text);
 }

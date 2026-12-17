@@ -37,7 +37,7 @@ const CAUTION_TONE = '#EE8C97';
 const ACTIVITY_ICON = { indoor: 'activityIndoor', outdoor: 'activityOutdoor', transit: 'activityTransit' } as const;
 const ACTIVITY_LABEL = { indoor: '실내', outdoor: '실외', transit: '이동' } as const;
 
-function errorMessage(error: unknown) {
+export function errorMessage(error: unknown) {
   if (error instanceof ApiHttpError) {
     if (error.status === 429) return '오늘은 다 썼어요.\n내일 다시 써 주세요.';
     // 503: AI 설정이 없거나, 앱 전체가 함께 쓰는 AI 한도가 찬 경우.
