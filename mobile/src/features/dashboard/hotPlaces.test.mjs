@@ -99,5 +99,19 @@ test('일정 추천 자동 테마', async () => {
   assert.equal(inFestivalTheme('빛축제', ev('알아차림 : 마음공부', 'x', 'y', '전시'), 'x'), false);
   assert.equal(inFestivalTheme('빛축제', ev('빛의 화가 모네', 'x', 'y', '전시'), 'x'), false);
   assert.equal(inFestivalTheme('빛축제', ev('겨울밤 트리오 축제', 'x', 'y', '축제'), 'x'), false);
+  // 계절·축제 테마는 제목 낱말
+  assert.equal(inFestivalTheme('봄꽃', ev('진해군항제 벚꽃축제', 'x', 'y'), 'x'), true);
+  assert.equal(inFestivalTheme('가을 단풍', ev('내장산 단풍 축제', 'x', 'y'), 'x'), true);
+  assert.equal(inFestivalTheme('겨울 눈·얼음', ev('화천 산천어 얼음나라', 'x', 'y'), 'x'), true);
+  assert.equal(inFestivalTheme('먹거리', ev('영덕 대게 축제', 'x', 'y'), 'x'), true);
+  assert.equal(inFestivalTheme('전통·역사', ev('경복궁 별빛야행', 'x', 'y'), 'x'), true);
+  // '동굴'은 굴 축제가 아니고, '궁금'은 궁궐이 아님
+  assert.equal(inFestivalTheme('먹거리', ev('광명동굴 빛축제', 'x', 'y'), 'x'), false);
+  assert.equal(inFestivalTheme('전통·역사', ev('궁금한 과학 체험', 'x', 'y'), 'x'), false);
+  assert.equal(inFestivalTheme('전통·역사', ev('[마포문화재단] 모닝 콘서트', 'x', 'y', '공연'), 'x'), false);
+  assert.equal(inFestivalTheme('봄꽃', ev('크리스마스 빌리지 부산', 'x', 'y'), 'x'), false);
+  assert.equal(inFestivalTheme('겨울 눈·얼음', ev('더 가든 음악회, 겨울밤을 물들이는 따뜻한 목소리', 'x', 'y', '공연'), 'x'), false);
+  assert.equal(inFestivalTheme('겨울 눈·얼음', ev('광복로 겨울빛 트리축제', 'x', 'y'), 'x'), false);
+  assert.equal(inFestivalTheme('가을 단풍', ev('가을 음악회', 'x', 'y', '공연'), 'x'), false);
   assert.equal(inFestivalTheme('빛축제', ev('광복로 겨울빛 트리축제', 'x', 'y', '축제'), 'x'), true);
 });

@@ -385,8 +385,8 @@ export function CalendarDaySheet({
                 onPress={() => Share.share({ message: [event.title, `${formatDateDisplay(event.date)} ${event.time}${event.endTime ? `~${event.endTime}` : ''}`, eventLocationName(event)].filter(Boolean).join('\n') }).catch(() => {})}
                 style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
               >
-                <DoodleIcon name="paper-plane-outline" size={17} />
                 <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>친구에게 보내기</Text>
+                <DoodleIcon name="paper-plane-outline" size={17} />
               </Pressable>
               {/* 이미 끝난 일정엔 옷차림이 소용없어 숨긴다 */}
               {outfitEnabled && !isPastEvent(event, todayDateLabel) && (

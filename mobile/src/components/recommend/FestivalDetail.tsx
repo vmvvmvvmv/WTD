@@ -139,10 +139,10 @@ export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, perio
                 const message = [item.title, [periodText, detail?.place || item.place || item.address].filter(Boolean).join(' · '), detail?.homepage || detail?.booking].filter(Boolean).join('\n');
                 Share.share({ message }).catch(() => {});
               }}
-              style={({ pressed }) => [styles.festivalDetailLink, { gap: 6, justifyContent: 'flex-start' }, pressed && styles.pressedFeedback]}
+              style={({ pressed }) => [styles.festivalDetailLink, pressed && styles.pressedFeedback]}
             >
-              <DoodleIcon name="paper-plane-outline" size={18} />
               <Text style={[styles.festivalDetailLinkText, { color: accentTone }]}>친구에게 보내기</Text>
+              <DoodleIcon name="paper-plane-outline" size={18} />
             </Pressable>
           </View>
         </ScrollView>

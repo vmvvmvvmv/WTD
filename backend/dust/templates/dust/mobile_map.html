@@ -718,13 +718,19 @@
         let pickedPlace = null;
         let pickerMoving = false;
         let pickerCenterVersion = 0;
+        let pickerSettleTimer = null;
         function postPickerMoving() {
-          if (!pickerMode || pickerMoving || !window.ReactNativeWebView) return;
+          if (!pickerMode || !window.ReactNativeWebView) return;
+          // 멈춤(idle) 신호가 빠지면 앱이 '위치 찾는 중…'에 갇힘: 움직임이 1.5초 멎으면 직접 가운데 주소를 보냄
+          clearTimeout(pickerSettleTimer);
+          pickerSettleTimer = setTimeout(() => { if (pickerMoving) postPickerCenter(); }, 1500);
+          if (pickerMoving) return;
           pickerMoving = true;
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'map-moving' }));
         }
         async function postPickerCenter() {
           if (!pickerMode || !window.ReactNativeWebView) return;
+          clearTimeout(pickerSettleTimer);
           pickerMoving = false;
           const center = map.getCenter();
           const lat = center.lat();
@@ -811,7 +817,11 @@
         }
 
         function reverseGeocodePickerLocation(lat, lng, fallbackLabel) {
-          return new Promise((resolve) => {
+          return new Promise((answer) => {
+            // 주소 찾기가 답을 안 주면(망 끊김 등) 5초 뒤 주소 없이라도 끝냄(안 끝나면 앱이 '위치 찾는 중…'에 갇힘)
+            let done = false;
+            const resolve = (value) => { if (!done) { done = true; answer(value); } };
+            setTimeout(() => resolve({ address: '', city: '', district: '', label: fallbackLabel, neighborhood: '', region: fallbackLabel }), 5000);
             if (!naver.maps.Service || typeof naver.maps.Service.reverseGeocode !== 'function') {
               resolve({
                 address: '',
