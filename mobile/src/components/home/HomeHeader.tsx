@@ -31,6 +31,7 @@ type Props = {
   isSearchOpen: boolean;
   onApplyRegion: (region: RegionState, message: string) => void;
   onOpenSearch: () => void;
+  onOpenSettings: () => void;
   onRemoveFavorite: (region: RegionState) => void;
   onRetry: () => void;
   onToggleFavoritePicker: () => void;
@@ -51,6 +52,7 @@ export function HomeHeader({
   isSearchOpen,
   onApplyRegion,
   onOpenSearch,
+  onOpenSettings,
   onRemoveFavorite,
   onRetry,
   onToggleFavoritePicker,
@@ -96,24 +98,18 @@ export function HomeHeader({
         <View {...regionSwipe.panHandlers} style={styles.homeTitleSwipeArea}>
         <Pressable
           accessibilityHint={swipeRegions.length > 1 ? '옆으로 밀면 즐겨찾기 지역으로 바뀌어요' : undefined}
-          accessibilityLabel={favoriteRegions.length === 0 ? '지역 검색 열기' : '즐겨찾기 지역 선택'}
-          onPress={favoriteRegions.length === 0 ? onOpenSearch : onToggleFavoritePicker}
+          accessibilityLabel={isSearchOpen ? '지역 검색 닫기' : favoriteRegions.length === 0 ? '지역 검색 열기' : '지역 바꾸기 열기'}
+          // 지역 검색 버튼은 따로 없음: 즐겨찾기가 없으면 바로 검색, 있으면 '지역 바꾸기' 목록(맨 아래 '다른 지역 검색'). 검색 중이면 닫기.
+          onPress={isSearchOpen || favoriteRegions.length === 0 ? onOpenSearch : onToggleFavoritePicker}
           style={({ pressed }) => [styles.homeTitleButton, pressed && styles.pressedFeedback]}
         >
           <View style={styles.homeTitleInline}>
             <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact, ON_THEME.text]}>{selectedRegion.city} {selectedRegion.region}</Text>
-            <DoodleIcon color={ink.main} name="chevron-down" size={20} style={styles.homeTitleChevron} />
+            {/* 누르면 지역 검색·지역 바꾸기라서 + */}
+            <DoodleIcon color={ink.main} name="add" noSpark size={22} style={styles.homeTitleChevron} />
           </View>
         </Pressable>
         </View>
-        <Pressable
-          accessibilityLabel="홈에서 지역 검색"
-          onPress={onOpenSearch}
-          style={({ pressed }) => [styles.regionAddButton, pressed && styles.pressedFeedback]}
-        >
-          <DoodleIcon color={ink.main} name="search" size={23} />
-          {!isCompactHeader && <Text style={[styles.regionAddText, ON_THEME.text, isSearchOpen && { textDecorationLine: 'underline' }]}>지역 검색</Text>}
-        </Pressable>
         {/* 기온을 아직 모르면 "--° 날씨" 같은 빈 칩 대신 아예 숨깁니다. */}
         {typeof weather?.temperature === 'number' && (
           <Pressable
@@ -131,6 +127,16 @@ export function HomeHeader({
             </View>
           </Pressable>
         )}
+        {/* 설정은 아래 탭 대신 맨 오른쪽 톱니바퀴로 엶 */}
+        <Pressable
+          accessibilityLabel="설정 열기"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onOpenSettings}
+          style={({ pressed }) => [styles.homeSettingsButton, pressed && styles.pressedFeedback]}
+        >
+          <DoodleIcon color={ink.main} name="settings" noSpark size={23} />
+        </Pressable>
       </View>
       {error && !currentItem ? (
         <Pressable
@@ -214,6 +220,16 @@ export function HomeHeader({
               <Text style={styles.homeRegionSearchEmpty}>지역 검색 결과의 별을 눌러 즐겨찾기를 추가해 보세요.</Text>
             )}
           </ScrollView>
+          <Pressable
+            accessibilityLabel="다른 지역 검색"
+            accessibilityRole="button"
+            onPress={onOpenSearch}
+            style={({ pressed }) => [styles.favoritePickerRow, styles.favoritePickerSearchRow, pressed && styles.pressedFeedback]}
+          >
+            <View style={styles.favoritePickerIconBox}><DoodleIcon name="search" size={20} /></View>
+            <Text style={[styles.favoritePickerName, { color: accentTone }]}>다른 지역 검색</Text>
+            <DoodleIcon name="chevron-forward" size={16} />
+          </Pressable>
         </Animated.View>
       )}
     </View>

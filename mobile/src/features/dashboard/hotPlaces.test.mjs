@@ -73,3 +73,13 @@ test('일정에는 장소 이름·좌표·실내외가 들어간다', () => {
   assert.equal(placeArea(''), undefined);
   assert.equal(hotPlaceEvent({ label: '카페2', lat: 35.1, lng: 129 }, { date: '2026-12-17', endTime: '17:00', time: '15:00' }, false, 'x2', { city: '부산', region: '대신동' }).locationRegion, '대신동');
 });
+
+test('행사 일정은 열리는 첫날 저녁, 오늘 저녁이 지났으면 내일', async () => {
+  const { festivalEvent } = await import('./hotPlaces.ts');
+  const item = { address: '부산광역시 동래구 온천천로', end: '2027-02-10', lat: 35.2, lng: 129.08, start: '2026-12-18', title: '온천천 빛축제' };
+  assert.equal(festivalEvent(item, '2026-12-17', 10).date, '2026-12-18');
+  const ongoing = festivalEvent({ ...item, start: '2026-12-01' }, '2026-12-17', 10);
+  assert.deepEqual([ongoing.date, ongoing.time, ongoing.endTime, ongoing.locationCity, ongoing.locationRegion], ['2026-12-17', '18:00', '20:00', '부산', '동래구']);
+  assert.equal(festivalEvent({ ...item, start: '2026-12-01' }, '2026-12-17', 21).date, '2026-12-18');
+  assert.equal(festivalEvent({ ...item, start: '2026-12-01', end: '2026-12-17' }, '2026-12-17', 21).date, '2026-12-17');
+});
