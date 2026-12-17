@@ -174,3 +174,104 @@ def festivals_for_area(events, area, today, ahead_days=FESTIVAL_AHEAD_DAYS, limi
     long_running = lambda event: (date.fromisoformat(event["end"]) - date.fromisoformat(event["start"])).days > 90  # noqa: E731
     picked.sort(key=lambda event: (long_running(event), event["start"] > now, event["start"], event["title"]))
     return picked[:limit]
+
+
+TOUR_COMMON_URL = "https://apis.data.go.kr/B551011/KorService2/detailCommon2"
+TOUR_INTRO_URL = "https://apis.data.go.kr/B551011/KorService2/detailIntro2"
+CULTURE_DETAIL_URL = "https://apis.data.go.kr/B553457/cultureinfo/detail2"
+DETAIL_CACHE_SECONDS = 24 * 60 * 60
+_TOUR_ID = re.compile(r"^\d{1,12}$")
+_CULTURE_ID = re.compile(r"^culture-(\d{1,12})$")
+
+
+def _plain(text):
+    # <br>·태그를 줄바꿈/빈칸으로, 엔티티는 풀기
+    text = re.sub(r"<br\s*/?>", "\n", text or "", flags=re.I)
+    text = html.unescape(html.unescape(re.sub(r"<[^>]+>", "", text)))
+    return "\n".join(" ".join(line.split()) for line in text.splitlines()).strip()
+
+
+def _web_link(value):
+    """'<a href="https://...">' 나 'www.x.go.kr' 에서 https 주소 하나. 없으면 빈 값."""
+    value = html.unescape(value or "")
+    match = re.search(r"""href=["']([^"']+)""", value) or re.search(r"(https?://[^\s\"'<>]+|www\.[^\s\"'<>]+)", value)
+    if not match:
+        return ""
+    link = match.group(1)
+    link = link if link.startswith("http") else f"https://{link}"
+    return link.replace("http://", "https://", 1)
+
+
+def _first_item(data):
+    items = ((((data or {}).get("response") or {}).get("body") or {}).get("items") or {})
+    raw = items.get("item") if isinstance(items, dict) else None
+    raw = raw if isinstance(raw, list) else [raw] if raw else []
+    return raw[0] if raw else {}
+
+
+def _tour_detail(content_id, key):
+    base = {"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json", "contentId": content_id}
+    common = public_api_get(TOUR_COMMON_URL, params=base, timeout=10)
+    common.raise_for_status()
+    item = _first_item(common.json())
+    intro_item = {}
+    try:
+        intro = public_api_get(TOUR_INTRO_URL, params={**base, "contentTypeId": 15}, timeout=10)
+        intro.raise_for_status()
+        intro_item = _first_item(intro.json())
+    except Exception:  # noqa: BLE001 - 소개(시간·요금)는 없어도 됨
+        pass
+    if not item:
+        return None
+    return {
+        "overview": _plain(item.get("overview"))[:1200],
+        "time": _plain(intro_item.get("playtime")),
+        "place": _plain(intro_item.get("eventplace")),
+        "address": " ".join(f"{item.get('addr1') or ''} {item.get('addr2') or ''}".split()),
+        "price": _plain(intro_item.get("usetimefestival")),
+        "tel": _plain(item.get("tel") or intro_item.get("sponsor1tel")),
+        "homepage": _web_link(item.get("homepage") or intro_item.get("eventhomepage")),
+        "booking": "",
+    }
+
+
+def _culture_detail(seq, key):
+    response = public_api_get(CULTURE_DETAIL_URL, params={"serviceKey": key, "seq": seq}, timeout=10)
+    response.raise_for_status()
+    item = ET.fromstring(response.text).find(".//item")
+    if item is None:
+        return None
+    get = lambda tag: (item.findtext(tag) or "").strip()  # noqa: E731
+    return {
+        "overview": _plain(get("contents1"))[:1200],
+        "time": "",
+        "place": _plain(get("place")),
+        "address": _plain(get("placeAddr")),
+        "price": _plain(get("price")),
+        "tel": _plain(get("phone")),
+        "homepage": _web_link(get("placeUrl")),
+        "booking": _web_link(get("url")),
+    }
+
+
+def fetch_event_detail(event_id):
+    """추천 탭 행사 상세(소개·시간·요금·전화·홈페이지·예매). 모르는 id나 실패는 None(실패는 캐시 안 함)."""
+    event_id = (event_id or "").strip()
+    culture = _CULTURE_ID.match(event_id)
+    if not (culture or _TOUR_ID.match(event_id)):
+        return None
+    cache_key = f"event_detail_v1_{event_id}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    key = _service_key()
+    if not key:
+        return None
+    try:
+        detail = _culture_detail(culture.group(1), key) if culture else _tour_detail(event_id, key)
+    except Exception as exc:  # noqa: BLE001 - 바깥 API 실패
+        logger.warning("event detail failed: %s", type(exc).__name__)
+        return None
+    if detail:
+        cache.set(cache_key, detail, DETAIL_CACHE_SECONDS)
+    return detail

@@ -82,6 +82,9 @@ test('행사 일정은 열리는 첫날 저녁, 오늘 저녁이 지났으면 �
   assert.deepEqual([ongoing.date, ongoing.time, ongoing.endTime, ongoing.locationCity, ongoing.locationRegion], ['2026-12-17', '18:00', '20:00', '부산', '동래구']);
   assert.equal(festivalEvent({ ...item, start: '2026-12-01' }, '2026-12-17', 21).date, '2026-12-18');
   assert.equal(festivalEvent({ ...item, start: '2026-12-01', end: '2026-12-17' }, '2026-12-17', 21).date, '2026-12-17');
+  const timed = festivalEvent(item, '2026-12-17', 10, '17:00~23:00');
+  assert.deepEqual([timed.date, timed.time, timed.endTime], ['2026-12-18', '17:00', '23:00']);
+  assert.deepEqual([festivalEvent(item, '2026-12-17', 10, '상시').time, festivalEvent(item, '2026-12-17', 10, '9:30~8:00').time], ['18:00', '18:00']);
   const show = festivalEvent({ ...item, kind: '공연', place: '어댑터씨어터' }, '2026-12-17', 10);
   assert.deepEqual([show.activityType, show.location, show.title], ['indoor', '어댑터씨어터', '온천천 빛축제']);
 });
