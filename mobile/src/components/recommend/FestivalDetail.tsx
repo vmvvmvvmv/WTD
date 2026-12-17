@@ -32,7 +32,8 @@ export function FestivalDetail({ item, onAdd, onClose, periodText }: { item: Fes
     ['장소', detail?.place || item.place],
     ['주소', detail?.address || item.address],
     ['요금', detail?.price],
-    ['전화', detail?.tel],
+    // '[홈페이지 참고]'처럼 번호가 없으면 전화 줄은 뺌
+    ['전화', /\d{2,}/.test(detail?.tel ?? '') ? detail?.tel : ''],
   ].filter((row): row is [string, string] => !!row[1]);
   const links = [
     ['예매하기', detail?.booking],

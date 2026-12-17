@@ -52,6 +52,8 @@ class FestivalTests(SimpleTestCase):
         self.assertTrue(culture[0]["image"].startswith("https://"))
         tour = [_event("크리스마스 빌리지 부산 2026", "2026-11-26", "2026-12-25", "부산광역시 해운대구")]
         self.assertEqual([event["title"] for event in merge_events(tour, culture)], ["크리스마스 빌리지 부산 2026", "뮤직드라마 <불편한 편의점>", "전시"])
+        forum = _event("부산공립미술관 세계화 전략수립을 위한 정책토론회", "2026-12-18", "2026-12-18", "부산 해운대구")
+        self.assertEqual(merge_events([forum], tour)[0]["title"], "크리스마스 빌리지 부산 2026")
 
     def test_detail_helpers_and_unknown_id(self):
         self.assertEqual(_web_link('<a href="http://www.dongnae.go.kr/x" target="_blank">동래구</a>'), "https://www.dongnae.go.kr/x")

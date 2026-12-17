@@ -126,11 +126,17 @@ def _title_key(title):
     return re.sub(r"\[[^\]]*\]|[^0-9A-Za-z가-힣]", "", title).lower()
 
 
+# 놀러 갈 행사가 아닌 회의·강연류(문화정보원 '행사/축제'에 섞여 옴)
+_NOT_OUTING = re.compile(r"토론회|세미나|포럼|설명회|공청회|간담회|심포지엄|워크숍|학술대회|컨퍼런스|콘퍼런스|교육생|모집")
+
+
 def merge_events(*lists):
     seen, merged = set(), []
     for events in lists:
         for event in events:
             key = _title_key(event["title"])
+            if _NOT_OUTING.search(event["title"]):
+                continue
             if key and key not in seen:
                 seen.add(key)
                 merged.append(event)
