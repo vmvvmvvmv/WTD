@@ -93,6 +93,8 @@ const GLYPH_BODIES: Record<string, string> = {
   'locate-outline': `${outlined('M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')}${dot(12, 12, 1.8, ROYAL)}${ink('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3', 1.6)}`,
   'umbrella-outline': `${inked('M12 4a8.5 8.5 0 0 1 8.5 8.5h-17A8.5 8.5 0 0 1 12 4Z')}${ink('M12 12.5v6a2 2 0 0 1-4 0', 1.6)}${ink('M12 4v8.5', 1.1)}${drop(19, 16)}`,
   'shield-checkmark-outline': `${inked('M12 3.5 19 6v5.5c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6Z', '#FFFFFF')}${ink('M8.8 12.2l2.2 2.2 4.2-4.4', 1.8)}`,
+  // 공유('친구에게 보내기'): 종이비행기 + 날아가는 꼬리선
+  'paper-plane-outline': `${inked('M3.5 11.2 20 4.5l-5.2 15-3.3-6.3Z', '#FFFFFF')}${ink('M11.5 13.2 20 4.5', 1.1)}${peachDot(7.6, 11.4, 1)}${ink('M4.8 15.6c-.9.9-1.8.4-2.6 1.2M7 18.4c-.8.7-1.6.4-2.3 1', 1)}${spark(20.6, 16.8, 1.3)}`,
   'flag-outline': `${ink('M6 21V4', 1.8)}${inked('M6 4.5c3-1.5 5 1.5 8 0s4 0 4 0v8s-1-1.5-4 0-5-1.5-8 0Z')}${spark(21, 18, 1.3)}`,
   'footsteps-outline': ICON_BODIES.activityOutdoor,
   'calendar-outline': ICON_BODIES.schedule,

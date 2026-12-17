@@ -386,7 +386,7 @@ export function CalendarDaySheet({
                 style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
               >
                 <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>친구에게 보내기</Text>
-                <DoodleIcon name="chevron-forward" size={13} />
+                <DoodleIcon name="paper-plane-outline" size={17} />
               </Pressable>
               {/* 이미 끝난 일정엔 옷차림이 소용없어 숨긴다 */}
               {outfitEnabled && !isPastEvent(event, todayDateLabel) && (

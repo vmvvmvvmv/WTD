@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
@@ -65,10 +65,6 @@ export function CalendarMonthGrid({
   const [rowHeight, setRowHeight] = useState(0);
   const hideHolidayName = rowHeight > 0 && rowHeight < 42;
 
-  const handlePressEmptyDay = () => {
-    onSelectDate(todayDateLabel, { openSheet: false, trackTap: false });
-  };
-
   return (
     <View style={styles.calendarMonthCard}>
       <CalendarPeriodHeader onGoToday={onGoToday} onLongPressTitle={onOpenYear} onMove={onMoveMonth} title={monthTitle} unitLabel="달" />
@@ -84,14 +80,8 @@ export function CalendarMonthGrid({
             {week.map((cell, columnIndex) => {
               const cellIndex = rowIndex * 7 + columnIndex;
               if (!cell) {
-                return (
-                  <Pressable
-                    accessibilityLabel="빈 날짜"
-                    key={`empty-${cellIndex}`}
-                    onPress={handlePressEmptyDay}
-                    style={({ pressed }) => [styles.calendarDayCell, styles.calendarBlankDayCell, styles.calendarGridDayFill, pressed && styles.pressedFeedback]}
-                  />
-                );
+                // 누를 수 없는 빈칸: 토두가 날짜 칸 대신 여기 앉을 수 있게
+                return <View key={`empty-${cellIndex}`} style={[styles.calendarDayCell, styles.calendarBlankDayCell, styles.calendarGridDayFill]} />;
               }
 
               return (

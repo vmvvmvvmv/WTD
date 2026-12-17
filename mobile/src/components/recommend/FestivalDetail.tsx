@@ -142,7 +142,7 @@ export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, perio
               style={({ pressed }) => [styles.festivalDetailLink, pressed && styles.pressedFeedback]}
             >
               <Text style={[styles.festivalDetailLinkText, { color: accentTone }]}>친구에게 보내기</Text>
-              <DoodleIcon name="chevron-forward" size={16} />
+              <DoodleIcon name="paper-plane-outline" size={18} />
             </Pressable>
           </View>
         </ScrollView>

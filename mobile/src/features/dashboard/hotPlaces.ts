@@ -73,7 +73,18 @@ export function hotPlaceEvent(place: NaverPlace, slot: HotPlaceSlot, outdoor: bo
 type FestivalLike = { address: string; end: string; kind?: string; lat: number | null; lng: number | null; place?: string; start: string; title: string };
 // hours: 상세의 운영 시간('17:00~23:00')이 있으면 그 시간으로
 // 일정 추천 자동 테마: 날짜·종류·제목 낱말로 묶음(사람이 고르지 않음). 순서대로 칩에 보임
-export const FESTIVAL_THEMES = ['이번 주말', '비 와도 OK', '연말·크리스마스', '빛축제'] as const;
+export const FESTIVAL_THEMES = ['이번 주말', '비 와도 OK', '봄꽃', '여름 물놀이', '가을 단풍', '겨울 눈·얼음', '연말·크리스마스', '빛축제', '먹거리', '전통·역사'] as const;
+const SEASON_THEMES = ['봄꽃', '여름 물놀이', '가을 단풍', '겨울 눈·얼음'];
+// 계절·축제 테마: 제목 낱말. 해당 행사가 없는 철에는 칩이 안 보임
+const TITLE_THEMES: Record<string, RegExp> = {
+  '봄꽃': /봄꽃|벚꽃|매화|유채|진달래|철쭉|튤립|산수유|목련/,
+  '여름 물놀이': /물놀이|해수욕|워터|머드|비치|해변|피서|수국|연꽃|여름/,
+  '가을 단풍': /단풍|억새|국화|코스모스|핑크뮬리|은행나무|가을/,
+  // '겨울'만으로는 안 묶음('겨울밤 음악회', '겨울빛 트리축제'가 눈·얼음으로 보였음)
+  '겨울 눈·얼음': /눈꽃|눈축제|눈사람|얼음|빙어|송어|썰매|스케이트|이글루/,
+  '먹거리': /먹거리|음식|미식|푸드|맛축제|김장|김치|한우|대게|전어|굴축제|과메기|막걸리|와인|맥주|커피|빵/,
+  '전통·역사': /전통|민속|한복|고궁|궁궐|경복궁|창덕궁|덕수궁|창경궁|경희궁|문화재(?!단)|국가유산|역사|탈춤|농악|연등|향교|서원/,
+};
 export function inFestivalTheme(theme: string, item: FestivalLike, today: string) {
   if (theme === '이번 주말') {
     const dow = new Date(`${today}T00:00:00`).getDay();
@@ -85,6 +96,8 @@ export function inFestivalTheme(theme: string, item: FestivalLike, today: string
   if (theme === '연말·크리스마스') return /크리스마스|성탄|연말|송년|카운트다운|새해|해넘이|해맞이|산타|캐롤/i.test(item.title);
   // 공연·전시는 빼고('빛의 화가' 전시, '피아노 트리오' 공연 등), 트리오는 트리가 아님
   if (theme === '빛축제') return item.kind !== '공연' && item.kind !== '전시' && /빛|루미나|일루미|트리(?!오)|야경|불꽃/.test(item.title);
+  // 계절 테마에서는 공연을 뺌('가을 음악회'는 단풍 나들이가 아님)
+  if (TITLE_THEMES[theme]) return !(SEASON_THEMES.includes(theme) && item.kind === '공연') && TITLE_THEMES[theme].test(item.title);
   return true;
 }
 
