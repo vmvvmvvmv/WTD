@@ -711,6 +711,7 @@ export function AppContent() {
             }}
             outfitEnabled={outfitSettings.enabled}
             outfitFallbackLocation={selectedRegion}
+            hotPlaceCenter={normalizeLatLng(findStationForRegion(selectedRegion)?.lat, findStationForRegion(selectedRegion)?.lng)}
             outfitFigure={outfitSettings.figure}
             outfitSensitivity={outfitSettings.sensitivity}
             sensitiveMode={outfitSettings.sensitiveMode}

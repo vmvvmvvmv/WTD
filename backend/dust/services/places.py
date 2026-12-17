@@ -162,3 +162,36 @@ def search_place_image(query, timeout=5, name=""):
         if isinstance(url, str) and url.startswith("https://") and (not key or key in title):
             return url
     return ""
+
+
+NAVER_BLOG_SEARCH_URL = "https://openapi.naver.com/v1/search/blog.json"
+# 협찬·광고 글은 빼려고(요약에 그런 말이 보일 때만 걸러짐)
+_SPONSORED = re.compile(r"협찬|제공받|원고료|소정의|광고|체험단")
+
+
+# 홈 추천 가이드의 리뷰 한 줄: 네이버 블로그 검색에서 그 장소 이름(첫 낱말)이 제목이나 요약에 든 첫 글의 요약.
+# 실제 방문 후기라는 보장은 없음. 없거나 실패하면 빈 값.
+def search_place_review(query, timeout=5, name=""):
+    empty = {"text": "", "link": ""}
+    if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
+        return empty
+    headers = {"X-Naver-Client-Id": NAVER_SEARCH_CLIENT_ID, "X-Naver-Client-Secret": NAVER_SEARCH_CLIENT_SECRET}
+    try:
+        response = public_api_get(NAVER_BLOG_SEARCH_URL, params={"query": query, "display": 10, "sort": "sim"}, headers=headers, timeout=timeout)
+        data = response.json() if response.status_code < 400 else {}
+    except Exception:
+        logger.exception("Naver blog search request failed")
+        return empty
+    key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
+    items = data.get("items") if isinstance(data, dict) else None
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        text = " ".join(_strip_html(item.get("description")).split())
+        title = _strip_html(item.get("title"))
+        link = item.get("link") if isinstance(item.get("link"), str) else ""
+        if len(text) < 10 or not link.startswith("https://") or _SPONSORED.search(text + title):
+            continue
+        if not key or key in re.sub(r"\s", "", title + text).lower():
+            return {"text": text[:90], "link": link}
+    return empty

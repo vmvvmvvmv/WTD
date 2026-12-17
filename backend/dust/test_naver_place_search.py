@@ -150,12 +150,28 @@ class NaverPlaceSearchTests(TestCase):
         self.assertEqual(places.search_place_image("민주공원"), "")
 
     @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+    @patch("dust.views.search_place_review", return_value={"text": "산책하기 좋아요", "link": "https://blog.naver.com/a/1"})
     @patch("dust.views.search_place_image", return_value="https://search.pstatic.net/b.jpg")
-    def test_place_image_endpoint_is_cached(self, image):
+    def test_place_image_endpoint_is_cached(self, image, review):
         for _ in range(2):
             response = self.client.get("/dust/places/naver-image/", {"name": "민주공원", "query": "민주공원"})
-            self.assertEqual(response.json(), {"url": "https://search.pstatic.net/b.jpg"})
+            self.assertEqual(response.json(), {"url": "https://search.pstatic.net/b.jpg", "review": "산책하기 좋아요", "reviewLink": "https://blog.naver.com/a/1"})
         image.assert_called_once_with("민주공원", name="민주공원")
+        review.assert_called_once_with("민주공원", name="민주공원")
+
+    @patch.object(places, "NAVER_SEARCH_CLIENT_ID", "legacy-id")
+    @patch.object(places, "NAVER_SEARCH_CLIENT_SECRET", "legacy-secret")
+    @patch.object(places, "public_api_get")
+    def test_place_review_takes_matching_unsponsored_blog(self, api_get):
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "광안리 맛집", "description": "다른 가게 이야기인데 아주 길게 씁니다", "link": "https://blog.naver.com/a/1"},
+            {"title": "<b>조개대표</b> 후기", "description": "업체로부터 제품을 제공받아 작성한 글입니다", "link": "https://blog.naver.com/a/2"},
+            {"title": "조개 대표 다녀옴", "description": "조개구이가 &amp; 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"},
+        ]}))
+        self.assertEqual(places.search_place_review("부산 조개대표", name="조개대표 광안본점"), {"text": "조개구이가 & 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"})
+        self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})
+        api_get.side_effect = RuntimeError("down")
+        self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})
 
     def test_place_names_unescape_html(self):
         self.assertEqual(places._strip_html("<b>KT&amp;G</b> 상상마당 &lt;부산&gt;"), "KT&G 상상마당 <부산>")

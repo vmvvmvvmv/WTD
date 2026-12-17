@@ -23,7 +23,7 @@ from dust.services.weather import collected_weather_grid
 from dust.services.dust_history import _fetch_past_dust_items_by_station, _latest_past_item_date, _load_recent_realtime_hourly_dust, _load_stored_past_dust, _load_stored_realtime_daily_dust, _load_stored_realtime_hourly_dust, _merge_past_items, _store_past_dust_items
 from dust.services.holidays import holidays_for_year
 from dust.services.news import NewsUnavailable, search_weather_news
-from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, search_place_image
+from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, search_place_image, search_place_review
 from dust.services.stations import dust_cache_version, _find_air_quality_station, _find_current_realtime_value, _load_latest_daily_station_values, _load_realtime_station_values, _load_station_locations, _resolve_station_name, _station_lookup_name
 from dust.services.weather import _latest_weather_by_grid_for_locations, _nearest_asos_station, _serialize_asos_daily_item, _serialize_midterm_forecast, _weather_measurement_to_response
 from rest_framework.decorators import api_view
@@ -328,21 +328,23 @@ PLACE_IMAGE_CACHE_SECONDS = 24 * 60 * 60
 
 @api_view(['GET'])
 def naver_place_image(request):
-    # 홈 추천 가이드의 장소 사진(첫 썸네일 주소). 같은 장소는 하루 동안 한 번만 네이버에 묻는다.
+    # 홈 추천 가이드의 장소 사진(첫 썸네일 주소)과 블로그 리뷰 한 줄. 같은 장소는 하루 동안 한 번만 네이버에 묻는다.
+    # 옛 앱은 url만 읽으니 review·reviewLink는 덧붙이기만 한다.
     query = " ".join((request.GET.get("query") or "").split())[:PLACE_SEARCH_QUERY_MAX]
     name = " ".join((request.GET.get("name") or "").split())[:PLACE_SEARCH_QUERY_MAX]
     if len(query) < 1:
-        return Response({"url": ""})
-    cache_key = f"place_image_v2_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
+        return Response({"url": "", "review": "", "reviewLink": ""})
+    cache_key = f"place_image_v3_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
     cached = cache.get(cache_key)
     if cached is not None:
-        return Response({"url": cached})
+        return Response(cached)
     if not _place_search_allowed(request):
         return error_response(429, "검색이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.")
-    url = search_place_image(query, name=name)
-    if url:
-        cache.set(cache_key, url, PLACE_IMAGE_CACHE_SECONDS)
-    return Response({"url": url})
+    review = search_place_review(query, name=name)
+    body = {"url": search_place_image(query, name=name), "review": review["text"], "reviewLink": review["link"]}
+    if body["url"] or body["review"]:
+        cache.set(cache_key, body, PLACE_IMAGE_CACHE_SECONDS)
+    return Response(body)
 
 
 WEATHER_NEWS_CACHE_SECONDS = 15 * 60

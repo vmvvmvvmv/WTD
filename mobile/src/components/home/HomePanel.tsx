@@ -57,6 +57,7 @@ export function HomePanel({
   onOpenMap,
   outfitEnabled,
   outfitFallbackLocation,
+  hotPlaceCenter,
   outfitFigure,
   outfitSensitivity,
   sensitiveMode = false,
@@ -97,6 +98,8 @@ export function HomePanel({
   onOpenMap: () => void;
   outfitEnabled: boolean;
   outfitFallbackLocation?: OutfitFallbackLocation;
+  // 기준 지역 측정소 좌표: 추천 장소의 거리와 너무 먼 곳 빼기에 씀
+  hotPlaceCenter?: { lat: number; lng: number } | null;
   outfitFigure: OutfitFigure;
   outfitSensitivity: OutfitSensitivity;
   sensitiveMode?: boolean;
@@ -183,12 +186,14 @@ export function HomePanel({
   );
   // 일정이 없으면 추천 가이드: 동네 핫플(리뷰 많은 순). 산책 좋은 시간이 있으면 바깥 명소, 없으면 실내.
   const hotOutdoor = !!bestOutingWindow;
-  const hotPlaces = useHotPlaces(outfitFallbackLocation, hotOutdoor, activityGuideRows.length === 0, todayDateLabel);
+  // 칩으로 고른 종류(처음엔 첫 종류)
+  const [hotKind, setHotKind] = useState<string>();
+  const hotGroups = useHotPlaces(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, hotOutdoor, activityGuideRows.length === 0, todayDateLabel, hotKind);
   // 장소마다 종류(음식점·바깥·실내)에 맞는 시간
-  const hotRows = hotPlaces.map((place) => {
+  const hotRows = hotGroups.map((group) => ({ ...group, places: group.places.map((place) => {
     const slot = hotPlaceSlot(place, bestOutingWindow, nowHour, todayDateLabel);
     return { ...place, slot, slotText: `${slot.date === todayDateLabel ? '오늘' : '내일'} ${Number(slot.time.slice(0, 2))}~${Number(slot.endTime.slice(0, 2))}시` };
-  });
+  }) }));
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -273,7 +278,9 @@ export function HomePanel({
           onMoveCalendarEvent={onMoveCalendarEvent}
           onDeleteFollowingCalendarEvents={onDeleteFollowingCalendarEvents}
           onAddToday={onAddToday}
-          hotPlaces={hotRows}
+          hotGroups={hotRows}
+          hotKind={hotKind}
+          onChangeHotKind={setHotKind}
           onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, place.slot, isOutsidePlace(place), makeCalendarId(), outfitFallbackLocation)) : undefined}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}

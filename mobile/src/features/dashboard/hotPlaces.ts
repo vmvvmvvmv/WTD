@@ -21,21 +21,15 @@ const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|�
 // 종류별 결과를 번갈아 섞어(카페만 셋 나오지 않게) 가까운 서로 다른 곳을 max개. 기준 위치가 없으면 거리는 안 봄.
 // day('2026-12-17')를 주면 종류마다 시작 자리를 날짜만큼 밀어 매일 다른 곳이 앞에 옴(같은 날은 같은 결과).
 // 네이버 지역 검색은 한 번에 5곳까지라, 검색어 묶음(hotPlaceKinds)도 날마다 바꿔 다양하게 함.
-export function pickHotPlaces(rawLists: NaverPlace[][], near: { lat: number; lng: number } | null, max = 3, day?: string) {
-  const shift = dayNumber(day);
-  const lists = rawLists.map((list) => (list.length && shift ? list.map((_, i) => list[(i + shift) % list.length]) : list));
+// 종류마다 받은 목록(리뷰 많은 순)을 순위 그대로 두고, 놀 곳이 아닌 곳·너무 먼 곳·앞 종류와 겹치는 곳만 뺌.
+export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null) {
   const seen = new Set<string>();
-  const picked: NaverPlace[] = [];
-  for (let i = 0; picked.length < max && lists.some((list) => i < list.length); i++) {
-    for (const list of lists) {
-      const place = list[i];
-      if (!place || picked.length >= max || seen.has(place.label) || NOT_HOT.test(place.category ?? '')) continue;
-      if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) continue;
-      seen.add(place.label);
-      picked.push(place);
-    }
-  }
-  return picked;
+  return rawLists.map((list) => list.filter((place) => {
+    if (seen.has(place.label) || NOT_HOT.test(place.category ?? '')) return false;
+    if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) return false;
+    seen.add(place.label);
+    return true;
+  }));
 }
 
 export type HotPlaceSlot = { date: string; endTime: string; time: string };
