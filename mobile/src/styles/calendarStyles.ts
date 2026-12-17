@@ -71,6 +71,7 @@ export const calendarStyles = StyleSheet.create({
   // 공휴일: 일요일과 같은 빨강. 칸 안 이름은 일정 글자보다 작게.
   calendarHolidayText: { color: '#E05263' },
   calendarDayHolidayBox: { alignItems: 'center', left: 0, paddingHorizontal: 1, position: 'absolute', right: 0, top: 28 },
+  calendarDayHolidayBoxInline: { marginTop: 2, position: 'relative', top: 0 },
   calendarDayHolidayName: { color: '#E05263', fontSize: 10, fontWeight: '600', lineHeight: 13, textAlign: 'center' },
   calendarWeekTextSaturday: { color: SATURDAY_BLUE },
   calendarWeekText: { color: textColors.muted, flex: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
