@@ -7,6 +7,8 @@ import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import type { CalendarEvent } from '../../types/calendar';
 import { DoodleIcon } from '../shared/DoodleIcon';
+import { FestivalDetail } from './FestivalDetail';
+import { addDays } from '../calendar/calendarUtils';
 import { festivalEvent, placeArea } from '../../features/dashboard/hotPlaces';
 
 // 추천 탭 '다가오는 행사': 그 시·도에서 2주 안에 열려 있는 축제·공연(한국관광공사). 없거나 실패하면 안내 한 줄.
@@ -17,6 +19,7 @@ export function FestivalList({ city, nowHour, onAdd, today }: { city?: string; n
   const [showAll, setShowAll] = useState(false);
   // 종류 칩(있는 종류만). 처음엔 전체
   const [kind, setKind] = useState(ALL);
+  const [opened, setOpened] = useState<FestivalItem | null>(null);
   useEffect(() => {
     if (!city) return undefined;
     let alive = true;
@@ -24,7 +27,13 @@ export function FestivalList({ city, nowHour, onAdd, today }: { city?: string; n
     return () => { alive = false; };
   }, [city]);
   const kinds = [ALL, ...KINDS.filter((name) => items.some((item) => item.kind === name))];
-  const shown = kind === ALL ? items : items.filter((item) => item.kind === kind);
+  // 이번 주(7일 안)에 시작하거나 끝나는 것을 먼저, 나머지는 서버 순서(진행 중·시작일, 장기 행사는 뒤) 그대로
+  const weekEnd = addDays(today, 7);
+  const thisWeek = (item: FestivalItem) => (item.start >= today && item.start <= weekEnd) || item.end <= weekEnd;
+  const shown = (kind === ALL ? items : items.filter((item) => item.kind === kind))
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => Number(thisWeek(b.item)) - Number(thisWeek(a.item)) || a.index - b.index)
+    .map(({ item }) => item);
   if (items.length === 0) return loaded ? <Text style={styles.festivalEmpty}>2주 안에 열리는 행사를 찾지 못했어요.</Text> : null;
   return (
     <View style={styles.festivalSection}>
@@ -55,13 +64,19 @@ export function FestivalList({ city, nowHour, onAdd, today }: { city?: string; n
       {/* 행사마다 화면 폭 큰 사진, 아래쪽을 어둡게 흐려 그 위에 흰 글씨(사진 없으면 강조색 바탕) */}
       {(showAll ? shown : shown.slice(0, FIRST_COUNT)).map((item) => (
         <Pressable
-          accessibilityLabel={`${item.title}, ${periodText(item)}. 누르면 일정을 만들어요`}
+          accessibilityLabel={`${item.title}, ${periodText(item)}. 누르면 자세히 봐요`}
           accessibilityRole="button"
           key={item.id}
-          onPress={() => onAdd(festivalEvent(item, today, nowHour))}
+          onPress={() => setOpened(item)}
           style={({ pressed }) => [styles.festivalBanner, !item.image && { backgroundColor: accentTone }, pressed && styles.pressedFeedback]}
         >
-          {!!item.image && <Image accessibilityIgnoresInvertColors resizeMode="cover" source={{ uri: item.image }} style={StyleSheet.absoluteFill} />}
+          {/* 공연·전시 포스터는 세로라 통째로 보이게 가운데 두고, 양옆은 같은 그림을 흐리게 깔아 채움 */}
+          {!!item.image && (isPoster(item)
+            ? <>
+              <Image blurRadius={18} resizeMode="cover" source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
+              <Image accessibilityIgnoresInvertColors resizeMode="contain" source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
+            </>
+            : <Image accessibilityIgnoresInvertColors resizeMode="cover" source={{ uri: item.image }} style={StyleSheet.absoluteFill} />)}
           <Svg pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id="festivalFade" x1="0" x2="0" y1="0" y2="1">
@@ -75,10 +90,10 @@ export function FestivalList({ city, nowHour, onAdd, today }: { city?: string; n
           </Svg>
           <View style={styles.festivalBannerText}>
             {item.start <= today && <Text style={styles.festivalBannerBadge}>진행 중</Text>}
-            <Text numberOfLines={1} style={styles.festivalBannerTitle}>{item.title}</Text>
+            <Text numberOfLines={2} style={styles.festivalBannerTitle}>{item.title}</Text>
             <View style={styles.festivalBannerMetaRow}>
               <Text numberOfLines={1} style={styles.festivalBannerMeta}>{[periodText(item), item.place || placeArea(item.address)?.region].filter(Boolean).join(' · ')}</Text>
-              <Text style={styles.festivalBannerAdd}>+ 일정</Text>
+              <DoodleIcon color="#FFFFFF" name="chevron-forward" noSpark size={18} />
             </View>
           </View>
         </Pressable>
@@ -95,11 +110,21 @@ export function FestivalList({ city, nowHour, onAdd, today }: { city?: string; n
           <DoodleIcon name={showAll ? 'chevron-up' : 'chevron-down'} size={14} />
         </Pressable>
       )}
+      <FestivalDetail
+        item={opened}
+        onAdd={(detail) => {
+          if (opened) onAdd(festivalEvent(opened, today, nowHour, detail?.time));
+          setOpened(null);
+        }}
+        onClose={() => setOpened(null)}
+        periodText={opened ? periodText(opened) : ''}
+      />
     </View>
   );
 }
 
 const FIRST_COUNT = 3;
+const isPoster = (item: FestivalItem) => item.kind === '공연' || item.kind === '전시';
 const ALL = '전체';
 const KINDS = ['축제', '공연', '전시'];
 

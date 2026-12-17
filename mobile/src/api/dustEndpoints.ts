@@ -144,6 +144,11 @@ export function getPlaceImage(query: string, name: string) {
 // kind: 축제·공연·전시(옛 서버는 없음). place: 공연장·전시장 이름(관광공사 행사는 빈 값)
 export type FestivalItem = { address: string; end: string; id: string; image: string; kind?: string; lat: number | null; lng: number | null; place?: string; start: string; tel: string; title: string };
 // 추천 탭 '다가오는 행사'(관광공사 축제·공연·행사, 시·도별, 서버가 6시간 기억). 실패하면 null.
+export type FestivalDetailInfo = { address: string; booking: string; homepage: string; overview: string; place: string; price: string; tel: string; time: string };
+// 행사 상세(소개·시간·요금·전화·홈페이지·예매, 서버가 하루 기억). 모르면 detail이 null.
+export function getFestivalDetail(id: string) {
+  return fetchOptionalJson<{ detail?: FestivalDetailInfo | null }>('/dust/festivals/detail/', { id });
+}
 export function getFestivals(city: string) {
   return fetchOptionalJson<{ items?: FestivalItem[] }>('/dust/festivals/', { city });
 }

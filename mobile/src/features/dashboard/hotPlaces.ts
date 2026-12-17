@@ -91,16 +91,20 @@ export function hotPlaceEvent(place: NaverPlace, slot: HotPlaceSlot, outdoor: bo
 // 행사 일정: 열리는 첫날(이미 시작했으면 오늘, 오늘 저녁이 지났으면 내일) 18~20시 바깥 일정. 시간은 입력 창에서 고치면 됨.
 // shortcut: 행사 시간표는 API 목록에 없어서 저녁 2시간으로 둠, 상세 API(detailIntro2)를 붙이면 실제 시간으로.
 type FestivalLike = { address: string; end: string; kind?: string; lat: number | null; lng: number | null; place?: string; start: string; title: string };
-export function festivalEvent(item: FestivalLike, today: string, nowHour: number): Omit<CalendarEvent, 'id'> {
+// hours: 상세의 운영 시간('17:00~23:00')이 있으면 그 시간으로
+export function festivalEvent(item: FestivalLike, today: string, nowHour: number, hours?: string): Omit<CalendarEvent, 'id'> {
+  const match = /(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/.exec(hours ?? '');
+  const pad = (value: string) => value.padStart(2, '0');
+  const [time, endTime] = match && `${pad(match[3])}:${match[4]}` > `${pad(match[1])}:${match[2]}` ? [`${pad(match[1])}:${match[2]}`, `${pad(match[3])}:${match[4]}`] : ['18:00', '20:00'];
   let date = item.start > today ? item.start : today;
-  if (date === today && nowHour >= 20 && addDays(today, 1) <= item.end) date = addDays(today, 1);
+  if (date === today && nowHour >= Number(endTime.slice(0, 2)) && addDays(today, 1) <= item.end) date = addDays(today, 1);
   const area = placeArea(item.address);
   return {
     // 공연·전시는 실내
     activityType: item.kind === '공연' || item.kind === '전시' ? 'indoor' : 'outdoor',
     date,
     endDate: date,
-    endTime: '20:00',
+    endTime,
     location: item.place || item.title,
     locationAddress: item.address,
     locationCity: area?.city,
@@ -109,7 +113,7 @@ export function festivalEvent(item: FestivalLike, today: string, nowHour: number
     locationRegion: area?.region,
     locationSource: 'naver_map',
     sensitive: false,
-    time: '18:00',
+    time,
     title: item.title,
   };
 }

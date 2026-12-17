@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
-from dust.services.festivals import _parse_culture_xml, _parse_items, festivals_for_area, merge_events
+from dust.services.festivals import _plain, _web_link, fetch_event_detail, _parse_culture_xml, _parse_items, festivals_for_area, merge_events
 
 
 def _event(title, start, end, address):
@@ -52,6 +52,14 @@ class FestivalTests(SimpleTestCase):
         self.assertTrue(culture[0]["image"].startswith("https://"))
         tour = [_event("크리스마스 빌리지 부산 2026", "2026-11-26", "2026-12-25", "부산광역시 해운대구")]
         self.assertEqual([event["title"] for event in merge_events(tour, culture)], ["크리스마스 빌리지 부산 2026", "뮤직드라마 <불편한 편의점>", "전시"])
+
+    def test_detail_helpers_and_unknown_id(self):
+        self.assertEqual(_web_link('<a href="http://www.dongnae.go.kr/x" target="_blank">동래구</a>'), "https://www.dongnae.go.kr/x")
+        self.assertEqual(_web_link("www.dongnae.go.kr"), "https://www.dongnae.go.kr")
+        self.assertEqual(_web_link("없음"), "")
+        self.assertEqual(_plain("첫 줄<br>둘째 &amp;lt;줄&amp;gt;"), "첫 줄\n둘째 <줄>")
+        self.assertIsNone(fetch_event_detail("../etc"))
+        self.assertIsNone(fetch_event_detail("culture-abc"))
 
     @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
     def test_endpoint_filters_by_city_and_ignores_unknown(self):
