@@ -14,7 +14,7 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 export type FestivalDay = { day: string; label: string; rainy: boolean; temperature?: number; text: string; when: string };
 
 // days: 행사 기간 중 예보 있는 날. '가기 좋은 날'로 보여 주고, 고른 날로 일정을 만듦(처음엔 비 없고 가장 따뜻한 날)
-export function FestivalDetail({ days, item, onAdd, onClose, periodText, weatherText }: { days: FestivalDay[]; item: FestivalItem | null; onAdd: (detail: FestivalDetailInfo | null, day: string | null) => void; onClose: () => void; periodText: string; weatherText?: string }) {
+export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, periodText, starred, weatherText }: { days: FestivalDay[]; item: FestivalItem | null; onAdd: (detail: FestivalDetailInfo | null, day: string | null) => void; onClose: () => void; onToggleStar: () => void; periodText: string; starred: boolean; weatherText?: string }) {
   const [picked, setPicked] = useState<{ day: string; id: string } | null>(null);
   const insets = useSafeAreaInsets();
   // 받아 온 상세를 행사 id와 함께 둠(다른 행사를 열면 예전 상세가 보이지 않게)
@@ -120,6 +120,17 @@ export function FestivalDetail({ days, item, onAdd, onClose, periodText, weather
                 <DoodleIcon name="chevron-forward" size={16} />
               </Pressable>
             ))}
+            {/* 찜: 일정 추천 '# 찜' 칩에 모임(폰에만 저장) */}
+            <Pressable
+              accessibilityLabel={starred ? `${item.title} 찜 해제` : `${item.title} 찜하기`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: starred }}
+              onPress={onToggleStar}
+              style={({ pressed }) => [styles.festivalDetailLink, pressed && styles.pressedFeedback]}
+            >
+              <Text style={[styles.festivalDetailLinkText, { color: accentTone }]}>{starred ? '찜했어요' : '찜하기'}</Text>
+              <DoodleIcon name={starred ? 'star' : 'star-outline'} size={18} />
+            </Pressable>
             {/* 휴대폰 기본 공유창(카톡 등): 제목·기간·장소·사이트 */}
             <Pressable
               accessibilityLabel={`${item.title} 친구에게 보내기`}

@@ -11,7 +11,7 @@ import { findBestOutingWindow, firstOpenHour } from '../../features/dashboard/be
 import { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
 import { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
 import { buildCalendarRiskByEvent, type CalendarLocationForecast } from '../calendar/calendarForecast';
-import { isDateInEventRange, makeCalendarId } from '../calendar/calendarUtils';
+import { isDateInEventRange, makeCalendarId, nextWholeHourDateTime } from '../calendar/calendarUtils';
 import type { AppActionIconName } from '../shared/AppActionIcon';
 import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
 import { HomeActivityGuideList } from './HomeActivityGuideList';
@@ -21,7 +21,7 @@ import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
 import { HomeNewsList } from './HomeNewsList';
 import { setToduPlans } from '../../features/todu/toduSay';
 import { hotPlaceEvent, isOutsidePlace } from '../../features/dashboard/hotPlaces';
-import { useHotPlaceRows } from './useHotPlaces';
+import { useHotPlaces } from './useHotPlaces';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
   { icon: 'schedule', key: 'guide', label: '일정 가이드' },
@@ -189,7 +189,7 @@ export function HomePanel({
   const [hotKind, setHotKind] = useState<string>();
   // 오늘 일정이 있으면 추천 가이드는 접힌 한 줄로, 펼쳤을 때만 검색함
   const [hotExpanded, setHotExpanded] = useState(false);
-  const hotRows = useHotPlaceRows(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, bestOutingWindow, activityGuideRows.length === 0 || hotExpanded, todayDateLabel, hotKind);
+  const hotRows = useHotPlaces(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow, activityGuideRows.length === 0 || hotExpanded, todayDateLabel, hotKind);
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -279,7 +279,7 @@ export function HomePanel({
           onChangeHotKind={setHotKind}
           hotExpanded={hotExpanded}
           onToggleHot={() => setHotExpanded((value) => !value)}
-          onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, place.slot, isOutsidePlace(place), makeCalendarId(), outfitFallbackLocation)) : undefined}
+          onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, defaultPlaceSlot(todayDateLabel), isOutsidePlace(place), makeCalendarId(), outfitFallbackLocation)) : undefined}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}
         />
@@ -301,3 +301,10 @@ export function HomePanel({
     </View>
   );
 }
+
+// 추천 가이드에서 만드는 일정: 시간을 정해 주지 않고 보통 새 일정처럼 다음 정시부터 1시간(입력 창에서 고침)
+const defaultPlaceSlot = (today: string) => {
+  const { date, time } = nextWholeHourDateTime(today);
+  const hour = Number(time.slice(0, 2));
+  return { date, endTime: hour >= 23 ? '23:59' : `${String(hour + 1).padStart(2, '0')}:00`, time };
+};

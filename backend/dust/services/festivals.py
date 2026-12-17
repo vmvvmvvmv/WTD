@@ -1,6 +1,7 @@
 import html
 import logging
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -330,6 +331,8 @@ def _culture_detail(seq, key):
 
 SUMMARY_FETCH_LIMIT = 10
 SUMMARY_MAX_CHARS = 70
+# 한 줄 소개로 안 쓰는 문장: 주최·주관·문의 안내, 날짜로 시작하는 일정 안내(기간은 배너에 따로 나옴)
+_DRY_SENTENCE = re.compile(r"주최|주관|후원|문의|※|^\d{1,4}\s*[년월.]")
 
 
 def _summary(overview):
@@ -338,9 +341,15 @@ def _summary(overview):
     text = re.sub(r"\s+", " ", re.sub(r"\([^()]{1,20}\)", "", overview or "")).strip()
     if not text:
         return ""
-    match = re.match(r"(.+?[.!?。])(\s|$)", text)
-    sentence = match.group(1) if match else text
+    # 보기 좋은 첫 문장: 딱딱한 문장·한글이 절반도 안 되는 문장(영문 홍보 문구·날짜 나열)은 건너뜀, 없으면 소개 없음
+    sentences = [part.strip() for part in re.findall(r".+?(?:[.!?。](?=\s|$)|$)", unicodedata.normalize("NFKC", text)) if part.strip()]
+    sentence = next((part for part in sentences if not _DRY_SENTENCE.search(part) and _hangul_share(part) >= 0.5), "")
     return sentence if len(sentence) <= SUMMARY_MAX_CHARS else sentence[: SUMMARY_MAX_CHARS - 1].rstrip() + "…"
+
+
+def _hangul_share(text):
+    letters = [char for char in text if char.isalnum()]
+    return sum("가" <= char <= "힣" for char in letters) / len(letters) if letters else 0
 
 
 def attach_summaries(events, fetch_limit=SUMMARY_FETCH_LIMIT):

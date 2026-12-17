@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 
 import { getPlaceImage, searchNaverPlaces } from '../../api/dustEndpoints';
-import { firstOpenHour, type BestOutingWindow } from '../../features/dashboard/bestOutingWindow';
-import { hotPlaceKinds, hotPlaceLists, hotPlaceSlot, type HotPlaceSlot } from '../../features/dashboard/hotPlaces';
+import { hotPlaceKinds, hotPlaceLists } from '../../features/dashboard/hotPlaces';
 import { parseNaverPlaceItems, type NaverPlace } from '../../features/places/naverPlaces';
 import { haversineKm } from '../../utils/geo';
 
 export type HotPlace = NaverPlace & { distanceKm?: number; image?: string; review?: string };
 export type HotPlaceGroup = { kind: string; places: HotPlace[] };
 type Details = { image?: string; review?: string };
-export type HotPlaceRow = HotPlace & { slot: HotPlaceSlot; slotText: string };
 // 홈과 추천 탭이 같은 검색·사진을 두 번 부르지 않게 앱이 켜져 있는 동안 기억함(실패는 기억하지 않음)
 const searchCache = new Map<string, Promise<NaverPlace[]>>();
 const detailCache = new Map<string, Promise<Details>>();
@@ -65,11 +63,3 @@ export function useHotPlaces(area: { city?: string; lat?: number; lng?: number; 
   return groups.map((group) => ({ ...group, places: group.places.map((place) => ({ ...place, ...details[place.label] })) }));
 }
 
-// 장소마다 종류(음식점·바깥·실내)에 맞는 시간을 붙임(예: '오늘 19~21시'). 산책 좋은 시간이 있으면 바깥 명소 묶음.
-export function useHotPlaceRows(area: Parameters<typeof useHotPlaces>[0], best: BestOutingWindow | null, enabled: boolean, today: string, openKind?: string) {
-  const nowHour = firstOpenHour(new Date());
-  return useHotPlaces(area, !!best, enabled, today, openKind).map((group) => ({ ...group, places: group.places.map((place): HotPlaceRow => {
-    const slot = hotPlaceSlot(place, best, nowHour, today);
-    return { ...place, slot, slotText: `${slot.date === today ? '오늘' : '내일'} ${Number(slot.time.slice(0, 2))}~${Number(slot.endTime.slice(0, 2))}시` };
-  }) }));
-}

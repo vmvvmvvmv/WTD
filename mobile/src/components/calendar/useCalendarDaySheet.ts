@@ -2,47 +2,30 @@ import { useEffect, useState } from 'react';
 import { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-// 날짜 시트의 최소 높이. 작은 화면(16:9, 높이 640dp)에서도 달력 줄이 너무 납작해지지 않게 낮게 둡니다.
-const DAY_SHEET_HEIGHT = 240;
+// 카드 최대 높이의 하한(작은 화면에서도 일정 한두 개는 보이게)
+const DAY_CARD_MIN_HEIGHT = 300;
 const EASING = Easing.out(Easing.cubic);
 
-// 날짜 시트(아래에서 올라오는 그날 일정)의 열기·닫기·크게 보기 상태와 애니메이션.
-// - progress: 날짜를 고르면 시트가 올라오고 닫으면 내려갑니다.
-// - sizeProgress: 열린 시트를 크게/작게 바꿉니다.
-// 캘린더 높이와 시트 높이가 매 프레임 바뀌므로 Reanimated로 화면 스레드에서 돌려, JS가 바쁠 때도 끊기지 않게 합니다.
+// 날짜 창(그날 날씨·일정)을 달력 위에 떠 있는 카드로 보여 줍니다(삼성 캘린더처럼). 뒤는 어둡게, 달력은 그대로 둡니다.
+// progress: 날짜를 고르면 카드가 살짝 커지며 나타나고, 닫으면 흐려지며 사라집니다.
+// Reanimated로 화면 스레드에서 돌려 JS가 바쁠 때도 끊기지 않게 합니다.
 export function useCalendarDaySheet(panelHeight: number) {
   const reduceMotion = useReducedMotion();
   const [isOpen, setIsOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
   const [shouldRender, setShouldRender] = useState(false);
   const progress = useSharedValue(0);
-  const sizeProgress = useSharedValue(0);
 
-  // 화면의 절반쯤(최소 240, 최대 440). 비율이 작으면 큰 글씨·작은 화면 폰에서 일정 내용이 잘려서 0.5로 둡니다.
-  const compactHeight = Math.min(440, Math.max(DAY_SHEET_HEIGHT, Math.round(panelHeight * 0.5)), Math.max(0, panelHeight - 64));
-  const expandedHeight = Math.max(compactHeight, panelHeight - 48);
+  // 카드는 내용만큼 커지고 최대 화면의 3/4쯤(최대 620). 위치는 그 최대 크기 기준 가운데에 고정해, 날을 넘겨 높이가 바뀌어도 위끝이 움직이지 않게 합니다.
+  const height = Math.min(620, Math.max(DAY_CARD_MIN_HEIGHT, Math.round(panelHeight * 0.74)), Math.max(0, panelHeight - 32));
+  const top = Math.max(16, Math.round((panelHeight - height) / 2));
 
-  const close = () => {
-    setIsOpen(false);
-    setIsExpanded(false);
-    sizeProgress.value = 0;
-  };
-
-  const setExpanded = (expanded: boolean) => {
-    setIsExpanded(expanded);
-    sizeProgress.value = reduceMotion ? (expanded ? 1 : 0) : withTiming(expanded ? 1 : 0, { duration: 220, easing: EASING });
-  };
-
-  const finishClose = () => {
-    setShouldRender(false);
-    setIsExpanded(false);
-    sizeProgress.value = 0;
-  };
+  const close = () => setIsOpen(false);
+  const finishClose = () => setShouldRender(false);
 
   if (isOpen && !shouldRender) setShouldRender(true);
   useEffect(() => {
     if (isOpen) {
-      progress.value = reduceMotion ? 1 : withTiming(1, { duration: 220, easing: EASING });
+      progress.value = reduceMotion ? 1 : withTiming(1, { duration: 200, easing: EASING });
       return;
     }
     if (reduceMotion) {
@@ -51,21 +34,17 @@ export function useCalendarDaySheet(panelHeight: number) {
       finishClose();
       return;
     }
-    progress.value = withTiming(0, { duration: 180, easing: EASING }, (finished) => {
+    progress.value = withTiming(0, { duration: 160, easing: EASING }, (finished) => {
       if (finished) scheduleOnRN(finishClose);
     });
-    // finishClose는 setState만 부르므로 의존성에서 뺍니다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, progress, reduceMotion]);
 
-  // 캘린더가 시트 높이만큼 위로 줄어들고, 시트는 그만큼 아래에서 올라옵니다.
-  const stageStyle = useAnimatedStyle(() => {
-    const height = compactHeight + (expandedHeight - compactHeight) * sizeProgress.value;
-    return { bottom: progress.value * height };
-  });
-  const sheetStyle = useAnimatedStyle(() => {
-    const height = compactHeight + (expandedHeight - compactHeight) * sizeProgress.value;
-    return { height, maxHeight: height, transform: [{ translateY: (1 - progress.value) * height }] };
-  });
-  return { close, isExpanded, isOpen, setExpanded, setIsOpen, sheetStyle, shouldRender, stageStyle };
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const sheetStyle = useAnimatedStyle(() => ({
+    maxHeight: height,
+    opacity: progress.value,
+    top,
+    transform: [{ scale: 0.96 + 0.04 * progress.value }],
+  }));
+  return { backdropStyle, close, isOpen, setIsOpen, sheetStyle, shouldRender };
 }

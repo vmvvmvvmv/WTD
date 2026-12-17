@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { hotPlaceEvent, hotPlaceKinds, hotPlaceLists, hotPlaceSlot, isOutsidePlace, placeArea } = await import('./hotPlaces.ts');
+const { hotPlaceEvent, hotPlaceKinds, hotPlaceLists, isOutsidePlace, placeArea } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
@@ -43,23 +43,13 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   assert.deepEqual(labels(hotPlaceLists([[], [meal], [{ ...meal, label: '횟집2' }, cafe, at('송도공원')]], near)), [[], ['진양호횟집'], ['바다카페', '송도공원']]);
 });
 
-test('시간은 장소 종류에 맞춘다: 음식점은 끼니, 바깥은 산책 시간(9시부터), 나머지는 오후', () => {
-  const day = '2026-12-17';
+test('바깥 명소만 바깥 일정(음식점·실내는 아님)', () => {
   const food = { category: '음식점>조개요리', label: '조개대표' };
   const beach = { category: '여행,명소>해수욕장,해변', label: '광안리' };
   const aqua = { category: '여행,명소>아쿠아리움', label: '씨라이프' };
-  const slot = (time, endTime, date = day) => ({ date, endTime, time });
-  assert.deepEqual(hotPlaceSlot(food, { endHour: 8, startHour: 6 }, 3, day), slot('12:00', '14:00'));
-  assert.deepEqual(hotPlaceSlot(food, null, 15, day), slot('18:00', '20:00'));
-  assert.deepEqual(hotPlaceSlot(food, null, 19, '2026-12-31'), slot('12:00', '14:00', '2027-01-01'));
-  assert.deepEqual(hotPlaceSlot(beach, { endHour: 8, startHour: 6 }, 3, day).date, day);
-  assert.deepEqual(hotPlaceSlot(beach, { endHour: 12, startHour: 6 }, 3, day), slot('09:00', '12:00'));
-  assert.deepEqual(hotPlaceSlot(beach, { endHour: 8, startHour: 6 }, 3, day), slot('14:00', '16:00'));
-  assert.deepEqual(hotPlaceSlot(aqua, { endHour: 12, startHour: 6 }, 3, day), slot('14:00', '16:00'));
-  assert.deepEqual(hotPlaceSlot(aqua, null, 16, day), slot('16:00', '18:00'));
-  assert.deepEqual(hotPlaceSlot(aqua, null, 22, '2026-12-31'), slot('14:00', '16:00', '2027-01-01'));
   assert.equal(isOutsidePlace(beach), true);
   assert.equal(isOutsidePlace(aqua), false);
+  assert.equal(isOutsidePlace(food), false);
 });
 
 test('일정에는 장소 이름·좌표·실내외가 들어간다', () => {
@@ -107,4 +97,7 @@ test('일정 추천 자동 테마', async () => {
   assert.equal(inFestivalTheme('연말·크리스마스', ev('크리스마스 빌리지 부산', 'x', 'y'), 'x'), true);
   assert.equal(inFestivalTheme('빛축제', ev('온천천 빛축제', 'x', 'y'), 'x'), true);
   assert.equal(inFestivalTheme('빛축제', ev('알아차림 : 마음공부', 'x', 'y', '전시'), 'x'), false);
+  assert.equal(inFestivalTheme('빛축제', ev('빛의 화가 모네', 'x', 'y', '전시'), 'x'), false);
+  assert.equal(inFestivalTheme('빛축제', ev('겨울밤 트리오 축제', 'x', 'y', '축제'), 'x'), false);
+  assert.equal(inFestivalTheme('빛축제', ev('광복로 겨울빛 트리축제', 'x', 'y', '축제'), 'x'), true);
 });

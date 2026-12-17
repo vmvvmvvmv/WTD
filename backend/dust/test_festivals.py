@@ -79,6 +79,9 @@ class FestivalTests(SimpleTestCase):
         self.assertEqual(_summary("온천천이 빛으로 물든다.  둘째 문장."), "온천천이 빛으로 물든다.")
         self.assertEqual(_summary(""), "")
         self.assertEqual(_summary("해운대구(구청장 김성수)는 빛축제를 연다."), "해운대구는 빛축제를 연다.")
+        # 딱딱한 첫 문장(날짜 안내·주최 안내)은 건너뛰고, 영문·숫자뿐인 홍보 문구는 소개로 안 씀
+        self.assertEqual(_summary("12월 4일부터 영화의전당에서 열린다. 부산시가 주최한다. 산타 마을이 열린다."), "산타 마을이 열린다.")
+        self.assertEqual(_summary("𝙍𝙊𝙎𝘼 𝙇𝙀𝙀 | Touch Me More 2026.12.4 – 12.26 OPENING"), "")
         long = "가" * 100
         self.assertEqual(len(_summary(long)), 70)
         self.assertTrue(_summary(long).endswith("…"))

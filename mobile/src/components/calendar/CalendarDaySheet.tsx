@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
 import Reanimated, {
   cancelAnimation,
   FadeIn,
@@ -28,7 +28,7 @@ import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import type { CalendarEvent } from '../../types/calendar';
 import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
-import { eventDateLabel, eventRangeLength, formatDateDisplay, formatSelectedDateTitle } from './calendarUtils';
+import { daysUntil, eventDateLabel, eventRangeLength, formatDateDisplay, formatSelectedDateTitle } from './calendarUtils';
 import { isPastEvent, type CalendarRiskResult, type RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
@@ -53,6 +53,8 @@ type Props = {
   // 비를 피하는 시간 제안이 있으면 그 시간으로 옮기는 버튼을 보여 줍니다.
   onMoveEvent?: (event: CalendarEvent, suggestion: RainFreeSuggestion) => void;
   onExpandStateChange?: (expanded: boolean) => void;
+  // 좌우로 밀어 다른 날로
+  onSwipeDate?: (direction: -1 | 1) => void;
   onRemoveEvent: (event: CalendarEvent) => void;
   outfitEnabled: boolean;
   outfitFallbackLocation?: OutfitFallbackLocation;
@@ -170,6 +172,7 @@ export function CalendarDaySheet({
   onExpandStateChange,
   onMoveEvent,
   onRemoveEvent,
+  onSwipeDate,
   outfitEnabled,
   outfitFallbackLocation,
   outfitFigure,
@@ -186,7 +189,7 @@ export function CalendarDaySheet({
   const { width } = useWindowDimensions();
   const isCompact = width < 430;
   const holidays = useHolidayNames(Number(selectedDate.slice(0, 4)));
-  const dragHandlers = useCalendarDaySheetDrag({ isExpanded, onDismiss, onExpandStateChange });
+  const dragHandlers = useCalendarDaySheetDrag({ isExpanded, onDismiss, onExpandStateChange, onSwipeDate });
   // 옷차림 카드는 기본으로 접어 두고, 펼친 일정만 추천을 불러옵니다(일정마다 요청이 가지 않게).
   const [openOutfitIds, setOpenOutfitIds] = useState<string[]>([]);
   const toggleOutfit = (eventId: string) => {
@@ -199,8 +202,8 @@ export function CalendarDaySheet({
   };
 
   return (
-    <Reanimated.View style={[styles.calendarDaySheet, style]}>
-      <View style={styles.calendarDaySheetDragArea} {...dragHandlers}>
+    <Reanimated.View style={[styles.calendarDaySheet, style]} {...dragHandlers}>
+      <View style={styles.calendarDaySheetDragArea}>
         <View style={styles.calendarSelectionHandle} />
       </View>
       <View style={[styles.calendarSelectionTopRow, isCompact && styles.calendarSelectionTopRowCompact]}>
@@ -322,6 +325,8 @@ export function CalendarDaySheet({
                 </View>
                 <View style={[styles.calendarEventActions, isCompact && styles.calendarEventActionsCompact]}>
                   <View style={styles.calendarBadgeStack}>
+                    {/* 앞으로 남은 날(삼성 캘린더 '7일 남음'처럼) */}
+                    {daysUntil(todayDateLabel, event.date) > 0 && <Text style={[styles.calendarGuideBadge, { backgroundColor: bauhausColors.blueSoft, color: bauhausColors.blue }]}>{daysUntil(todayDateLabel, event.date) === 1 ? '내일' : `${daysUntil(todayDateLabel, event.date)}일 남음`}</Text>}
                     {eventRangeLength(event) > 1 && <Text style={[styles.calendarGuideBadge, { backgroundColor: bauhausColors.blueSoft, color: bauhausColors.blue }]}>{`${eventRangeLength(event)}${TEXT.day}`}</Text>}
                     <Text style={[styles.calendarGuideBadge, { backgroundColor: `${tone}14`, color: tone }]}>{risk?.badge ?? impactLabel(event)}</Text>
                   </View>
@@ -354,6 +359,16 @@ export function CalendarDaySheet({
                   </Text>
                 </Pressable>
               )}
+              {/* 휴대폰 기본 공유창(카톡 등): 제목·날짜·시간·장소 */}
+              <Pressable
+                accessibilityLabel={`${event.title} 친구에게 보내기`}
+                accessibilityRole="button"
+                onPress={() => Share.share({ message: [event.title, `${formatDateDisplay(event.date)} ${event.time}${event.endTime ? `~${event.endTime}` : ''}`, eventLocationName(event)].filter(Boolean).join('\n') }).catch(() => {})}
+                style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
+              >
+                <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>친구에게 보내기</Text>
+                <DoodleIcon name="chevron-forward" size={13} />
+              </Pressable>
               {/* 이미 끝난 일정엔 옷차림이 소용없어 숨긴다 */}
               {outfitEnabled && !isPastEvent(event, todayDateLabel) && (
                 <Pressable
