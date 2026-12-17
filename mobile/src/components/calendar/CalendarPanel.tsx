@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Animated, BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Dimensions, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import type { ViewInstance } from 'react-native';
+import { useKeyboardHeight } from '../shared/BottomToast';
 import Reanimated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { styles } from '../../styles/appStyles';
@@ -12,7 +14,7 @@ import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../
 import { CalendarAgendaList } from './CalendarAgendaList';
 import { CalendarDaySheet } from './CalendarDaySheet';
 import { CalendarEventEditor } from './CalendarEventEditor';
-import { CalendarMemoSheet } from './CalendarMemoSheet';
+import { CalendarMemoSheet, errorMessage as memoErrorMessage } from './CalendarMemoSheet';
 import { CalendarMonthGrid } from './CalendarMonthGrid';
 import { CalendarTimeline } from './CalendarTimeline';
 import { CalendarViewTabs } from './CalendarViewTabs';
@@ -24,6 +26,10 @@ import { addDays, buildMonthCells, buildWeekCells, dayLabel, eventTone, isDateIn
 import { dailyPrecipitationIndicator, dailyWeatherByDate as buildDailyWeatherByDate, topWeatherRiskForDate, weatherRiskIndicators, type CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { recentLocationCandidates } from './calendarLocation';
 import { confirmCalendarEventRemoval } from './confirmCalendarEventRemoval';
+import { isRepeatMemo, memoEventToCalendarEvent, memoWithDate } from './calendarMemo';
+import { postMemoEvents } from '../../api/dustEndpoints';
+import { loadDeviceId } from '../../storage/appStorage';
+import { calendarDefaultLead } from '../../features/calendar/calendarDefaultLead';
 import { useCalendarDaySheet } from './useCalendarDaySheet';
 import { useCalendarEventDraft } from './useCalendarEventDraft';
 import { useCalendarNavigation, VIEW_MODES } from './useCalendarNavigation';
@@ -103,7 +109,15 @@ export function CalendarPanel({
   const windowSize = useWindowDimensions();
   const draft = useCalendarEventDraft(todayDateLabel, defaultLocation);
   const [panelHeight, setPanelHeight] = useState(windowSize.height);
-  const sheet = useCalendarDaySheet(panelHeight);
+  // 화면을 끝까지 쓰는 설정(edge-to-edge)이라 키보드가 올라와도 화면이 줄지 않습니다.
+  // 키보드가 있으면 날짜 카드를 패널 위끝~키보드 윗선 사이에 맞춰 줄여, 맨 아래 빠른 추가 줄이 가려지지 않게 합니다.
+  const panelRef = useRef<ViewInstance>(null);
+  const [panelTop, setPanelTop] = useState(0);
+  const keyboardHeight = useKeyboardHeight();
+  const visiblePanelHeight = keyboardHeight > 0
+    ? Math.min(panelHeight, Dimensions.get('screen').height - keyboardHeight - panelTop - 8)
+    : panelHeight;
+  const sheet = useCalendarDaySheet(visiblePanelHeight);
   const [isMemoOpen, setIsMemoOpen] = useState(false);
   // Android 뒤로가기: 날짜 시트가 열려 있으면 닫고, 닫혀 있으면 앱 쪽 처리(홈으로)로 넘깁니다.
   const { isOpen: isSheetOpen, setIsOpen: setSheetOpen } = sheet;
@@ -273,6 +287,23 @@ export function CalendarPanel({
     setSelectedDate(date);
     draft.openEditor(date);
   };
+  // 날짜 카드 맨 아래 한 줄: 서버가 읽은 일정으로 일정 창을 채워 엽니다(저장은 사람이). 실패하면 카드에 보일 문구를 돌려줍니다.
+  // shortcut: 한 줄에 일정이 여럿이면 첫 일정만 엽니다, 여럿을 원하면 'AI로 입력'을 쓰게 안내할 때 바꾸기.
+  const quickAddOnDate = async (text: string) => {
+    if (isRepeatMemo(text)) return '반복 일정은 + 일정 추가에서 반복을 골라 주세요.';
+    const date = selectedDate;
+    const memo = memoWithDate(text, date);
+    try {
+      const response = await postMemoEvents({ deviceId: await loadDeviceId(), text: memo.text });
+      const first = Array.isArray(response.events) ? response.events[0] : undefined;
+      if (!first) return '일정을 찾지 못했어요. 시간과 할 일을 함께 적어 주세요.';
+      const event = memoEventToCalendarEvent(first, calendarDefaultLead());
+      draft.openEditorWithValues(memo.datePinned ? { ...event, date, endDate: event.endDate === event.date ? date : event.endDate } : event);
+      return undefined;
+    } catch (error) {
+      return memoErrorMessage(error).replace('\n', ' ');
+    }
+  };
   const openAiFromEditor = () => {
     draft.closeEditor();
     // 두 창(Modal)이 동시에 바뀌면 안드로이드에서 새 창이 안 뜰 수 있어 닫힌 뒤에 엽니다.
@@ -399,7 +430,14 @@ export function CalendarPanel({
   };
 
   return (
-    <View onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)} style={styles.calendarPanel}>
+    <View
+      onLayout={(event) => {
+        setPanelHeight(event.nativeEvent.layout.height);
+        panelRef.current?.measureInWindow((_x, y) => setPanelTop(y));
+      }}
+      ref={panelRef}
+      style={styles.calendarPanel}
+    >
       <View style={styles.calendarFullStage}>
         <CalendarViewTabs onChange={changeViewMode} tabs={VIEW_MODES} themeColor={themeColor} value={viewMode} />
         <Animated.View style={[styles.calendarViewStage, viewAnimatedStyle]}>
@@ -484,6 +522,7 @@ export function CalendarPanel({
         <CalendarDaySheet
           events={selectedEvents}
           onAddEvent={() => openAddForDate(selectedDate)}
+          onQuickAdd={quickAddOnDate}
           onDismiss={() => sheet.setIsOpen(false)}
           onEditEvent={editEvent}
           onSwipeDate={(direction) => showDate(addDays(selectedDate, direction))}

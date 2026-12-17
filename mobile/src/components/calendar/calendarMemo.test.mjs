@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { isRepeatMemo, memoEventToCalendarEvent, memoSuggestions, withMemoHistory } = await import('./calendarMemo.ts');
+const { isRepeatMemo, memoEventToCalendarEvent, memoSuggestions, memoWithDate, withMemoHistory } = await import('./calendarMemo.ts');
 const base = { activity_type: 'indoor', date: '2026-10-25', end_date: '2026-10-25', end_time: '16:00', place: null, place_text: '', time: '15:00', title: '친구 만남' };
 
 test('메모 일정은 찾은 장소의 좌표를 붙이고, 못 찾으면 이름만 남긴다', () => {
@@ -59,5 +59,13 @@ test('반복 일정 메모는 알아보고, 한 번짜리는 그대로 둔다', 
   }
   for (const text of ['내일 3시 친구 약속', '다음 주 월요일 2시 회의', '매운탕 먹기 토요일 6시', '이번 달 25일 3시 미용실', '매일유업 면접 내일 10시', '매월드 공연 토요일 3시', '매주하는 거 아님 내일 2시 회의']) {
     assert.equal(isRepeatMemo(text), false, text);
+  }
+});
+
+test('날짜 카드 빠른 추가: 날짜가 없으면 카드 날짜를 붙이고, 적었으면 그대로', () => {
+  assert.deepEqual(memoWithDate(' 오후 3시 등산 ', '2026-12-20'), { datePinned: true, text: '12월 20일 오후 3시 등산' });
+  assert.deepEqual(memoWithDate('3시 카페', '2027-01-05'), { datePinned: true, text: '1월 5일 3시 카페' });
+  for (const text of ['내일 3시 친구 약속', '토요일 7시 러닝', '다음 주 월요일 2시 회의', '12월 24일 6시 파티', '25일 산책', '1/3 2시 치과']) {
+    assert.deepEqual(memoWithDate(text, '2026-12-20'), { datePinned: false, text }, text);
   }
 });
