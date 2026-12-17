@@ -8,10 +8,12 @@ import { styles } from '../../styles/appStyles';
 import { bauhausColors } from '../../theme/bauhaus';
 import type { CalendarEvent } from '../../types/calendar';
 import { isMultiDayEvent } from './calendarTimelineLayout';
-import { parseDateParts, weekdayLabels } from './calendarUtils';
+import { addDays, parseDateParts, weekdayLabels } from './calendarUtils';
 import { COPY } from '../../constants/copy';
 import type { ScrollViewInstance } from 'react-native';
 import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
+import { WeatherIcon } from '../shared/WeatherIcon';
+import type { CalendarDailyWeather } from './calendarWeatherRisk';
 
 type Props = {
   events: CalendarEvent[];
@@ -20,6 +22,9 @@ type Props = {
   onAddForDate?: (date: string) => void;
   onSelectDate: (date: string) => void;
   todayDateLabel: string;
+  // 날짜 줄 옆 날씨(예보가 있는 날만): 아이콘 종류와 '맑음 5°'
+  dailyWeatherByDate?: Record<string, CalendarDailyWeather | undefined>;
+  weatherTextOn?: (date: string) => string | undefined;
 };
 
 function sectionTitle(date: string, todayDateLabel: string) {
@@ -38,13 +43,18 @@ function timeText(event: CalendarEvent) {
 }
 
 // 삼성 캘린더 '일정' 보기처럼 모든 일정을 날짜별로 나열하고, 오늘 위치에서 엽니다(위로 올리면 지난 일정).
-export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelectDate, todayDateLabel }: Props) {
+export function CalendarAgendaList({ dailyWeatherByDate, events, getEventTone, onAddForDate, onSelectDate, todayDateLabel, weatherTextOn }: Props) {
   const holidays = useHolidayNames(Number(todayDateLabel.slice(0, 4)));
+  // 연말이면 내년 1월 공휴일도(같은 저장소에 함께 담김)
+  useHolidayNames(Number(todayDateLabel.slice(0, 4)) + 1);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const hasScrolledRef = useRef(false);
 
   const sections = useMemo(() => {
     const byDate = new Map<string, CalendarEvent[]>([[todayDateLabel, []]]);
+    // 삼성 캘린더처럼 일정이 없어도 앞으로 두 달 안 공휴일은 날짜 줄로 보임
+    const until = addDays(todayDateLabel, 60);
+    Object.keys(holidays).filter((date) => date > todayDateLabel && date <= until).forEach((date) => byDate.set(date, []));
     events.forEach((event) => {
       // 오늘 진행 중인 여러 날 일정은 오늘 칸에 둡니다.
       const isOngoing = event.date < todayDateLabel && (event.endDate ?? event.date) >= todayDateLabel;
@@ -52,7 +62,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
       byDate.set(date, [...(byDate.get(date) ?? []), event]);
     });
     return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [events, todayDateLabel]);
+  }, [events, holidays, todayDateLabel]);
 
   const todayIndex = sections.findIndex(([date]) => date === todayDateLabel);
 
@@ -76,6 +86,12 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
               <Text style={[styles.calendarAgendaHeaderText, isToday && styles.calendarAgendaHeaderToday]}>{sectionTitle(date, todayDateLabel)}</Text>
               {!!holidays[date] && <Text style={[styles.calendarAgendaHeaderText, styles.calendarHolidayText]}>{holidays[date]}</Text>}
               {isToday && <Text style={styles.calendarAgendaTodayTag}>오늘</Text>}
+              {!!weatherTextOn?.(date) && (
+                <View style={styles.calendarAgendaWeather}>
+                  {!!dailyWeatherByDate?.[date] && <WeatherIcon kind={dailyWeatherByDate[date]!.kind} size={14} />}
+                  <Text style={styles.calendarAgendaWeatherText}>{weatherTextOn(date)}</Text>
+                </View>
+              )}
               {/* 날마다 같은 '+'(목록이 복잡해지지 않게, 오늘은 '오늘' 표시로 구별). */}
               {!!onAddForDate && (
                 <Pressable
@@ -89,7 +105,7 @@ export function CalendarAgendaList({ events, getEventTone, onAddForDate, onSelec
                 </Pressable>
               )}
             </View>
-            {!dayEvents.length && <Text style={styles.calendarAgendaEmptyText}>{COPY.noEventsToday}</Text>}
+            {isToday && !dayEvents.length && <Text style={styles.calendarAgendaEmptyText}>{COPY.noEventsToday}</Text>}
             {dayEvents.map((event) => {
               const tone = event.sensitive ? bauhausColors.amber : getEventTone(event);
               return (

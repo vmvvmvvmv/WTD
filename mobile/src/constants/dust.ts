@@ -24,6 +24,8 @@ export const MEMO_HISTORY_STORAGE_KEY = 'dust.memo-history';
 export const HOME_TODAY_OPEN_STORAGE_KEY = 'dust.home-today-open';
 // AI 친구 토두 설정 {show, quiet}(JSON).
 export const TODU_PREFS_STORAGE_KEY = 'dust.todu-prefs';
+// 일정 추천에서 찜한 행사(목록 자료 그대로, JSON 배열).
+export const FESTIVAL_STARS_STORAGE_KEY = 'dust.festival-stars';
 export const TODU_BOND_STORAGE_KEY = 'dust.todu-bond';
 export const TODU_MEMORY_STORAGE_KEY = 'dust.todu-memory';
 export const NEWS_CACHE_STORAGE_KEY = 'dust.news-cache';

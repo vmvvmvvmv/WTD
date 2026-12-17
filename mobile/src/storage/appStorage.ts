@@ -17,6 +17,7 @@ import {
   TODU_MEMORY_STORAGE_KEY,
   NEWS_CACHE_STORAGE_KEY,
   TODU_PREFS_STORAGE_KEY,
+  FESTIVAL_STARS_STORAGE_KEY,
   CALENDAR_DEFAULT_LEAD_STORAGE_KEY,
   FAVORITE_REGIONS_STORAGE_KEY,
   HOLIDAYS_STORAGE_KEY,
@@ -32,6 +33,7 @@ import {
   WIDGET_MONTH_STORAGE_KEY,
   WIDGET_SNAPSHOT_STORAGE_KEY,
 } from '../constants/dust';
+import type { FestivalItem } from '../api/dustEndpoints';
 import type { CalendarEvent } from '../types/calendar';
 import type { StationDustItem } from '../types/dust';
 import type { OutfitSettings } from '../types/outfit';
@@ -194,6 +196,20 @@ export async function loadToduPrefs(): Promise<{ quiet: boolean; show: boolean }
 
 export function saveToduPrefs(prefs: { quiet: boolean; show: boolean }) {
   return saveString(TODU_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+}
+
+// 일정 추천 찜: 목록에서 받은 행사 자료 그대로(시·도를 바꾸거나 목록에서 빠져도 보이게). 깨진 값은 빈 목록
+export async function loadFestivalStars(): Promise<FestivalItem[]> {
+  try {
+    const parsed: unknown = JSON.parse((await safeGet(FESTIVAL_STARS_STORAGE_KEY)) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === 'string' && typeof item.title === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFestivalStars(items: FestivalItem[]) {
+  return saveString(FESTIVAL_STARS_STORAGE_KEY, JSON.stringify(items));
 }
 
 // 토두와 친한 정도(features/todu/toduBond)

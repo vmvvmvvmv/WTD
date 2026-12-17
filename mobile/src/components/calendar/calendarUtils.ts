@@ -230,3 +230,19 @@ export function eventTone(event: CalendarEvent) {
   if (event.activityType === 'transit') return '#2f80ed';
   return '#687180';
 }
+
+// 새 일정의 기본 시작: 오늘이면 다음 정시, 다른 날은 오전 9시.
+// 밤(다음 정시가 23시 이후·자정 넘김)에는 내일 오전 9시, 새벽(7시 전)에는 오늘 오전 9시(밤 11시에 0시 일정이 잡히던 것)
+export function nextWholeHourDateTime(selectedDate: string, now = new Date()) {
+  const todayDate = formatDate(now.getFullYear(), now.getMonth(), now.getDate());
+  if (selectedDate !== todayDate) return { date: selectedDate, time: '09:00' };
+  const hour = now.getHours() + (now.getMinutes() > 0 || now.getSeconds() > 0 || now.getMilliseconds() > 0 ? 1 : 0);
+  if (hour >= 23) return { date: addDays(todayDate, 1), time: '09:00' };
+  if (hour < 7) return { date: todayDate, time: '09:00' };
+  return { date: todayDate, time: `${String(hour).padStart(2, '0')}:00` };
+}
+
+// from에서 to까지 며칠(같은 날 0, 지난 날은 음수). 날짜 글자 'YYYY-MM-DD'끼리
+export function daysUntil(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+}

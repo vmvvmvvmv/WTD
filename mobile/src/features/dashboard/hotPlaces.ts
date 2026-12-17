@@ -2,7 +2,6 @@ import type { CalendarEvent } from '../../types/calendar';
 import { haversineKm } from '../../utils/geo';
 import { addDays } from '../../components/calendar/calendarUtils';
 import type { NaverPlace } from '../places/naverPlaces';
-import type { BestOutingWindow } from './bestOutingWindow';
 
 // 일정이 없는 날 홈 '추천 가이드': 설정 동네만이 아니라 그 시 전체에서 놀 만한 곳(네이버 리뷰 많은 순)을 날씨에 맞게 골라 추천합니다.
 // 바깥이 좋은 시간이 있으면 바깥 묶음, 없으면(비·미세먼지) 실내 묶음. 묶음은 '놀 곳·먹을 곳·둘러볼 곳' 셋이고,
@@ -35,30 +34,11 @@ export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat
 }
 
 export type HotPlaceSlot = { date: string; endTime: string; time: string };
-const hh = (hour: number) => (hour >= 24 ? '23:59' : `${String(hour).padStart(2, '0')}:00`);
 
 const FOOD = /음식|식당|한식|양식|중식|일식|요리|고기|구이|분식|레스토랑|뷔페|주점|술집|국밥|횟집|초밥|국수|냉면|생선회|장어|피자|김밥|닭갈비|밀면|백반|가정식/;
 const OUTSIDE = /공원|해수욕장|해변|등산|테마파크|놀이공원|유원지|수목원|둘레길|해안|전망대/;
 export const isFoodPlace = (place: NaverPlace) => FOOD.test(place.category ?? '');
 export const isOutsidePlace = (place: NaverPlace) => !isFoodPlace(place) && OUTSIDE.test(place.category ?? '');
-const slotAt = (date: string, start: number): HotPlaceSlot => ({ date, endTime: hh(start + 2), time: hh(start) });
-
-// 일정으로 넣을 때 시간은 장소 종류에 맞춤.
-// 음식점: 다음 끼니(점심 12~14시, 저녁 18~20시, 지나면 내일 점심). 공원·해변: 산책 좋은 시간(9시 전이면 9시부터).
-// 나머지(카페·실내·산책 시간 없는 바깥): 오후 2시부터, 지났으면 지금부터 2시간, 저녁 9시 넘으면 내일 오후 2~4시.
-export function hotPlaceSlot(place: NaverPlace, best: BestOutingWindow | null, nowHour: number, today: string): HotPlaceSlot {
-  if (isFoodPlace(place)) {
-    if (nowHour <= 12) return slotAt(today, 12);
-    return nowHour <= 18 ? slotAt(today, 18) : slotAt(addDays(today, 1), 12);
-  }
-  if (isOutsidePlace(place) && best) {
-    const start = Math.max(best.startHour, 9);
-    if (start < best.endHour) return { date: today, endTime: hh(best.endHour), time: hh(start) };
-  }
-  const start = Math.max(nowHour, 14);
-  return start <= 20 ? slotAt(today, start) : slotAt(addDays(today, 1), 14);
-}
-
 // 주소 '부산광역시 중구 민주공원길 19' → { city: '부산', region: '중구' } (일정의 'OO 기준' 지역). 주소가 없으면 undefined.
 export function placeArea(address?: string) {
   const [city, region] = (address ?? '').split(/\s+/);
@@ -103,7 +83,8 @@ export function inFestivalTheme(theme: string, item: FestivalLike, today: string
   }
   if (theme === '비 와도 OK') return item.kind === '공연' || item.kind === '전시';
   if (theme === '연말·크리스마스') return /크리스마스|성탄|연말|송년|카운트다운|새해|해넘이|해맞이|산타|캐롤/i.test(item.title);
-  if (theme === '빛축제') return /빛|루미나|일루미|트리|야경|불꽃/.test(item.title);
+  // 공연·전시는 빼고('빛의 화가' 전시, '피아노 트리오' 공연 등), 트리오는 트리가 아님
+  if (theme === '빛축제') return item.kind !== '공연' && item.kind !== '전시' && /빛|루미나|일루미|트리(?!오)|야경|불꽃/.test(item.title);
   return true;
 }
 

@@ -15,6 +15,7 @@ import { parseDateParts, weekdayLabels } from './calendarUtils';
 import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
+import { WeatherIcon } from '../shared/WeatherIcon';
 import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
 
 const HOUR_HEIGHT = 56;
@@ -41,6 +42,8 @@ type Props = {
   transitionDirection: number;
   weatherRiskByDate?: Record<string, CalendarWeatherRiskIndicator | undefined>;
   dailyWeatherByDate?: Record<string, CalendarDailyWeather | undefined>;
+  // 일 화면 맨 위 '맑음 5°'(예보가 있는 날만)
+  weatherTextOn?: (date: string) => string | undefined;
 };
 
 function nowMinute() {
@@ -64,6 +67,7 @@ export function CalendarTimeline({
   transitionDirection,
   weatherRiskByDate,
   dailyWeatherByDate,
+  weatherTextOn,
 }: Props) {
   const isWeek = dates.length > 1;
   const { animatedStyle, swipeHandlers } = useCalendarSlide(title, transitionDirection, onMove);
@@ -85,12 +89,11 @@ export function CalendarTimeline({
     [dates, events],
   );
 
-  // 오늘이면 지금 1시간 전, 아니면 그 기간 첫 일정 1시간 전(없으면 아침 7시)부터 보이게.
+  // 그 기간 첫 일정 1시간 전부터 보이게(지금 시각으로 내리면 아침 일정이 위로 숨음). 일정이 없으면 오늘은 지금 1시간 전, 다른 날은 아침 7시.
   const firstEventMinute = Math.min(...dates.flatMap((date) => blocksByDate[date].map((block) => block.startMinute)));
   useEffect(() => {
-    const startHour = dates.includes(todayDateLabel)
-      ? Math.floor(nowMinute() / 60) - 1
-      : Number.isFinite(firstEventMinute) ? Math.floor(firstEventMinute / 60) - 1 : 7;
+    const startHour = Number.isFinite(firstEventMinute) ? Math.floor(firstEventMinute / 60) - 1
+      : dates.includes(todayDateLabel) ? Math.floor(nowMinute() / 60) - 1 : 7;
     const timer = setTimeout(() => scrollRef.current?.scrollTo({ animated: false, y: Math.max(0, startHour) * HOUR_HEIGHT }), 0);
     return () => clearTimeout(timer);
     // 기간이 바뀔 때만 다시 맞춥니다.
@@ -134,7 +137,16 @@ export function CalendarTimeline({
             </View>
           </>
         ) : (
-          (allDayItems[dates[0]] ?? []).some(Boolean) && (
+          <>
+          {/* 일 화면 맨 위: 그날 날씨·공휴일 한 줄(빈 시간표만 보이지 않게) */}
+          {(!!weatherTextOn?.(dates[0]) || !!holidays[dates[0]]) && (
+            <View style={styles.calendarTimelineDaySummary}>
+              {!!weatherTextOn?.(dates[0]) && !!dailyWeatherByDate?.[dates[0]] && <WeatherIcon kind={dailyWeatherByDate[dates[0]]!.kind} size={16} />}
+              {!!weatherTextOn?.(dates[0]) && <Text style={styles.calendarAgendaWeatherText}>{weatherTextOn(dates[0])}</Text>}
+              {!!holidays[dates[0]] && <Text style={[styles.calendarAgendaWeatherText, styles.calendarHolidayText]}>{holidays[dates[0]]}</Text>}
+            </View>
+          )}
+          {(allDayItems[dates[0]] ?? []).some(Boolean) && (
             <View style={styles.calendarTimelineAllDay}>
               {(allDayItems[dates[0]] ?? []).filter((event): event is CalendarEvent => !!event).map((event) => (
                 <Pressable
@@ -147,7 +159,8 @@ export function CalendarTimeline({
                 </Pressable>
               ))}
             </View>
-          )
+          )}
+          </>
         )}
 
         <ScrollView contentContainerStyle={{ paddingBottom: ADD_BUTTON_CLEARANCE }} onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll} ref={scrollRef} scrollEventThrottle={16} showsVerticalScrollIndicator={false} style={styles.calendarTimelineScroll}>

@@ -30,6 +30,7 @@ const appStyles = StyleSheet.create({
   festivalBannerBadge: { alignSelf: 'flex-start', color: '#FFFFFF', fontSize: 11, fontWeight: '800', opacity: 0.9 },
   festivalBannerTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '800' },
   festivalBannerMetaRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  festivalBannerNoImage: { alignItems: 'center', left: 0, position: 'absolute', right: 0, top: 30 },
   festivalBannerSummary: { color: 'rgba(255,255,255,0.92)', fontSize: 13, fontWeight: '500', marginBottom: 2 },
   festivalBannerMeta: { color: 'rgba(255,255,255,0.86)', flex: 1, fontSize: 13, fontWeight: '600' },
   festivalEmpty: { color: textColors.muted, fontSize: 13, paddingVertical: 24, textAlign: 'center' },
@@ -53,6 +54,7 @@ const appStyles = StyleSheet.create({
   festivalRegionRow: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 5, minHeight: 40 },
   festivalRegionText: { fontSize: 14, fontWeight: '700' },
   festivalRegionPanel: { gap: 6, marginBottom: 8 },
+  festivalFilterLabel: { color: textColors.muted, fontSize: 12, fontWeight: '600', marginBottom: 6 },
   festivalRegionLabel: { color: textColors.muted, fontSize: 12, fontWeight: '600', marginTop: 4 },
   festivalChipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   festivalRainHint: { color: textColors.secondary, fontSize: 13, fontWeight: '600', marginBottom: 8 },
@@ -66,6 +68,9 @@ const appStyles = StyleSheet.create({
   festivalDayCheck: { alignItems: 'center', width: 20 },
   festivalThemeScroll: { marginBottom: 8, marginHorizontal: -20 },
   festivalThemeRow: { gap: 8, paddingHorizontal: 20 },
+  // 일정 추천 칩(테마·지역·종류): 홈 '놀 곳' 칩보다 크게
+  festivalChip: { borderRadius: 17, paddingHorizontal: 14, paddingVertical: 7 },
+  festivalChipText: { fontSize: 14 },
   festivalMoreButton: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 4, minHeight: 40, paddingHorizontal: 12 },
   festivalMoreText: { fontSize: 13, fontWeight: '700' },
   recommendScreen: { paddingBottom: 70, paddingHorizontal: 20 }, // 아래 여백: 맨 끝 '더 보기'가 탭 바 가운데 캘린더 버튼에 가리지 않게

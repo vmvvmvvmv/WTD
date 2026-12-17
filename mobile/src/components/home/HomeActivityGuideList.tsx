@@ -15,8 +15,9 @@ import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon } from '../shared/WeatherIcon';
 import { COPY } from '../../constants/copy';
 import type { NaverPlace } from '../../features/places/naverPlaces';
-import type { HotPlaceGroup, HotPlaceRow } from './useHotPlaces';
+import type { HotPlace, HotPlaceGroup } from './useHotPlaces';
 import { formatDistanceKm } from '../../features/region/regionPlaceSearch';
+import { PlaceDetail } from './PlaceDetail';
 
 // 홈 '활동 가이드' 탭: 오늘 일정마다 날씨 판단을 보여 주고, 일정이 없으면 추천 가이드(동네 핫플, 못 찾으면 오늘 날씨 안내)를 보여 줍니다.
 export function HomeActivityGuideList({
@@ -40,14 +41,14 @@ export function HomeActivityGuideList({
   defaultActivityGuides: ReturnType<typeof buildDefaultActivityGuides>;
   hidden: boolean;
   // 오늘의 종류(칩)마다 리뷰 많은 순 장소
-  hotGroups?: (HotPlaceGroup & { places: HotPlaceRow[] })[];
+  hotGroups?: HotPlaceGroup[];
   hotKind?: string;
   onChangeHotKind?: (kind: string) => void;
   // 오늘 일정이 있는 날: 일정 아래 접힌 '추천 가이드' 한 줄을 펼침/접음
   hotExpanded?: boolean;
   onToggleHot?: () => void;
   // 핫플을 누르면 들어갈 시간(예: '오늘 15~17시')
-  onAddHotPlace?: (place: HotPlaceRow) => void;
+  onAddHotPlace?: (place: HotPlace) => void;
   onDeleteCalendarEvent?: (eventId: string) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
@@ -63,6 +64,8 @@ export function HomeActivityGuideList({
   // 한 묶음 3곳, 옆으로 넘김. 몇 번째 묶음인지는 목록 아래 점으로 보여 줌.
   const [listWidth, setListWidth] = useState(0);
   const [page, setPage] = useState(0);
+  // 놀 곳을 누르면 바로 일정이 아니라 정보 창부터(거기서 '일정 만들러 가기')
+  const [openedPlace, setOpenedPlace] = useState<HotPlace | null>(null);
   const pages = chunk(openGroup?.places ?? [], 3);
   const hotList = (
         <View onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}>
@@ -98,10 +101,10 @@ export function HomeActivityGuideList({
                     const rank = pageIndex * 3 + index + 1;
                     return (
                       <Pressable
-                        accessibilityLabel={`${rank}위 ${place.label}, ${placeKind(place)}. 누르면 ${place.slotText} 일정을 만들어요`}
+                        accessibilityLabel={`${rank}위 ${place.label}, ${placeKind(place)}. 누르면 자세히 봐요`}
                         accessibilityRole="button"
                         key={`${place.label}|${place.lat}`}
-                        onPress={() => onAddHotPlace?.(place)}
+                        onPress={() => setOpenedPlace(place)}
                         style={({ pressed }) => [styles.activityGuideRow, styles.hotPlaceRow, pressed && styles.pressedFeedback]}
                       >
                         {/* 장소 사진(없으면 어떤 곳에나 맞는 손그림 위치 핀, 사진 칸 크기 그대로) */}
@@ -113,12 +116,12 @@ export function HomeActivityGuideList({
                             <Text style={[styles.hotPlaceRank, { color: accentTone }]}>{rank}  </Text>{place.label}
                           </Text>
                           <Text numberOfLines={1} style={styles.hotPlaceMeta}>
-                            {[placeKind(place), place.distanceKm !== undefined ? formatDistanceKm(place.distanceKm) : '', place.slotText].filter(Boolean).join(' · ')}
+                            {[placeKind(place), place.distanceKm !== undefined ? formatDistanceKm(place.distanceKm) : ''].filter(Boolean).join(' · ')}
                           </Text>
                           {/* 블로그 글 요약 한 줄(실제 방문 후기라는 보장은 없음) */}
                           {!!place.review && <Text numberOfLines={2} style={styles.hotPlaceReview}>“{place.review.replace(/\s*[.…]+$/, '')}”</Text>}
                         </View>
-                        <Text style={[styles.homeTodayAddText, { color: accentTone }]}>+ 일정</Text>
+                        <DoodleIcon name="chevron-forward" size={16} />
                       </Pressable>
                     );
                   })}
@@ -282,6 +285,14 @@ export function HomeActivityGuideList({
           <DoodleIcon name="chevron-forward" size={16} />
         </View>
       </Pressable>
+      <PlaceDetail
+        onAdd={() => {
+          if (openedPlace) onAddHotPlace?.(openedPlace);
+          setOpenedPlace(null);
+        }}
+        onClose={() => setOpenedPlace(null)}
+        place={openedPlace}
+      />
     </View>
   );
 }

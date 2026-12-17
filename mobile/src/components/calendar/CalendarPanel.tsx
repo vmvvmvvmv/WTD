@@ -132,6 +132,7 @@ export function CalendarPanel({
     selectedDate,
     selectYearMonth,
     setSelectedDate,
+    showDate,
     transitionDirection,
     viewAnimatedStyle,
     viewMode,
@@ -227,6 +228,12 @@ export function CalendarPanel({
     () => buildDailyWeatherByDate({ todayDateLabel, weatherHourlyItems, weatherMidTermItems }),
     [todayDateLabel, weatherHourlyItems, weatherMidTermItems],
   );
+  // 목록 날짜 줄·일 화면 맨 위의 '맑음 5°'(오늘부터 예보가 있는 10일 안만)
+  const dayWeatherText = (date: string) => {
+    if (date < todayDateLabel || date > addDays(todayDateLabel, 9)) return undefined;
+    const { temperature, weatherLabel } = buildSelectedCalendarForecast(date, forecastContext);
+    return weatherLabel ? `${weatherLabel}${typeof temperature === 'number' ? ` ${Math.round(temperature)}°` : ''}` : undefined;
+  };
   const selectedWeatherRisks = useMemo(
     () => [
       ...selectedEvents.flatMap((event) => weatherRiskIndicators(selectedRiskByEvent[event.id])),
@@ -382,16 +389,18 @@ export function CalendarPanel({
 
   return (
     <View onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)} style={styles.calendarPanel}>
-      <Reanimated.View style={[styles.calendarFullStage, sheet.stageStyle]}>
+      <View style={styles.calendarFullStage}>
         <CalendarViewTabs onChange={changeViewMode} tabs={VIEW_MODES} themeColor={themeColor} value={viewMode} />
         <Animated.View style={[styles.calendarViewStage, viewAnimatedStyle]}>
         {viewMode === 'list' && (
           <CalendarAgendaList
+            dailyWeatherByDate={dailyWeatherByDate}
             events={sortedEvents}
             getEventTone={eventTone}
             onAddForDate={openAddForDate}
             onSelectDate={selectDate}
             todayDateLabel={todayDateLabel}
+            weatherTextOn={dayWeatherText}
           />
         )}
         {(viewMode === 'day' || viewMode === 'week') && (
@@ -413,6 +422,7 @@ export function CalendarPanel({
             transitionDirection={transitionDirection}
             dailyWeatherByDate={dailyWeatherByDate}
             weatherRiskByDate={weatherRiskByDate}
+            weatherTextOn={dayWeatherText}
           />
         )}
         {viewMode === 'year' && (
@@ -450,16 +460,21 @@ export function CalendarPanel({
           />
         )}
         </Animated.View>
-      </Reanimated.View>
+      </View>
 
+      {/* 날짜 창 뒤를 어둡게, 누르면 닫힘 */}
+      {sheet.shouldRender && (
+        <Reanimated.View style={[styles.calendarDayBackdrop, sheet.backdropStyle]}>
+          <Pressable accessibilityLabel="날짜 창 닫기" accessibilityRole="button" onPress={() => sheet.setIsOpen(false)} style={{ flex: 1 }} />
+        </Reanimated.View>
+      )}
       {sheet.shouldRender && (
         <CalendarDaySheet
           events={selectedEvents}
           onAddEvent={() => openAddForDate(selectedDate)}
-          isExpanded={sheet.isExpanded}
           onDismiss={() => sheet.setIsOpen(false)}
           onEditEvent={editEvent}
-          onExpandStateChange={sheet.setExpanded}
+          onSwipeDate={(direction) => showDate(addDays(selectedDate, direction))}
           onMoveEvent={onUpdateEvent ? (event, suggestion) => confirmCalendarEventMove(event, suggestion, onUpdateEvent) : undefined}
           onRemoveEvent={removeEvent}
           outfitEnabled={outfitEnabled}

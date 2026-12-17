@@ -87,6 +87,14 @@ export function useCalendarNavigation(todayDateLabel: string, onPeriodChange: ()
     setViewMode(mode);
   };
 
+  // 날짜 창을 밀어 다른 날로 갈 때: 달(해)이 바뀌면 달력도 그 달로 따라갑니다.
+  const showDate = (date: string) => {
+    const parts = parseDateParts(date);
+    setTransitionDirection(date >= selectedDate ? 1 : -1);
+    setSelectedDate(date);
+    setVisibleMonth({ month: parts.month, year: parts.year });
+  };
+
   const selectYearMonth = (month: number) => {
     setVisibleMonth({ month, year: visibleMonth.year });
     setViewMode('month');
@@ -99,6 +107,7 @@ export function useCalendarNavigation(todayDateLabel: string, onPeriodChange: ()
     selectedDate,
     selectYearMonth,
     setSelectedDate,
+    showDate,
     transitionDirection,
     viewAnimatedStyle: useViewZoom(viewMode),
     viewMode,

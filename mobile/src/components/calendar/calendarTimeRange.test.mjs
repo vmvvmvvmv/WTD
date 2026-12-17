@@ -64,3 +64,21 @@ test('맑은 날 후보는 맑음·구름 조금만 가까운 순으로 4개까�
   assert.deepEqual(clearDays(undefined), []);
   assert.equal(shortDayLabel('2026-12-14'), '14일(월)');
 });
+
+test('새 일정 기본 시작: 낮엔 다음 정시, 밤엔 내일 9시, 새벽엔 오늘 9시, 다른 날은 9시', async () => {
+  const { nextWholeHourDateTime } = await import('./calendarUtils.ts');
+  const at = (h, m) => new Date(2026, 11, 17, h, m);
+  assert.deepEqual(nextWholeHourDateTime('2026-12-17', at(14, 20)), { date: '2026-12-17', time: '15:00' });
+  assert.deepEqual(nextWholeHourDateTime('2026-12-17', at(15, 0)), { date: '2026-12-17', time: '15:00' });
+  assert.deepEqual(nextWholeHourDateTime('2026-12-17', at(22, 10)), { date: '2026-12-18', time: '09:00' });
+  assert.deepEqual(nextWholeHourDateTime('2026-12-17', at(23, 19)), { date: '2026-12-18', time: '09:00' });
+  assert.deepEqual(nextWholeHourDateTime('2026-12-17', at(2, 5)), { date: '2026-12-17', time: '09:00' });
+  assert.deepEqual(nextWholeHourDateTime('2026-12-20', at(23, 19)), { date: '2026-12-20', time: '09:00' });
+});
+
+test('며칠 남았는지: 내일 1, 연말 넘어 7, 지난 날 음수', async () => {
+  const { daysUntil } = await import('./calendarUtils.ts');
+  assert.equal(daysUntil('2026-12-17', '2026-12-18'), 1);
+  assert.equal(daysUntil('2026-12-28', '2027-01-04'), 7);
+  assert.equal(daysUntil('2026-12-17', '2026-12-16'), -1);
+});

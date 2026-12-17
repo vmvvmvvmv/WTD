@@ -34,6 +34,7 @@ export const calendarStyles = StyleSheet.create({
   calendarTimelineStage: { flex: 1, minHeight: 0 },
   calendarTimelineDayRow: { flex: 0, paddingLeft: 44 },
   calendarTimelineDayCell: { flexBasis: 0, flexGrow: 1, paddingBottom: 6 },
+  calendarTimelineDaySummary: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingBottom: 8, paddingLeft: 44, paddingRight: 8 },
   calendarTimelineAllDay: { gap: 3, paddingBottom: 6, paddingLeft: 44, paddingRight: 8 },
   calendarTimelineAllDayBar: { borderRadius: 4, justifyContent: 'center', minHeight: 24, paddingHorizontal: 8 },
   calendarTimelineScroll: { borderTopWidth: 1, borderColor: '#E9E9EC', flex: 1 },
@@ -54,6 +55,8 @@ export const calendarStyles = StyleSheet.create({
   calendarAgendaHeader: { alignItems: 'center', flexDirection: 'row', gap: 8, paddingBottom: 8, paddingTop: 18 },
   calendarAgendaHeaderText: { color: textColors.primary, fontSize: 14, fontWeight: '700' },
   calendarAgendaHeaderToday: { color: bauhausColors.blueText },
+  calendarAgendaWeather: { alignItems: 'center', flexDirection: 'row', gap: 3 },
+  calendarAgendaWeatherText: { color: textColors.secondary, fontSize: 12, fontWeight: '600' },
   calendarAgendaTodayTag: { color: bauhausColors.blueText, fontSize: 11, fontWeight: '600' },
   calendarAgendaAddButton: { alignItems: 'center', flexDirection: 'row', gap: 2, marginLeft: 'auto', minHeight: 32, paddingHorizontal: 4 },
   // 상자 대신 왼쪽 일정 색 줄 하나로 구분
@@ -233,9 +236,12 @@ export const calendarStyles = StyleSheet.create({
   calendarRepeatDateWheel: { alignItems: 'center', backgroundColor: '#f7faf8', borderColor: '#d9eee2', borderRadius: 8, borderWidth: 1, flexDirection: 'row', gap: 5, justifyContent: 'space-between', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 10, position: 'relative' },
   calendarMemoRow: { alignItems: 'flex-start', paddingTop: 18, paddingBottom: 18 },
   calendarMemoInput: { minHeight: 92, paddingTop: 0, paddingBottom: 10 },
-  calendarDaySheet: { backgroundColor: bauhausColors.white, borderRadius: 0, bottom: 0, gap: 10, left: 0, maxHeight: 330, paddingHorizontal: 14, paddingTop: 0, paddingBottom: 14, position: 'absolute', right: 0, ...bauhausMediumShadow, shadowOffset: { width: 0, height: -4 }, zIndex: 4 },
+  // 날짜 창: 달력 위에 떠 있는 카드(위치·높이는 useCalendarDaySheet), 뒤는 calendarDayBackdrop으로 어둡게
+  calendarDaySheet: { backgroundColor: bauhausColors.white, borderRadius: 22, gap: 10, left: 12, paddingHorizontal: 14, paddingTop: 0, paddingBottom: 14, position: 'absolute', right: 12, ...bauhausMediumShadow, zIndex: 4 },
+  calendarDayBackdrop: { backgroundColor: 'rgba(15, 20, 35, 0.45)', bottom: 0, left: 0, position: 'absolute', right: 0, top: 0, zIndex: 3 },
   calendarDaySheetDragArea: { alignItems: 'center', minHeight: 30, justifyContent: 'center' },
-  calendarDaySheetList: { flex: 1, minHeight: 0 },
+  // 카드가 내용 높이라 flex: 1이면 0으로 줄어듦 → 자라지 않고 넘칠 때만 줄어들게(그때 스크롤)
+  calendarDaySheetList: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   calendarDaySheetListExpanded: { flex: 1, maxHeight: '100%' },
   calendarDaySheetListContent: { paddingBottom: 18 },
   calendarSelectionHandle: { alignSelf: 'center', backgroundColor: '#DDDDE1', borderRadius: 999, height: 4, marginBottom: 4, width: 44 },
