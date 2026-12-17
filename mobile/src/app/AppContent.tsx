@@ -744,22 +744,12 @@ export function AppContent() {
 
         {activeTab === 'recommend' && (
           <RecommendScreen
-            area={selectedRegion && { ...selectedRegion, ...normalizeLatLng(findStationForRegion(selectedRegion)?.lat, findStationForRegion(selectedRegion)?.lng) }}
-            currentPm10={currentPm10}
-            hourlyItems={hourlyItems}
-            onAddToday={() => {
-              setCalendarAddDate(todayDateLabel);
-              setActiveTab('calendar');
-            }}
-            onOpenCalendar={() => setActiveTab('calendar')}
+            city={selectedRegion?.city}
             onOpenCalendarDraft={(event) => {
               setCalendarDraftEvent(event);
               setActiveTab('calendar');
             }}
-            sensitiveMode={outfitSettings.sensitiveMode}
             todayDateLabel={todayDateLabel}
-            weatherHourlyItems={weatherHourlyItems}
-            whoDust={outfitSettings.whoDustStandard}
           />
         )}
 

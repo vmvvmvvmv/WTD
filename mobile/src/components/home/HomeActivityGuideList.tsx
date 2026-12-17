@@ -29,7 +29,6 @@ export function HomeActivityGuideList({
   onAddHotPlace,
   onChangeHotKind,
   onToggleHot,
-  pageSize = 3,
   onDeleteCalendarEvent,
   onDeleteFollowingCalendarEvents,
   onMoveCalendarEvent,
@@ -47,8 +46,6 @@ export function HomeActivityGuideList({
   // 오늘 일정이 있는 날: 일정 아래 접힌 '추천 가이드' 한 줄을 펼침/접음
   hotExpanded?: boolean;
   onToggleHot?: () => void;
-  // 한 묶음에 보일 곳 수(추천 탭은 5곳을 한 번에)
-  pageSize?: number;
   // 핫플을 누르면 들어갈 시간(예: '오늘 15~17시')
   onAddHotPlace?: (place: HotPlaceRow) => void;
   onDeleteCalendarEvent?: (eventId: string) => void;
@@ -66,7 +63,7 @@ export function HomeActivityGuideList({
   // 한 묶음 3곳, 옆으로 넘김. 몇 번째 묶음인지는 목록 아래 점으로 보여 줌.
   const [listWidth, setListWidth] = useState(0);
   const [page, setPage] = useState(0);
-  const pages = chunk(openGroup?.places ?? [], pageSize);
+  const pages = chunk(openGroup?.places ?? [], 3);
   const hotList = (
         <View onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}>
           {/* 오늘의 종류 칩: 누르면 그 종류의 리뷰 많은 순으로 */}
@@ -98,7 +95,7 @@ export function HomeActivityGuideList({
               {pages.map((pagePlaces, pageIndex) => (
                 <View key={pageIndex} style={[styles.activityGuideList, { width: listWidth }]}>
                   {pagePlaces.map((place, index) => {
-                    const rank = pageIndex * pageSize + index + 1;
+                    const rank = pageIndex * 3 + index + 1;
                     return (
                       <Pressable
                         accessibilityLabel={`${rank}위 ${place.label}, ${placeKind(place)}. 누르면 ${place.slotText} 일정을 만들어요`}
