@@ -123,9 +123,9 @@ export function CalendarDayCell({
         isSelected && { color: accentTone },
       ]}>{day}</Reanimated.Text>
       {/* 공휴일 이름은 일정이 없는 칸에만, 날짜 바로 아래 가운데에 적습니다. 일정이 있으면 빨간 날짜만 남깁니다.
-          긴 이름은 줄여 적습니다(shortHolidayName). */}
-      {!!holidayName && !compact && !hideHolidayName && visibleEventCount === 0 && (
-        <View pointerEvents="none" style={styles.calendarDayHolidayBox}>
+          긴 이름은 줄여 적습니다(shortHolidayName). 주 보기(compact)는 칸이 낮아 띄우지 않고 날짜 아래에 이어 붙여 칸을 늘립니다. */}
+      {!!holidayName && !hideHolidayName && visibleEventCount === 0 && (
+        <View pointerEvents="none" style={[styles.calendarDayHolidayBox, compact && styles.calendarDayHolidayBoxInline]}>
           <Text adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={styles.calendarDayHolidayName}>{shortHolidayName(holidayName)}</Text>
         </View>
       )}

@@ -13,7 +13,7 @@ import { COPY } from '../../constants/copy';
 import type { ScrollViewInstance } from 'react-native';
 import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
 import { WeatherIcon } from '../shared/WeatherIcon';
-import type { CalendarDailyWeather } from './calendarWeatherRisk';
+import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 
 type Props = {
   events: CalendarEvent[];
@@ -21,6 +21,8 @@ type Props = {
   // 날짜 묶음 제목의 '+'를 누르면 그 날짜로 일정 추가 메뉴를 엽니다.
   onAddForDate?: (date: string) => void;
   onSelectDate: (date: string) => void;
+  // 실외 일정의 비·눈·천둥 경고(일정 id별)
+  rainByEvent?: Record<string, CalendarWeatherRiskIndicator>;
   todayDateLabel: string;
   // 날짜 줄 옆 날씨(예보가 있는 날만): 아이콘 종류와 '맑음 5°'
   dailyWeatherByDate?: Record<string, CalendarDailyWeather | undefined>;
@@ -43,7 +45,7 @@ function timeText(event: CalendarEvent) {
 }
 
 // 삼성 캘린더 '일정' 보기처럼 모든 일정을 날짜별로 나열하고, 오늘 위치에서 엽니다(위로 올리면 지난 일정).
-export function CalendarAgendaList({ dailyWeatherByDate, events, getEventTone, onAddForDate, onSelectDate, todayDateLabel, weatherTextOn }: Props) {
+export function CalendarAgendaList({ dailyWeatherByDate, events, getEventTone, onAddForDate, onSelectDate, rainByEvent, todayDateLabel, weatherTextOn }: Props) {
   const holidays = useHolidayNames(Number(todayDateLabel.slice(0, 4)));
   // 연말이면 내년 1월 공휴일도(같은 저장소에 함께 담김)
   useHolidayNames(Number(todayDateLabel.slice(0, 4)) + 1);
@@ -108,6 +110,7 @@ export function CalendarAgendaList({ dailyWeatherByDate, events, getEventTone, o
             {isToday && !dayEvents.length && <Text style={styles.calendarAgendaEmptyText}>{COPY.noEventsToday}</Text>}
             {dayEvents.map((event) => {
               const tone = event.sensitive ? bauhausColors.amber : getEventTone(event);
+              const rain = rainByEvent?.[event.id];
               return (
                 <Pressable
                   accessibilityLabel={`${event.title} 일정`}
@@ -119,6 +122,12 @@ export function CalendarAgendaList({ dailyWeatherByDate, events, getEventTone, o
                   <View style={styles.calendarAgendaBody}>
                     <Text numberOfLines={1} style={styles.calendarAgendaTitle}>{event.title}</Text>
                     <Text numberOfLines={1} style={styles.calendarAgendaMeta}>{timeText(event)}{event.location ? ` · ${event.location}` : ''}</Text>
+                    {!!rain && (
+                      <View style={styles.calendarAgendaWeather}>
+                        {!!rain.imageKind && <WeatherIcon kind={rain.imageKind} size={14} />}
+                        <Text numberOfLines={1} style={[styles.calendarAgendaMeta, { color: rain.tone }]}>{`${rain.label} · 실외 일정`}</Text>
+                      </View>
+                    )}
                   </View>
                 </Pressable>
               );

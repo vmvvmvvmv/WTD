@@ -224,6 +224,17 @@ export function CalendarPanel({
     });
     return { rainyEventKeys: rainy, weatherRiskByDate: next };
   }, [forecastContext, isTransitionDone, monthCells, sortedEvents]);
+  // 목록 보기: 앞으로 열흘 안 실외 일정에 비·눈·천둥 예보가 있으면 일정 아래 경고 한 줄('14~16시 비 예상').
+  const agendaRainByEvent = useMemo(() => {
+    if (viewMode !== 'list') return {};
+    const until = addDays(todayDateLabel, 10);
+    const outdoorEvents = sortedEvents.filter((event) => event.activityType === 'outdoor' && (event.endDate ?? event.date) >= todayDateLabel && event.date <= until);
+    const riskByEvent = buildCalendarRiskByEvent(outdoorEvents, forecastContext);
+    return Object.fromEntries(outdoorEvents.flatMap((event) => {
+      const rain = weatherRiskIndicators(riskByEvent[event.id]).find((indicator) => indicator.imageKind === 'rain' || indicator.imageKind === 'snow' || indicator.imageKind === 'thunder');
+      return rain ? [[event.id, rain]] : [];
+    }));
+  }, [forecastContext, sortedEvents, todayDateLabel, viewMode]);
   const dailyWeatherByDate = useMemo(
     () => buildDailyWeatherByDate({ todayDateLabel, weatherHourlyItems, weatherMidTermItems }),
     [todayDateLabel, weatherHourlyItems, weatherMidTermItems],
@@ -399,6 +410,7 @@ export function CalendarPanel({
             getEventTone={eventTone}
             onAddForDate={openAddForDate}
             onSelectDate={selectDate}
+            rainByEvent={agendaRainByEvent}
             todayDateLabel={todayDateLabel}
             weatherTextOn={dayWeatherText}
           />
