@@ -90,17 +90,18 @@ export function hotPlaceEvent(place: NaverPlace, slot: HotPlaceSlot, outdoor: bo
 
 // 행사 일정: 열리는 첫날(이미 시작했으면 오늘, 오늘 저녁이 지났으면 내일) 18~20시 바깥 일정. 시간은 입력 창에서 고치면 됨.
 // shortcut: 행사 시간표는 API 목록에 없어서 저녁 2시간으로 둠, 상세 API(detailIntro2)를 붙이면 실제 시간으로.
-type FestivalLike = { address: string; end: string; lat: number | null; lng: number | null; start: string; title: string };
+type FestivalLike = { address: string; end: string; kind?: string; lat: number | null; lng: number | null; place?: string; start: string; title: string };
 export function festivalEvent(item: FestivalLike, today: string, nowHour: number): Omit<CalendarEvent, 'id'> {
   let date = item.start > today ? item.start : today;
   if (date === today && nowHour >= 20 && addDays(today, 1) <= item.end) date = addDays(today, 1);
   const area = placeArea(item.address);
   return {
-    activityType: 'outdoor',
+    // 공연·전시는 실내
+    activityType: item.kind === '공연' || item.kind === '전시' ? 'indoor' : 'outdoor',
     date,
     endDate: date,
     endTime: '20:00',
-    location: item.title,
+    location: item.place || item.title,
     locationAddress: item.address,
     locationCity: area?.city,
     locationLat: item.lat ?? undefined,

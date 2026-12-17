@@ -141,7 +141,8 @@ export function getPlaceImage(query: string, name: string) {
   return fetchOptionalJson<{ review?: string; reviewLink?: string; url?: string }>('/dust/places/naver-image/', { name, query });
 }
 
-export type FestivalItem = { address: string; end: string; id: string; image: string; lat: number | null; lng: number | null; start: string; tel: string; title: string };
+// kind: 축제·공연·전시(옛 서버는 없음). place: 공연장·전시장 이름(관광공사 행사는 빈 값)
+export type FestivalItem = { address: string; end: string; id: string; image: string; kind?: string; lat: number | null; lng: number | null; place?: string; start: string; tel: string; title: string };
 // 추천 탭 '다가오는 행사'(관광공사 축제·공연·행사, 시·도별, 서버가 6시간 기억). 실패하면 null.
 export function getFestivals(city: string) {
   return fetchOptionalJson<{ items?: FestivalItem[] }>('/dust/festivals/', { city });

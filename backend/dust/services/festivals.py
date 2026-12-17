@@ -1,4 +1,7 @@
+import html
 import logging
+import re
+import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 
 from django.core.cache import cache
@@ -16,6 +19,9 @@ FESTIVAL_CACHE_SECONDS = 6 * 60 * 60
 # 전국 행사는 한 달에 100건 안팎이라 한 번에 다 받아 시·도로 거름(호출은 6시간에 한 번, 모든 사용자가 함께 씀)
 FESTIVAL_ROWS = 500
 FESTIVAL_AHEAD_DAYS = 14
+# 한국문화정보원 '한눈에보는문화정보'(공연·전시·축제, 시·도별). 같은 공공데이터포털 키, 따로 활용신청.
+CULTURE_AREA_URL = "https://apis.data.go.kr/B553457/cultureinfo/area2"
+CULTURE_ROWS = 100
 
 
 def _yyyymmdd(value):
@@ -46,16 +52,97 @@ def _parse_items(data):
             # 앱 이미지는 https만 받음
             "image": image.replace("http://", "https://", 1),
             "tel": (item.get("tel") or "").strip(),
+            "kind": "축제",
+            "place": "",
         })
     return events
 
 
+def _service_key():
+    return _public_data_service_key(PUBLIC_DATA_API_KEY) or AIRKOREA_SERVICE_KEY or KMA_API_KEY
+
+
+def _culture_kind(realm):
+    if "전시" in realm:
+        return "전시"
+    if "축제" in realm or "행사" in realm:
+        return "축제"
+    return "공연"
+
+
+def _parse_culture_xml(text, area):
+    root = ET.fromstring(text)
+    events = []
+    for item in root.iter("item"):
+        get = lambda tag: (item.findtext(tag) or "").strip()  # noqa: E731
+        # 제목이 '&amp;lt;' 처럼 두 번 감싸여 옴
+        title = html.unescape(html.unescape(get("title")))
+        # 앞에 붙은 '[부산] ' 같은 지역 꼬리표는 뺌(다른 꼬리표는 둠)
+        title = re.sub(rf"^\[{re.escape(area)}\]\s*", "", title)
+        start, end = _yyyymmdd(get("startDate")), _yyyymmdd(get("endDate"))
+        if not (title and start and end):
+            continue
+        image = get("thumbnail")
+        events.append({
+            "id": f"culture-{get('seq') or title}",
+            "title": title,
+            "start": start,
+            "end": end,
+            "address": " ".join(f"{get('area') or area} {get('sigungu')} {get('place')}".split()),
+            "lat": _to_float(get("gpsY")),
+            "lng": _to_float(get("gpsX")),
+            "image": image.replace("http://", "https://", 1) if image.startswith("http") else "",
+            "tel": "",
+            "kind": _culture_kind(get("realmName")),
+            "place": html.unescape(get("place")),
+        })
+    return events
+
+
+def fetch_culture_events(area, today, ahead_days=FESTIVAL_AHEAD_DAYS):
+    """그 시·도에서 오늘부터 ahead_days 안에 열려 있는 공연·전시·축제(문화정보원). 실패하면 빈 목록(캐시 안 함)."""
+    key = _service_key()
+    if not (key and area):
+        return []
+    cache_key = f"culture_events_v1_{area}_{today.isoformat()}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    params = {"serviceKey": key, "from": today.strftime("%Y%m%d"), "to": (today + timedelta(days=ahead_days)).strftime("%Y%m%d"),
+              "sido": area, "numOfrows": CULTURE_ROWS, "PageNo": 1}
+    try:
+        response = public_api_get(CULTURE_AREA_URL, params=params, timeout=10)
+        response.raise_for_status()
+        events = _parse_culture_xml(response.text, area)
+    except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
+        logger.warning("culture fetch failed: %s", type(exc).__name__)
+        return []
+    cache.set(cache_key, events, FESTIVAL_CACHE_SECONDS)
+    return events
+
+
+def _title_key(title):
+    # '[부산] 그때, 변홍례'와 '그때 변홍례'처럼 같은 행사가 두 곳에서 오면 하나만
+    return re.sub(r"\[[^\]]*\]|[^0-9A-Za-z가-힣]", "", title).lower()
+
+
+def merge_events(*lists):
+    seen, merged = set(), []
+    for events in lists:
+        for event in events:
+            key = _title_key(event["title"])
+            if key and key not in seen:
+                seen.add(key)
+                merged.append(event)
+    return merged
+
+
 def fetch_national_festivals(today):
     """오늘 이후로 열리는(이미 시작해 진행 중인 것 포함) 전국 행사. 실패하면 빈 목록(캐시 안 함)."""
-    key = _public_data_service_key(PUBLIC_DATA_API_KEY) or AIRKOREA_SERVICE_KEY or KMA_API_KEY
+    key = _service_key()
     if not key:
         return []
-    cache_key = f"festivals_v1_{today.isoformat()}"
+    cache_key = f"festivals_v2_{today.isoformat()}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -78,7 +165,7 @@ def _in_area(address, area):
     return bool(area) and (canonical_sido_name(first) == area or area in first)
 
 
-def festivals_for_area(events, area, today, ahead_days=FESTIVAL_AHEAD_DAYS, limit=10):
+def festivals_for_area(events, area, today, ahead_days=FESTIVAL_AHEAD_DAYS, limit=40):
     """그 시·도에서 오늘부터 ahead_days 안에 열려 있는 행사. 진행 중인 것 먼저, 그다음 시작일 순."""
     last = (today + timedelta(days=ahead_days)).isoformat()
     now = today.isoformat()

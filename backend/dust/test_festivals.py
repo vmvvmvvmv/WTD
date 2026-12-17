@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
-from dust.services.festivals import _parse_items, festivals_for_area
+from dust.services.festivals import _parse_culture_xml, _parse_items, festivals_for_area, merge_events
 
 
 def _event(title, start, end, address):
@@ -35,11 +35,29 @@ class FestivalTests(SimpleTestCase):
         self.assertEqual([event["title"] for event in festivals_for_area(events, "부산", today)], ["진행 중 트리", "다음 주 축제", "상설 드론쇼"])
         self.assertEqual([event["title"] for event in festivals_for_area([_event("ACC", "2026-12-18", "2026-12-27", "전남광주통합특별시 동구")], "광주", today)], ["ACC"])
 
+    def test_culture_xml_parses_kind_and_double_escaped_title_and_merge_drops_duplicates(self):
+        xml = (
+            "<response><body><items>"
+            "<item><seq>1</seq><title>뮤직드라마 &amp;amp;lt;불편한 편의점&amp;amp;gt;</title><startDate>20261204</startDate><endDate>20261227</endDate>"
+            "<place>어댑터씨어터</place><realmName>뮤지컬/오페라</realmName><area>부산</area><sigungu>수영구</sigungu>"
+            "<thumbnail>http://www.culture.go.kr/a.jpg</thumbnail><gpsX>129.11</gpsX><gpsY>35.15</gpsY></item>"
+            "<item><seq>2</seq><title>[부산] 크리스마스 빌리지 부산 2026</title><startDate>20261126</startDate><endDate>20261225</endDate>"
+            "<place>영화의 전당</place><realmName>행사/축제</realmName><area>부산</area><sigungu>해운대구</sigungu></item>"
+            "<item><seq>3</seq><title>전시</title><startDate>20261201</startDate><endDate>20261231</endDate><realmName>전시</realmName></item>"
+            "</items></body></response>"
+        )
+        culture = _parse_culture_xml(xml, "부산")
+        self.assertEqual([(event["title"], event["kind"]) for event in culture], [("뮤직드라마 <불편한 편의점>", "공연"), ("크리스마스 빌리지 부산 2026", "축제"), ("전시", "전시")])
+        self.assertEqual(culture[0]["address"], "부산 수영구 어댑터씨어터")
+        self.assertTrue(culture[0]["image"].startswith("https://"))
+        tour = [_event("크리스마스 빌리지 부산 2026", "2026-11-26", "2026-12-25", "부산광역시 해운대구")]
+        self.assertEqual([event["title"] for event in merge_events(tour, culture)], ["크리스마스 빌리지 부산 2026", "뮤직드라마 <불편한 편의점>", "전시"])
+
     @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
     def test_endpoint_filters_by_city_and_ignores_unknown(self):
         cache.clear()
         events = [_event("트리", "2026-12-01", "2027-01-31", "부산광역시 중구")]
-        with patch("dust.views.fetch_national_festivals", return_value=events), patch("dust.views.timezone.localdate", return_value=date(2026, 12, 17)):
+        with patch("dust.views.fetch_national_festivals", return_value=events), patch("dust.views.fetch_culture_events", return_value=[]), patch("dust.views.timezone.localdate", return_value=date(2026, 12, 17)):
             ok = self.client.get("/dust/festivals/", {"city": "부산"}, HTTP_X_APP_TEST_TOKEN="")
             unknown = self.client.get("/dust/festivals/", {"city": "어딘가"})
         if ok.status_code == 403:
