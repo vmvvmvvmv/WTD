@@ -18,14 +18,16 @@ export const HOT_PLACE_NEAR_KM = 25;
 // '대신공원' 검색에 걸려 나오는 아파트·부동산 같은 곳은 놀러 갈 데가 아니라서 뺌
 const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|생활용품|미용|편의점|부속건물/;
 
-// 종류별 결과를 번갈아 섞어(카페만 셋 나오지 않게) 가까운 서로 다른 곳을 max개. 기준 위치가 없으면 거리는 안 봄.
-// day('2026-12-17')를 주면 종류마다 시작 자리를 날짜만큼 밀어 매일 다른 곳이 앞에 옴(같은 날은 같은 결과).
 // 네이버 지역 검색은 한 번에 5곳까지라, 검색어 묶음(hotPlaceKinds)도 날마다 바꿔 다양하게 함.
 // 종류마다 받은 목록(리뷰 많은 순)을 순위 그대로 두고, 놀 곳이 아닌 곳·너무 먼 곳·앞 종류와 겹치는 곳만 뺌.
+// 먹을 곳 묶음(두 번째)이 아니면 식당은 뺌('공원' 검색에 횟집이 섞여 나와서). 카페·디저트는 둠. 기준 위치가 없으면 거리는 안 봄.
+const FOOD_GROUP = 1;
+const isMeal = (place: NaverPlace) => isFoodPlace(place) && !/카페|디저트|베이커리|제과/.test(place.category ?? '');
 export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null) {
   const seen = new Set<string>();
-  return rawLists.map((list) => list.filter((place) => {
+  return rawLists.map((list, listIndex) => list.filter((place) => {
     if (seen.has(place.label) || NOT_HOT.test(place.category ?? '')) return false;
+    if (listIndex !== FOOD_GROUP && isMeal(place)) return false;
     if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) return false;
     seen.add(place.label);
     return true;
