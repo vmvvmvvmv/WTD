@@ -37,6 +37,10 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   assert.deepEqual(labels(hotPlaceLists([[at('해운대', 15)]], near)), [['해운대']]);
   assert.deepEqual(labels(hotPlaceLists([[at('먼카페', 40)]], null)), [['먼카페']]);
   assert.deepEqual(labels(hotPlaceLists([[{ ...at('대신공원한신휴플러스'), category: '부동산>주거시설>아파트' }, at('대신공원')]], near)), [['대신공원']]);
+  // 먹을 곳 묶음(두 번째)이 아니면 식당은 빼고 카페는 둠
+  const meal = { ...at('진양호횟집'), category: '음식점>생선회' };
+  const cafe = { ...at('바다카페'), category: '음식점>카페,디저트' };
+  assert.deepEqual(labels(hotPlaceLists([[], [meal], [{ ...meal, label: '횟집2' }, cafe, at('송도공원')]], near)), [[], ['진양호횟집'], ['바다카페', '송도공원']]);
 });
 
 test('시간은 장소 종류에 맞춘다: 음식점은 끼니, 바깥은 산책 시간(9시부터), 나머지는 오후', () => {

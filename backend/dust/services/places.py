@@ -167,6 +167,10 @@ def search_place_image(query, timeout=5, name=""):
 NAVER_BLOG_SEARCH_URL = "https://openapi.naver.com/v1/search/blog.json"
 # 협찬·광고 글은 빼려고(요약에 그런 말이 보일 때만 걸러짐)
 _SPONSORED = re.compile(r"협찬|제공받|원고료|소정의|광고|체험단")
+# 요약 앞부분이 주소 나열이면(예: '… 서전로46번길 8 1층') 리뷰가 아니라서 건너뜀
+_ADDRESS_LIKE = re.compile(r"\d+\s*(번길|길|로)\s*\d|\d+\s*층|^(출처|주소|위치|영업시간)\s*[:：]")
+# 블로그 말투 자음·이모티콘 덩어리(ㅎㅎ, ㅋㅋ, ㅠㅠ, ^^, ;;)는 지움
+_CHAT_NOISE = re.compile(r"[ㄱ-ㅎㅏ-ㅣ]{2,}|\^\^+|;;+")
 
 
 # 홈 추천 가이드의 리뷰 한 줄: 네이버 블로그 검색에서 그 장소 이름(첫 낱말)이 제목이나 요약에 든 첫 글의 요약.
@@ -187,10 +191,10 @@ def search_place_review(query, timeout=5, name=""):
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
-        text = " ".join(_strip_html(item.get("description")).split())
+        text = " ".join(_CHAT_NOISE.sub(" ", _strip_html(item.get("description"))).split())
         title = _strip_html(item.get("title"))
         link = item.get("link") if isinstance(item.get("link"), str) else ""
-        if len(text) < 10 or not link.startswith("https://") or _SPONSORED.search(text + title):
+        if len(text) < 10 or not link.startswith("https://") or _SPONSORED.search(text + title) or _ADDRESS_LIKE.search(text[:40]):
             continue
         if not key or key in re.sub(r"\s", "", title + text).lower():
             return {"text": text[:90], "link": link}

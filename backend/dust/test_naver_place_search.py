@@ -166,7 +166,9 @@ class NaverPlaceSearchTests(TestCase):
         api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
             {"title": "광안리 맛집", "description": "다른 가게 이야기인데 아주 길게 씁니다", "link": "https://blog.naver.com/a/1"},
             {"title": "<b>조개대표</b> 후기", "description": "업체로부터 제품을 제공받아 작성한 글입니다", "link": "https://blog.naver.com/a/2"},
-            {"title": "조개 대표 다녀옴", "description": "조개구이가 &amp; 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"},
+            {"title": "조개대표", "description": "조개대표 광안본점 부산 수영구 광안해변로 21 2층 영업시간", "link": "https://blog.naver.com/a/4"},
+            {"title": "조개대표", "description": "출처: 조개대표 공식 홈페이지 사진 모음입니다", "link": "https://blog.naver.com/a/5"},
+            {"title": "조개 대표 다녀옴", "description": "ㅎㅎㅎ 조개구이가 &amp; 신선하고 사장님이 친절해요 ^^", "link": "https://blog.naver.com/a/3"},
         ]}))
         self.assertEqual(places.search_place_review("부산 조개대표", name="조개대표 광안본점"), {"text": "조개구이가 & 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"})
         self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})
