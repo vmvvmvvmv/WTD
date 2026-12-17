@@ -175,11 +175,12 @@ export function CalendarEventEditor({
   const [isMapReady, setIsMapReady] = useState(false);
   // 지도 페이지가 12초 넘게 아무 신호도 없으면 '다시 불러오기'를 보여 줌(로딩 표시에 갇히지 않게)
   const [isMapLoadSlow, setIsMapLoadSlow] = useState(false);
+  // isMapLoadSlow도 보는 까닭: '다시 불러오기' 뒤 onLoadStart가 이 값을 끄면 12초를 새로 잼(안 그러면 다시 갇힘)
   useEffect(() => {
-    if (!isMapPickerOpen || isMapReady) return undefined;
+    if (!isMapPickerOpen || isMapReady || isMapLoadSlow) return undefined;
     const timer = setTimeout(() => setIsMapLoadSlow(true), 12000);
     return () => clearTimeout(timer);
-  }, [isMapPickerOpen, isMapReady]);
+  }, [isMapPickerOpen, isMapReady, isMapLoadSlow]);
   const pinLift = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(pinLift, { friction: 6, tension: 120, toValue: isMapMoving ? 1 : 0, useNativeDriver: true }).start();
