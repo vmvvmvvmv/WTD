@@ -261,7 +261,12 @@ def _plain(text):
     # <br>·태그를 줄바꿈/빈칸으로, 엔티티는 풀기
     text = re.sub(r"<br\s*/?>", "\n", text or "", flags=re.I)
     text = html.unescape(html.unescape(re.sub(r"<[^>]+>", "", text)))
+    # 관광공사 원문이 '- 평일 16:00~22:00- 주말 11:00~22:00'처럼 줄바꿈 없이 붙어 오면 '- 항목'마다 줄을 나눔
+    text = "\n".join(_BULLET_JOIN.sub("\n- ", line) if line.strip().startswith("-") else line for line in text.splitlines())
     return "\n".join(" ".join(line.split()) for line in text.splitlines()).strip()
+
+
+_BULLET_JOIN = re.compile(r"(?<=[\d)])\s?-\s?(?=[가-힣])")
 
 
 def _web_link(value):
@@ -373,7 +378,8 @@ def fetch_event_detail(event_id):
     cache_key = f"event_detail_v1_{event_id}"
     cached = cache.get(cache_key)
     if cached is not None:
-        return cached
+        # 하루 캐시에 옛 모양으로 남은 시간 줄도 바로 나눠 보이게
+        return {**cached, "time": _plain(cached.get("time"))}
     key = _service_key()
     if not key:
         return None
