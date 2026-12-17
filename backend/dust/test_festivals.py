@@ -60,6 +60,11 @@ class FestivalTests(SimpleTestCase):
         self.assertEqual(_web_link("www.dongnae.go.kr"), "https://www.dongnae.go.kr")
         self.assertEqual(_web_link("없음"), "")
         self.assertEqual(_plain("첫 줄<br>둘째 &amp;lt;줄&amp;gt;"), "첫 줄\n둘째 <줄>")
+        self.assertEqual(_plain("- 평일 16:00~22:00- 주말/크리스마스시즌 11:00~22:00"), "- 평일 16:00~22:00\n- 주말/크리스마스시즌 11:00~22:00")
+        self.assertEqual(_plain("- 하절기(3월~9월) 20:00 / 22:00- 동절기(10월~2월) 19:00"), "- 하절기(3월~9월) 20:00 / 22:00\n- 동절기(10월~2월) 19:00")
+        # '-'로 시작하지 않는 줄, 지명 사이 '-'는 그대로
+        self.assertEqual(_plain("10:00~18:00 (입장 17:00-폐장)"), "10:00~18:00 (입장 17:00-폐장)")
+        self.assertEqual(_plain("- 서울-부산 구간 운행"), "- 서울-부산 구간 운행")
         self.assertIsNone(fetch_event_detail("../etc"))
         self.assertIsNone(fetch_event_detail("culture-abc"))
 
