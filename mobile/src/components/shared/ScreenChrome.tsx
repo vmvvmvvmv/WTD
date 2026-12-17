@@ -31,11 +31,13 @@ export function WeatherBackdrop({ label }: { label?: string }) {
 // topColor: 화면이 10px 아래에서 올라오는 동안 위쪽 틈에 비치는 색. 주면 그 틈을 머리 색으로 채워 흰 띠가 번쩍이지 않게 한다.
 export function ScreenTransition({ children, topColor, transitionKey }: { children: ReactNode; topColor?: string; transitionKey: string }) {
   const translateY = useState(() => new Animated.Value(10))[0];
+  // 색 띠는 올라오는 동안만. 남겨 두면 비치는 내용(칩 등)을 내릴 때 상태바 아래에 어두운 띠로 보임
+  const [doneKey, setDoneKey] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     translateY.setValue(10);
     const transition = Animated.timing(translateY, { duration: 220, easing: Easing.out(Easing.cubic), toValue: 0, useNativeDriver: true });
-    transition.start();
+    transition.start(({ finished }) => { if (finished) setDoneKey(transitionKey); });
     return () => transition.stop();
   }, [transitionKey, translateY]);
 
@@ -47,7 +49,7 @@ export function ScreenTransition({ children, topColor, transitionKey }: { childr
   if (!topColor) return screen;
   return (
     <View style={styles.screenTransition}>
-      <View pointerEvents="none" style={{ backgroundColor: topColor, height: 12, left: 0, position: 'absolute', right: 0, top: 0 }} />
+      {doneKey !== transitionKey && <View pointerEvents="none" style={{ backgroundColor: topColor, height: 12, left: 0, position: 'absolute', right: 0, top: 0 }} />}
       {screen}
     </View>
   );

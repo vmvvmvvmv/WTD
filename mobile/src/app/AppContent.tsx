@@ -631,7 +631,7 @@ export function AppContent() {
         onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll}
         scrollEventThrottle={16}
         style={styles.screenTransitionScroll}
-        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, toduShown && { paddingBottom: 30 + TODU_ROOM }]}
+        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, toduShown && activeTab !== 'recommend' && { paddingBottom: 30 + TODU_ROOM }]}
         keyboardShouldPersistTaps="handled"
        refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={() => { emitTodu({ kind: 'refresh' }); loadCurrentDust(); }} />}
       >
@@ -684,7 +684,7 @@ export function AppContent() {
                   <DoodleIcon color={topInk.main} name="chevron-back" noSpark size={24} />
                 </Pressable>
               )}
-              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>{activeTab === 'recommend' ? '추천' : '설정'}</Text>
+              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>{activeTab === 'recommend' ? '일정 추천' : '설정'}</Text>
             </View>
           </View>
         )}
@@ -750,6 +750,9 @@ export function AppContent() {
               setActiveTab('calendar');
             }}
             todayDateLabel={todayDateLabel}
+            weather={weather}
+            weatherHourlyItems={weatherHourlyItems}
+            weatherMidTermItems={weatherMidTermItems}
           />
         )}
 

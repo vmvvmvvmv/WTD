@@ -388,10 +388,15 @@ export class ToduMotion {
     tgt.wave = 1;
     tgt.lean = 0.5 * Math.sin(this.clock * 0.37);
     if (!this.timeline.length && !this.petting) tgt.tail = 0.25 * Math.sin(this.clock * 0.7);
-    for (const k in SPR) {
-      const [kk, z] = SPR[k], goal = k === 'tailTip' ? cur.tail : tgt[k];
-      vel[k] += (kk * (goal - cur[k]) - 2 * z * Math.sqrt(kk) * vel[k]) * dt;
-      cur[k] += vel[k] * dt;
+    // 스프링은 1/60초 이하로 잘게 나눠 계산: 화면이 버벅여 dt가 0.1초가 되면 센 스프링(귀 520)이 발산해
+    // 그림 좌표가 1e39까지 커지고 안드로이드 SVG가 앱을 끔(일정 추천 '더 보기'에서 재현)
+    const n = Math.ceil(dt * 60), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      for (const k in SPR) {
+        const [kk, z] = SPR[k], goal = k === 'tailTip' ? cur.tail : tgt[k];
+        vel[k] += (kk * (goal - cur[k]) - 2 * z * Math.sqrt(kk) * vel[k]) * h;
+        cur[k] += vel[k] * h;
+      }
     }
     cur.phase += dt * 2.6;
     // 매달린 동안 꼬리를 이리저리 휙휙

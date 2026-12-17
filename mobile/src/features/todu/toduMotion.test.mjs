@@ -226,3 +226,13 @@ test('새 몸짓(쳐다보기·하품·세수·털기)을 시키면 실제로 �
     assert.ok(diff(motion.frame().white, rest) > 15, `${cue}: 움직임`);
   }
 });
+
+test('화면이 버벅여 한 번에 0.1초씩 건너뛰어도 그림 좌표가 터지지 않음', () => {
+  const motion = new ToduMotion(seeded());
+  motion.tap(980, 900);
+  for (let i = 0; i < 200; i++) motion.step(0.1);
+  const frame = motion.frame();
+  // 지수 표기(1e+39)·NaN이 끼면 안드로이드 SVG가 앱을 끔
+  for (const key of ['blue', 'white', 'peach', 'ink']) assert.ok(/^[-\d MCLZ]+$/.test(frame[key]) && nums(frame[key]).every((v) => Math.abs(v) < 5000), key);
+  assert.ok(Object.values(motion.cur).every((v) => Math.abs(v) < 100));
+});

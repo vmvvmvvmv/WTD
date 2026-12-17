@@ -75,16 +75,36 @@ test('일정에는 장소 이름·좌표·실내외가 들어간다', () => {
 });
 
 test('행사 일정은 열리는 첫날 저녁, 오늘 저녁이 지났으면 내일', async () => {
-  const { festivalEvent } = await import('./hotPlaces.ts');
+  const { bestOutingDay, festivalEvent } = await import('./hotPlaces.ts');
+  assert.equal(bestOutingDay([{ day: 'a', rainy: true, temperature: 9 }, { day: 'b', rainy: false, temperature: 3 }, { day: 'c', rainy: false, temperature: 5 }, { day: 'd', rainy: false, temperature: 5 }]), 'c');
+  assert.equal(bestOutingDay([{ day: 'a', rainy: true }]), null);
   const item = { address: '부산광역시 동래구 온천천로', end: '2027-02-10', lat: 35.2, lng: 129.08, start: '2026-12-18', title: '온천천 빛축제' };
   assert.equal(festivalEvent(item, '2026-12-17', 10).date, '2026-12-18');
   const ongoing = festivalEvent({ ...item, start: '2026-12-01' }, '2026-12-17', 10);
   assert.deepEqual([ongoing.date, ongoing.time, ongoing.endTime, ongoing.locationCity, ongoing.locationRegion], ['2026-12-17', '18:00', '20:00', '부산', '동래구']);
   assert.equal(festivalEvent({ ...item, start: '2026-12-01' }, '2026-12-17', 21).date, '2026-12-18');
   assert.equal(festivalEvent({ ...item, start: '2026-12-01', end: '2026-12-17' }, '2026-12-17', 21).date, '2026-12-17');
+  assert.equal(festivalEvent(item, '2026-12-17', 10, undefined, '2026-12-20').date, '2026-12-20');
+  const spot = festivalEvent({ ...item, end: '', kind: '스키장', start: '' }, '2026-12-17', 17);
+  assert.deepEqual([spot.date, spot.time, spot.endTime], ['2026-12-18', '10:00', '16:00']);
   const timed = festivalEvent(item, '2026-12-17', 10, '17:00~23:00');
   assert.deepEqual([timed.date, timed.time, timed.endTime], ['2026-12-18', '17:00', '23:00']);
   assert.deepEqual([festivalEvent(item, '2026-12-17', 10, '상시').time, festivalEvent(item, '2026-12-17', 10, '9:30~8:00').time], ['18:00', '18:00']);
   const show = festivalEvent({ ...item, kind: '공연', place: '어댑터씨어터' }, '2026-12-17', 10);
   assert.deepEqual([show.activityType, show.location, show.title], ['indoor', '어댑터씨어터', '온천천 빛축제']);
+});
+
+test('일정 추천 자동 테마', async () => {
+  const { inFestivalTheme } = await import('./hotPlaces.ts');
+  const ev = (title, start, end, kind = '축제') => ({ address: '', end, kind, lat: null, lng: null, start, title });
+  // 2026-12-17은 목요일 → 이번 주말은 12/19~20
+  assert.equal(inFestivalTheme('이번 주말', ev('a', '2026-12-20', '2026-12-20'), '2026-12-17'), true);
+  assert.equal(inFestivalTheme('이번 주말', ev('a', '2026-12-17', '2026-12-18'), '2026-12-17'), false);
+  // 일요일이면 오늘만
+  assert.equal(inFestivalTheme('이번 주말', ev('a', '2026-12-20', '2026-12-20'), '2026-12-20'), true);
+  assert.equal(inFestivalTheme('이번 주말', ev('a', '2026-12-21', '2026-12-26'), '2026-12-20'), false);
+  assert.equal(inFestivalTheme('비 와도 OK', ev('공연', 'x', 'y', '공연'), 'x'), true);
+  assert.equal(inFestivalTheme('연말·크리스마스', ev('크리스마스 빌리지 부산', 'x', 'y'), 'x'), true);
+  assert.equal(inFestivalTheme('빛축제', ev('온천천 빛축제', 'x', 'y'), 'x'), true);
+  assert.equal(inFestivalTheme('빛축제', ev('알아차림 : 마음공부', 'x', 'y', '전시'), 'x'), false);
 });

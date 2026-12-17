@@ -2,6 +2,7 @@ import html
 import logging
 import re
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from django.core.cache import cache
@@ -165,6 +166,71 @@ def fetch_national_festivals(today):
     return events
 
 
+# 겨울(11~2월)에만 스키장·눈썰매장(관광공사 레포츠 낱말 검색, 날짜 없는 장소). 앱의 '# 스키·눈썰매' 테마.
+SPOT_URL = "https://apis.data.go.kr/B551011/KorService2/searchKeyword2"
+WINTER_MONTHS = (11, 12, 1, 2)
+WINTER_SPOT_KINDS = ("스키장", "눈썰매장")
+SPOT_CACHE_SECONDS = 24 * 60 * 60
+SPOT_LIMIT = 25
+
+
+def _parse_spots(data, kind):
+    body = ((data or {}).get("response") or {}).get("body") or {}
+    items = (body.get("items") or {}) if isinstance(body.get("items"), dict) else {}
+    raw = items.get("item") or []
+    raw = raw if isinstance(raw, list) else [raw]
+    spots = []
+    for item in raw:
+        title = (item.get("title") or "").strip()
+        # '수상스키장'은 여름 것
+        if not title or "수상" in title or kind not in title:
+            continue
+        spots.append({
+            "id": str(item.get("contentid") or title),
+            "title": title,
+            "start": "",
+            "end": "",
+            "address": " ".join(f"{item.get('addr1') or ''} {item.get('addr2') or ''}".split()),
+            "lat": _to_float(item.get("mapy")),
+            "lng": _to_float(item.get("mapx")),
+            "image": (item.get("firstimage") or item.get("firstimage2") or "").strip().replace("http://", "https://", 1),
+            "tel": (item.get("tel") or "").strip(),
+            "kind": kind,
+            "place": "",
+        })
+    return spots
+
+
+def fetch_winter_spots(today):
+    """겨울이면 전국 스키장·눈썰매장, 아니면 빈 목록. 하루 한 번 받음(실패는 캐시 안 함)."""
+    if today.month not in WINTER_MONTHS:
+        return []
+    key = _service_key()
+    if not key:
+        return []
+    cache_key = f"winter_spots_v1_{today.isoformat()}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    spots = []
+    try:
+        for kind in WINTER_SPOT_KINDS:
+            response = public_api_get(SPOT_URL, params={"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json",
+                                                        "numOfRows": 50, "pageNo": 1, "keyword": kind, "contentTypeId": 28}, timeout=10)
+            response.raise_for_status()
+            spots += _parse_spots(response.json(), kind)
+    except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
+        logger.warning("winter spots failed: %s", type(exc).__name__)
+        return []
+    cache.set(cache_key, spots, SPOT_CACHE_SECONDS)
+    return spots
+
+
+def spots_for_area(spots, area, limit=SPOT_LIMIT):
+    # 내 시·도 것을 먼저, 나머지는 전국(부산엔 스키장이 없음)
+    return sorted(spots, key=lambda spot: (not _in_area(spot["address"], area), spot["kind"], spot["title"]))[:limit]
+
+
 def _in_area(address, area):
     first = (address or "").split(" ")[0]
     # '전남광주통합특별시'처럼 새 이름도 시·도 이름이 들어 있으면 같은 곳으로 봄
@@ -221,8 +287,10 @@ def _tour_detail(content_id, key):
     common.raise_for_status()
     item = _first_item(common.json())
     intro_item = {}
+    # 행사(15)가 아니면 그 종류로 소개를 받음(레포츠 28: 이용 시간·요금·문의)
+    content_type = str((item or {}).get("contenttypeid") or 15)
     try:
-        intro = public_api_get(TOUR_INTRO_URL, params={**base, "contentTypeId": 15}, timeout=10)
+        intro = public_api_get(TOUR_INTRO_URL, params={**base, "contentTypeId": content_type}, timeout=10)
         intro.raise_for_status()
         intro_item = _first_item(intro.json())
     except Exception:  # noqa: BLE001 - 소개(시간·요금)는 없어도 됨
@@ -231,11 +299,11 @@ def _tour_detail(content_id, key):
         return None
     return {
         "overview": _plain(item.get("overview"))[:1200],
-        "time": _plain(intro_item.get("playtime")),
+        "time": _plain(intro_item.get("playtime") or intro_item.get("usetimeleports")),
         "place": _plain(intro_item.get("eventplace")),
         "address": " ".join(f"{item.get('addr1') or ''} {item.get('addr2') or ''}".split()),
-        "price": _plain(intro_item.get("usetimefestival")),
-        "tel": _plain(item.get("tel") or intro_item.get("sponsor1tel")),
+        "price": _plain(intro_item.get("usetimefestival") or intro_item.get("usefeeleports")),
+        "tel": _plain(item.get("tel") or intro_item.get("sponsor1tel") or intro_item.get("infocenterleports")),
         "homepage": _web_link(item.get("homepage") or intro_item.get("eventhomepage")),
         "booking": "",
     }
@@ -258,6 +326,33 @@ def _culture_detail(seq, key):
         "homepage": _web_link(get("placeUrl")),
         "booking": _web_link(get("url")),
     }
+
+
+SUMMARY_FETCH_LIMIT = 10
+SUMMARY_MAX_CHARS = 70
+
+
+def _summary(overview):
+    """소개 글의 첫 문장(길면 70자에서 자름). 배너 한 줄 소개용."""
+    # 보도자료식 괄호 덧붙임("해운대구(구청장 ○○○)는")은 뺌
+    text = re.sub(r"\s+", " ", re.sub(r"\([^()]{1,20}\)", "", overview or "")).strip()
+    if not text:
+        return ""
+    match = re.match(r"(.+?[.!?。])(\s|$)", text)
+    sentence = match.group(1) if match else text
+    return sentence if len(sentence) <= SUMMARY_MAX_CHARS else sentence[: SUMMARY_MAX_CHARS - 1].rstrip() + "…"
+
+
+def attach_summaries(events, fetch_limit=SUMMARY_FETCH_LIMIT):
+    """목록 행사마다 한 줄 소개(summary)를 붙임. 하루 캐시된 상세를 쓰고, 없는 것은 한 번에 앞에서부터 10건만 새로 받음.
+    shortcut: 공공데이터 하루 호출 한도 때문에 한 요청에 10건씩만 채움, 목록을 몇 번 열면 다 채워짐(한도가 넉넉하면 늘리기)."""
+    details = {event["id"]: cache.get(f"event_detail_v1_{event['id']}") for event in events}
+    missing = [event_id for event_id, detail in details.items() if detail is None][:fetch_limit]
+    if missing:
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            for event_id, detail in zip(missing, pool.map(fetch_event_detail, missing)):
+                details[event_id] = detail
+    return [{**event, "summary": _summary((details.get(event["id"]) or {}).get("overview"))} for event in events]
 
 
 def fetch_event_detail(event_id):
