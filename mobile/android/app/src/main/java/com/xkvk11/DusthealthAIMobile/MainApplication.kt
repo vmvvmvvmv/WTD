@@ -8,6 +8,8 @@ import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.ReactHost
+import com.facebook.react.ReactInstanceEventListener
+import com.facebook.react.bridge.ReactContext
 import com.facebook.react.common.ReleaseLevel
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint
 
@@ -41,6 +43,12 @@ class MainApplication : Application(), ReactApplication {
       ReleaseLevel.STABLE
     }
     loadReactNative(this)
+    // 모든 창(Modal)에서 ESC를 뒤로 가기처럼(EscAsBack.kt)
+    reactHost.addReactInstanceEventListener(object : ReactInstanceEventListener {
+      override fun onReactContextInitialized(context: ReactContext) {
+        context.addExtraWindowEventListener(EscAsBack)
+      }
+    })
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
   }
 

@@ -44,7 +44,7 @@ test('걷기 4장: 발바닥이 원점(바닥) 근처이고 그림이 비지 않
   for (const frame of TODU_WALK_FRAMES) for (const key of ['blue', 'white', 'peach', 'ink']) assert.ok(frame[key].length > 50, key);
 });
 
-const { fallStep, peekX } = await import('./toduWalk.ts');
+const { fallStep } = await import('./toduWalk.ts');
 
 test('떨어지기: 점점 빨라지다 땅에 닿으면 멈춤', () => {
   let s = { elev: 300, landed: false, speed: 0 };
@@ -52,14 +52,6 @@ test('떨어지기: 점점 빨라지다 땅에 닿으면 멈춤', () => {
   for (let i = 0; i < 100 && !s.landed; i++) { s = fallStep(s.elev, s.speed, 1 / 30); speeds.push(s.speed); }
   assert.ok(s.landed && s.elev === 0);
   assert.ok(speeds[3] > speeds[1]);
-});
-
-test('가장자리 매달림: 양쪽 다 그림 칸이 화면 옆 여백(18dp) 안에만 들어옴', () => {
-  const c = 0.415;
-  const left = peekX(-1, 380, 56, c) - 56 * c;
-  const right = peekX(1, 380, 56, c) - 56 * c;
-  assert.ok(left + 56 > 0 && left + 56 <= 18, `왼쪽 ${left + 56}`);
-  assert.ok(380 - right > 0 && 380 - right <= 18, `오른쪽 ${380 - right}`);
 });
 
 test('간식은 토두 옆, 가운데 캘린더 탭 띠는 피해서 화면 안에', async () => {

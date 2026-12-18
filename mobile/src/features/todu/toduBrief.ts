@@ -3,12 +3,18 @@
 // - 하루 요약: 아직 안 한 다음 일정과 그때 날씨를 한 줄로
 // - 하루 리듬: 시간대로 자는지·아침인지
 // - 끝난 일정 칭찬: 앱을 보는 동안 일정이 끝나면 한 번
-// - 궂은 날 실외 일정: 3시간 안에 비·눈·천둥 속 실외 일정이 있으면 실내로 바꾸거나 시간 옮기자고 한 번
+// - 궂은 날 실외 일정: 3시간 안에 비·눈·천둥·나쁜 미세먼지 속 실외 일정이 있으면 실내로 바꾸거나 시간 옮기자고 한 번(괜찮은 시각이 있으면 그 시각으로)
+// - 챙길 것: 일정 전 알림에 그때 날씨로 우산·마스크·외투·물
+// - 내일 예고: 저녁에 내일 첫 일정과 그때 날씨
 
 export type ToduPlanWeather = 'clear' | 'cloudy' | 'rain' | 'snow' | 'thunder' | 'wind' | 'unknown';
 // kind: 실외·실내·이동(일정의 활동 종류)
 // end: 오늘 끝나는 시각('HH:MM', 하루 일정만). 있으면 토두가 지금 시각으로 끝났는지 직접 봄
-export type ToduPlan = { done: boolean; end?: string; id: string; kind?: 'outdoor' | 'indoor' | 'transit'; start: string; title: string; weather: ToduPlanWeather; canMove: boolean };
+// dust: 그때 미세먼지 나쁨, temp: 그때 기온, moveTo: 같은 날 옮기면 괜찮은 시각('HH:MM')
+export type ToduPlan = {
+  canMove: boolean; done: boolean; dust?: boolean; end?: string; id: string; kind?: 'outdoor' | 'indoor' | 'transit';
+  moveTo?: string; start: string; temp?: number; title: string; weather: ToduPlanWeather;
+};
 export type ToduDayPart = 'asleep' | 'morning' | 'day' | 'night';
 
 export const REMIND_MINUTES = 30;
@@ -26,11 +32,14 @@ export function spokenTime(hhmm: string) {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h >= 12 ? '오후 ' : ''}${h12}시${mm ? ` ${mm}분` : ''}`;
 }
-// 받침 있으면 '이에요', 없으면 '예요'(제목 끝 글자 기준, 한글이 아니면 '예요')
-const josaYe = (word: string) => {
+// 끝 글자 받침: 0 없음(한글 아니어도), 8 ㄹ, 그 밖은 받침 있음
+const batchim = (word: string) => {
   const c = word.charCodeAt(word.length - 1) - 0xac00;
-  return c >= 0 && c <= 11171 && c % 28 ? '이에요' : '예요';
+  return c >= 0 && c <= 11171 ? c % 28 : 0;
 };
+const josaYe = (word: string) => (batchim(word) ? '이에요' : '예요');
+// '5시로', '5시 30분으로'
+const toTime = (hhmm: string) => { const s = spokenTime(hhmm); return s + (batchim(s) && batchim(s) !== 8 ? '으로' : '로'); };
 const short = (title: string) => (title.length > 10 ? `${title.slice(0, 10)}…` : title);
 
 const WEATHER_TIP: Partial<Record<ToduPlanWeather, string>> = {
@@ -39,6 +48,26 @@ const WEATHER_TIP: Partial<Record<ToduPlanWeather, string>> = {
   thunder: '천둥 쳐요. 밖은 피해요!',
   wind: '바람 세요. 단단히 입어요!',
 };
+
+const WEATHER_HEAD: Partial<Record<ToduPlanWeather, string>> = { rain: '비 와요.', snow: '눈 와요.', wind: '바람 세요.' };
+
+// 나가기 전 챙길 것: 비·눈이면 우산, 미세먼지 나쁘면 마스크, 5도 이하면 따뜻한 외투, 30도 이상이면 물
+export function packList(p: ToduPlan) {
+  const items: string[] = [];
+  if (p.weather === 'rain' || p.weather === 'snow') items.push('우산');
+  if (p.dust) items.push('마스크');
+  if (typeof p.temp === 'number' && p.temp <= 5) items.push('따뜻한 외투');
+  if (typeof p.temp === 'number' && p.temp >= 30) items.push('물');
+  return items;
+}
+// 그때 날씨 한마디 + 챙길 것. 천둥은 챙길 것보다 밖을 피하라는 말이 먼저.
+function weatherTip(p: ToduPlan) {
+  const items = packList(p);
+  if (p.weather === 'thunder' || !items.length) return WEATHER_TIP[p.weather] ?? null;
+  const pack = `${items.map((w, i) => (i < items.length - 1 ? w + (batchim(w) ? '이랑' : '랑') : w)).join(' ')} 챙겨요!`;
+  const head = WEATHER_HEAD[p.weather] ?? (p.dust ? '미세먼지 나빠요.' : '');
+  return head ? `${head} ${pack}` : pack;
+}
 
 // 시작 0~30분 전이고 아직 안 한 일정. 이미 알린 건 빼고 가장 이른 것.
 export function dueReminder(plans: readonly ToduPlan[], now: Date, reminded: ReadonlySet<string>) {
@@ -50,7 +79,7 @@ export function dueReminder(plans: readonly ToduPlan[], now: Date, reminded: Rea
     .sort((a, b) => a.left - b.left)[0];
   if (!due) return null;
   const when = due.left <= 1 ? '지금' : `${due.left}분 뒤`;
-  const tip = WEATHER_TIP[due.p.weather] ?? '다녀와요!';
+  const tip = weatherTip(due.p) ?? '다녀와요!';
   return { id: due.p.id, line: `${when} ${short(due.p.title)}${josaYe(short(due.p.title))}. ${tip}` };
 }
 
@@ -77,18 +106,21 @@ export const praiseLine = (plan: ToduPlan, random: () => number = Math.random) =
 const BAD_OUTSIDE: Partial<Record<ToduPlanWeather, string>> = { rain: '비 와요', snow: '눈 와요', thunder: '천둥 쳐요' };
 export const WARN_MINUTES = 180;
 
-// 3시간 안의 실외 일정인데 비·눈·천둥이면 한 번: 실내로 바꾸거나(옮길 시간이 있으면) 시간 옮기자고
+// 3시간 안의 실외 일정인데 비·눈·천둥이면(아니면 미세먼지가 나쁘면) 한 번: 괜찮은 시각이 있으면 그리로, 아니면 실내로 바꾸거나 시간 옮기자고
+const badOutside = (p: ToduPlan) => BAD_OUTSIDE[p.weather] ?? (p.dust ? '미세먼지 나빠요' : undefined);
 export function outdoorWarning(plans: readonly ToduPlan[], now: Date, warned: ReadonlySet<string>) {
   const t = nowMinutes(now);
   const hit = plans
-    .filter((p) => !p.done && p.kind === 'outdoor' && BAD_OUTSIDE[p.weather] && !warned.has(p.id))
+    .filter((p) => !p.done && p.kind === 'outdoor' && badOutside(p) && !warned.has(p.id))
     .map((p) => ({ p, left: (minutesOf(p.start) ?? -1e9) - t }))
     .filter(({ left }) => left > REMIND_MINUTES && left <= WARN_MINUTES)
     .sort((a, b) => a.left - b.left)[0];
   if (!hit) return null;
   const { p } = hit;
-  const ask = p.canMove ? '실내에서 하거나 시간 옮겨 볼래요?' : '실내에서 해 볼래요?';
-  return { id: p.id, line: `${spokenTime(p.start)} ${short(p.title)} 때 ${BAD_OUTSIDE[p.weather]}. ${ask}` };
+  const ask = p.moveTo ? `${toTime(p.moveTo)} 옮겨 볼래요?`
+    : !BAD_OUTSIDE[p.weather] ? '마스크 챙기거나 실내에서 해 볼래요?'
+      : p.canMove ? '실내에서 하거나 시간 옮겨 볼래요?' : '실내에서 해 볼래요?';
+  return { id: p.id, line: `${spokenTime(p.start)} ${short(p.title)} 때 ${badOutside(p)}. ${ask}` };
 }
 
 // 아직 안 끝난 다음 일정 한 줄. 날씨가 궂으면 그걸, 옮길 시간이 있으면 옮기자고.
@@ -99,9 +131,19 @@ export function planBrief(plans: readonly ToduPlan[], now: Date) {
     .sort((a, b) => (minutesOf(a.start) ?? 0) - (minutesOf(b.start) ?? 0))[0];
   if (!next) return null;
   const head = `${spokenTime(next.start)} ${short(next.title)}`;
-  const tip = WEATHER_TIP[next.weather];
+  const tip = weatherTip(next);
   if (!tip) return `${head}, 날씨 괜찮아요!`;
-  return next.canMove ? `${head} 때 ${tip.split('.')[0]}. 시간 옮겨 볼래요?` : `${head} 때 ${tip}`;
+  if (!next.canMove || !tip.includes('.')) return `${head} 때 ${tip}`;
+  return `${head} 때 ${tip.split('.')[0]}. ${next.moveTo ? toTime(next.moveTo) : '시간'} 옮겨 볼래요?`;
+}
+
+// 내일 첫 일정 한 줄(저녁 예고)
+export function tomorrowBrief(plans: readonly ToduPlan[]) {
+  const first = [...plans].sort((a, b) => (minutesOf(a.start) ?? 0) - (minutesOf(b.start) ?? 0))[0];
+  if (!first) return null;
+  const head = `내일 ${spokenTime(first.start)} ${short(first.title)}`;
+  const tip = weatherTip(first);
+  return tip ? `${head} 때 ${tip}` : `${head}, 날씨 괜찮아요!`;
 }
 
 // 1~6시 잠, 6~10시 아침, 22~1시 밤, 나머지 낮
@@ -142,18 +184,18 @@ export function nyang(text: string) {
 }
 
 // 오늘 이미 한 알림·경고와 일정마다 본 완료 여부: 앱을 껐다 켜도 같은 말을 또 하지 않게 저장. 날이 바뀌면 비움.
-export type ToduMemory = { reminded: Set<string>; seen: Map<string, boolean>; warned: Set<string> };
+export type ToduMemory = { previewed: boolean; reminded: Set<string>; seen: Map<string, boolean>; warned: Set<string> };
 export function parseToduMemory(raw: string | null | undefined, today: string): ToduMemory {
-  const empty: ToduMemory = { reminded: new Set(), seen: new Map(), warned: new Set() };
+  const empty: ToduMemory = { previewed: false, reminded: new Set(), seen: new Map(), warned: new Set() };
   try {
     const v = JSON.parse(raw ?? '');
     if (v?.day !== today) return empty;
     const ids = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : []);
     const seen = v.seen && typeof v.seen === 'object' ? Object.entries(v.seen).filter((e): e is [string, boolean] => typeof e[1] === 'boolean') : [];
-    return { reminded: new Set(ids(v.reminded)), seen: new Map(seen), warned: new Set(ids(v.warned)) };
+    return { previewed: v.previewed === true, reminded: new Set(ids(v.reminded)), seen: new Map(seen), warned: new Set(ids(v.warned)) };
   } catch {
     return empty;
   }
 }
 export const toduMemoryJson = (m: ToduMemory, today: string) =>
-  JSON.stringify({ day: today, reminded: [...m.reminded], seen: Object.fromEntries(m.seen), warned: [...m.warned] });
+  JSON.stringify({ day: today, previewed: m.previewed, reminded: [...m.reminded], seen: Object.fromEntries(m.seen), warned: [...m.warned] });
