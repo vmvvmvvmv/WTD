@@ -704,12 +704,13 @@ export function AppContent() {
             }}
             onMoveCalendarEvent={updateCalendarEvent}
             onDeleteFollowingCalendarEvents={removeFollowingCalendarEvents}
+            // 홈 날짜별 예보 아래·일정 가이드 아래 '+ 일정 추가'는 입력 창까지 열지 않고 캘린더의 그 날짜 창까지만 연다(12-19 사용자 결정).
             onAddForDate={(date) => {
-              setCalendarAddDate(date);
+              setCalendarOpenDate(date);
               setActiveTab('calendar');
             }}
             onAddToday={() => {
-              setCalendarAddDate(todayDateLabel);
+              setCalendarOpenDate(todayDateLabel);
               setActiveTab('calendar');
             }}
             onOpenCalendar={() => setActiveTab('calendar')}

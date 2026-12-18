@@ -34,7 +34,7 @@ def sample_messages(region: str) -> list[tuple[str, str]]:
         build_weather_morning_message(region, points, [{"time": "09:00", "endTime": "10:00"}, {"time": "14:00"}, {"time": "18:00"}]),
         (event_weather_title(region, "06:00", early), early_body),
         (soon_title(region, [(14, "rain", "")]), "14시쯤 비가 내리겠습니다. 외출하신다면 우산 챙기셔야겠습니다."),
-        ("[일정 날씨] 내일 14:00 일정에 비 예보", "내일 14:00 일정 시간에 비 소식이 새로 들어왔습니다.\n우산 챙기시면 좋겠습니다."),
+        (f"[일정 날씨] {region} | 내일 14:00 일정에 비 예보", "내일 14:00 일정 시간에 비 소식이 새로 들어왔습니다.\n우산 챙기시면 좋겠습니다."),
         build_weekly_message(region, [(at(9), "비"), (at(14), None), (at(18), "눈")]),
         build_dust_spike_message(region, "", SimpleNamespace(pm10_value=100, pm25_value=None), (None, None)),
         build_warning_message(region, SimpleNamespace(kind="강풍", level="주의보")),
@@ -54,7 +54,7 @@ class Command(BaseCommand):
             self.stdout.write("보낼 기기 번호를 --device 로 주세요. 앱을 방금 연 기기가 맨 위예요.")
             return
         device = NotificationDevice.objects.get(id=options["device"])
-        for title, body in sample_messages(device.region or "우리 동네"):
+        for title, body in sample_messages(f"{device.city} {device.region}".strip() or "우리 동네"):
             send_expo_push(device.expo_push_token, title, body, {"type": "sample"})
             self.stdout.write(f"sent: {title}")
             time.sleep(1)  # 알림창에 순서대로 쌓이게.
