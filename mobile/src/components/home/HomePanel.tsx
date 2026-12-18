@@ -92,7 +92,7 @@ export function HomePanel({
   onDeleteCalendarEvent?: (eventId: string) => void;
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
   onDeleteFollowingCalendarEvents?: (event: CalendarEvent) => void;
-  // 오늘 날짜로 일정 추가(캘린더를 열고 오늘 창과 직접·AI 등록 메뉴를 펼침).
+  // 캘린더로 가서 그 날짜 창을 엶(날짜별 예보 아래·일정 가이드 아래 '+ 일정 추가', 입력 창은 안 엶).
   onAddForDate?: (date: string) => void;
   onAddToday?: () => void;
   // 추천 가이드의 동네 핫플을 눌러 바로 일정으로 넣음

@@ -130,7 +130,7 @@ const appStyles = StyleSheet.create({
   homeHeroBannerImage: { justifyContent: 'flex-start', paddingTop: 0, paddingBottom: 0 },
   homeHeroBannerBottom: { backgroundColor: '#FFFFFF', borderBottomColor: '#ECECEF', borderBottomWidth: 1 },
   homeGaugeFeature: { backgroundColor: '#216DC8', overflow: 'hidden', paddingTop: 0 },
-  homeGaugeFeatureImage: { bottom: 0, height: '100%', left: 0, opacity: 0.88, position: 'absolute', right: 0, top: 0, width: '100%' },
+  homeGaugeFeatureImage: { bottom: 0, height: '100%', left: 0, position: 'absolute', right: 0, top: 0, width: '100%' },
   homeFallingWeatherLayer: { height: 260, left: '-40%', position: 'absolute', top: 0, width: '180%' },
   homeWindCloud: { position: 'absolute' },
   homeSunLayer: { left: '14%', position: 'absolute', top: '18%' },
@@ -173,10 +173,20 @@ const appStyles = StyleSheet.create({
   homeHeroBannerForecastEmpty: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'center', minHeight: 64 },
   homeHeroBannerForecastEmptyText: { color: textColors.muted, fontSize: 12, fontWeight: '500' },
   homeForecastAddButton: { alignSelf: 'flex-end', paddingVertical: 6 },
-  homeHeroBannerForecastScroll: { marginTop: 2 },
-  // 시간별 예보 줄 왼쪽 끝 '‹ 지난 시간'(왼쪽에 지난 시간이 숨어 있을 때만).
-  homeForecastPastHint: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, elevation: 2, left: 0, paddingHorizontal: 8, paddingVertical: 3, position: 'absolute', shadowColor: '#0F172A', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.12, shadowRadius: 3, top: 2 },
-  homeForecastPastHintText: { color: bauhausColors.blueText, fontSize: 10, fontWeight: '700' },
+  // 오늘 이따가 그래프: 하늘 띠가 화면 끝까지 닿게 섹션 안쪽 여백(16)만큼 밖으로 뺀다.
+  homeHeroBannerForecastScroll: { marginHorizontal: -16, marginTop: 4 },
+  homeHourGraphHeader: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingBottom: 8, paddingHorizontal: 16 },
+  homeHourGraphHeadline: { color: textColors.heading, flexShrink: 1, fontSize: 15, fontWeight: '700' },
+  homeHourGraphRange: { color: textColors.secondary, fontSize: 12, fontWeight: '500' },
+  homeHourGraphCell: { alignItems: 'center', bottom: 0, position: 'absolute', top: 0 },
+  homeHourGraphTime: { color: textColors.secondary, fontSize: 11, fontWeight: '500', textAlign: 'center' },
+  homeHourGraphIcon: { alignItems: 'center', justifyContent: 'center' },
+  homeHourGraphTemp: { color: textColors.heading, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  homeHourGraphRain: { alignItems: 'center', flexDirection: 'row', gap: 3 },
+  homeHourGraphRainText: { fontSize: 11, fontWeight: '500' },
+  // 맨 아래 얇은 하늘 시간대 띠와, 띠가 바뀌는 칸에 붙는 이름(밤·해 뜰·질 녘·낮·비).
+  homeHourGraphStrip: { height: 8, position: 'absolute' },
+  homeHourGraphBandName: { color: textColors.muted, fontSize: 10, fontWeight: '500', left: 4, position: 'absolute', width: 90 },
   homeForecastDayRow: { flexDirection: 'row', gap: 4 },
   homeForecastDay: { alignItems: 'center', borderRadius: 14, flex: 1, gap: 5, minWidth: 0, paddingHorizontal: 2, paddingVertical: 9 },
   // 고른 날짜는 상자 대신 강조색 밑줄로 표시한다(앱 전체가 상자 없는 화면).
@@ -186,17 +196,7 @@ const appStyles = StyleSheet.create({
   // 글자를 크게 키운 폰에서도 칸 밖으로 넘치지 않고 숫자가 '…'로 줄게.
   homeForecastDayTempRow: { alignItems: 'center', flexDirection: 'row', gap: 3, maxWidth: '100%' },
   homeHeroBannerForecastContent: { gap: 4, paddingLeft: 2, paddingRight: 16 },
-  homeHeroBannerForecastItem: { alignItems: 'center', gap: 4, paddingHorizontal: 2, paddingVertical: 9 },
-  // 고른 시간도 날짜와 같이 상자 대신 밑줄.
-  homeHeroBannerForecastItemCurrent: { borderBottomColor: bauhausColors.blue, borderBottomWidth: 2 },
-  homeHeroBannerForecastTime: { color: textColors.secondary, fontSize: 10, fontWeight: '500', textAlign: 'center' },
   homeHeroBannerForecastTimeCurrent: { color: bauhausColors.blueText, fontWeight: '700' },
-  homeHeroBannerForecastTemp: { color: textColors.heading, fontSize: 15, fontWeight: '700' },
-  homeHeroBannerForecastRain: { color: textColors.muted, fontSize: 9, fontWeight: '500' },
-  // 오늘 이미 지난 시간: 글자·아이콘을 옅게.
-  homeHeroBannerForecastPast: { color: textColors.muted },
-  homeHeroBannerForecastPastIcon: { opacity: 0.55 },
-  homeHeroBannerForecastRainActive: { color: bauhausColors.blueText, fontSize: 10, fontWeight: '700' },
   homeBestOutingRow: { alignItems: 'center', borderTopColor: '#ECECEF', borderTopWidth: 1, flexDirection: 'row', gap: 6, marginTop: 4, paddingHorizontal: 2, paddingVertical: 10 },
   homeBestOutingText: { color: textColors.primary, flex: 1, fontSize: 13, fontWeight: '600' },
   homeBestOutingTime: { color: bauhausColors.blueText, fontWeight: '700' },

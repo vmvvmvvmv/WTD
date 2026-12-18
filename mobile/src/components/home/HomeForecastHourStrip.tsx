@@ -1,24 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Reanimated, {
-  Extrapolation,
-  FadeInRight,
-  interpolate,
-  ReduceMotion,
-  type SharedValue,
-  useAnimatedReaction,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-} from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import Reanimated, { FadeInRight, ReduceMotion } from 'react-native-reanimated';
+import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
+import { accentTone } from '../../theme/appTheme';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
+import { hourGraphSummary, SKY_BAND_NAMES, SKY_STRIP_COLORS, skyBand, sunHours } from './hourGraph';
 
 export type ForecastHourItem = {
+  hour: string;
   index: number;
+  isCurrent?: boolean;
   isPast: boolean;
   isRainy: boolean;
   key: string;
@@ -33,38 +26,44 @@ function cellsPerScreen(width: number) {
   return width < 300 ? 4 : width < 380 ? 5 : 6;
 }
 
-// 날짜를 고르면 열리는 시간별 예보 줄.
-// 넘길 때 한 칸씩 딱 맞게 멈추고, 양 끝으로 갈수록 칸이 살짝 작고 흐려집니다(애니메이션 줄이기 설정이면 효과 없음).
-// 날짜를 바꾸면 줄이 오른쪽에서 밀려 들어옵니다. startIndex 칸(오늘이면 '지금')이 첫 화면 앞쪽에 보이게 엽니다.
-export function HomeForecastHourStrip({ dayKey, items, onSelect, selectedIndex, startIndex }: {
+// 칸 안 위에서부터: 시간 · 아이콘 · 기온 숫자 · 기온 선 · 비 확률 · 하늘 띠(+띠 이름).
+const TIME = 20;
+const ICON = 32;
+const TEMP = 26;
+const LINE = 34;
+const RAIN = 22;
+const STRIP = 8;
+const STRIP_LABEL = 18;
+const LINE_TOP = TIME + ICON + TEMP;
+const STRIP_TOP = LINE_TOP + LINE + RAIN;
+const HEIGHT = STRIP_TOP + STRIP + STRIP_LABEL;
+
+function RainDrop({ color }: { color: string }) {
+  return (
+    <Svg height={10} viewBox="0 0 8 10" width={8}>
+      <Path d="M4 0C4 0 0 4.6 0 6.6a4 4 0 0 0 8 0C8 4.6 4 0 4 0Z" fill={color} />
+    </Svg>
+  );
+}
+
+// 날짜를 고르면(오늘은 처음부터) 열리는 시간별 예보. 숫자가 주인공이고, 기온 선은 가늘게 거든다.
+// 선 높이는 그날 하루 최저~최고 기준이라 넘겨 보면 낮에 올라가는 게 보인다. 하늘 시간대는 맨 아래 얇은 띠로만.
+// 보기 전용이라 칸을 눌러도 배너는 바뀌지 않는다. 위 요약 줄: 비·눈이 오면 아이콘 + '7시부터 비', 오른쪽에 최저·최고.
+export function HomeForecastHourStrip({ dayKey, items, startIndex }: {
   dayKey: string;
   items: ForecastHourItem[];
-  onSelect: (index: number) => void;
-  selectedIndex: number;
   startIndex: number;
 }) {
   const [width, setWidth] = useState(0);
   const cellWidth = width ? width / cellsPerScreen(width) : 0;
-  const startX = cellWidth * Math.max(0, startIndex - 1);
-  const scrollX = useSharedValue(0);
-  const reduceMotion = useReducedMotion();
-  useEffect(() => {
-    scrollX.value = startX;
-  }, [scrollX, startX, dayKey]);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scrollX.set(event.contentOffset.x);
-  });
-  // 왼쪽에 지난 시간이 숨어 있으면 왼쪽 끝에 '‹ 지난 시간'을 띄웁니다. 누르면 00시로 갑니다.
-  const scrollRef = useRef<Reanimated.ScrollView>(null);
-  const hasPast = items[0]?.isPast ?? false;
-  const [pastHidden, setPastHidden] = useState(false);
-  useAnimatedReaction(
-    () => hasPast && scrollX.value > cellWidth * 0.5,
-    (hidden, previous) => {
-      if (hidden !== previous) scheduleOnRN(setPastHidden, hidden);
-    },
-    [hasPast, cellWidth],
-  );
+  const summary = hourGraphSummary(items);
+  const sun = sunHours(dayKey);
+  const temperatures = items.map((item) => item.temperature).filter((value): value is number => value !== undefined);
+  const min = temperatures.length ? Math.min(...temperatures) : 0;
+  const range = Math.max((temperatures.length ? Math.max(...temperatures) : 0) - min, 1);
+  const x = (position: number) => position * cellWidth + cellWidth / 2;
+  const y = (temperature: number) => LINE_TOP + 7 + (1 - (temperature - min) / range) * (LINE - 14);
+  const points = items.flatMap((item, position) => (item.temperature === undefined ? [] : [`${x(position)},${y(item.temperature)}`])).join(' ');
 
   return (
     <Reanimated.View
@@ -76,86 +75,68 @@ export function HomeForecastHourStrip({ dayKey, items, onSelect, selectedIndex, 
       }}
       style={styles.homeHeroBannerForecastScroll}
     >
+      <View style={styles.homeHourGraphHeader}>
+        {summary.kind && <WeatherIcon kind={summary.kind} size={22} />}
+        {summary.kind && <Text numberOfLines={1} style={[styles.homeHourGraphHeadline, { color: accentTone }]}>{summary.headline}</Text>}
+        {!!summary.range && <Text numberOfLines={1} style={[styles.homeHourGraphRange, summary.kind && { marginLeft: 'auto' }]}>{summary.range}</Text>}
+      </View>
       {cellWidth > 0 && (
-        <Reanimated.ScrollView
-          ref={scrollRef}
-          contentOffset={{ x: startX, y: 0 }}
+        <ScrollView
+          contentOffset={{ x: cellWidth * Math.max(0, startIndex - 1), y: 0 }}
           decelerationRate="fast"
           horizontal
           nestedScrollEnabled
-          onScroll={onScroll}
-          scrollEventThrottle={16}
           showsHorizontalScrollIndicator={false}
           snapToInterval={cellWidth}
         >
-          {items.map((item, position) => (
-            <HourCell
-              cellWidth={cellWidth}
-              item={item}
-              key={item.key}
-              onPress={() => onSelect(item.index)}
-              position={position}
-              reduceMotion={reduceMotion}
-              scrollX={scrollX}
-              selected={item.index === selectedIndex}
-              viewportWidth={width}
-            />
-          ))}
-        </Reanimated.ScrollView>
+          <View style={{ height: HEIGHT, width: cellWidth * items.length }}>
+            <Svg height={HEIGHT} style={{ left: 0, position: 'absolute', top: 0 }} width={cellWidth * items.length}>
+              {!!points && <Polyline fill="none" opacity={0.55} points={points} stroke={accentTone} strokeLinejoin="round" strokeWidth={2} />}
+              {items.map((item, position) => item.temperature !== undefined && (
+                <Circle
+                  cx={x(position)}
+                  cy={y(item.temperature)}
+                  fill={item.isCurrent ? '#FFD66B' : accentTone}
+                  key={`dot-${item.key}`}
+                  r={item.isCurrent ? 5 : 3}
+                  stroke={item.isCurrent ? accentTone : 'none'}
+                  strokeWidth={1.5}
+                />
+              ))}
+            </Svg>
+            {items.map((item, position) => {
+              const band = skyBand(item, sun);
+              return <View key={`strip-${item.key}`} style={[styles.homeHourGraphStrip, { backgroundColor: SKY_STRIP_COLORS[band], left: position * cellWidth, top: STRIP_TOP, width: cellWidth + 0.5 }]} />;
+            })}
+            {items.map((item, position) => {
+              const band = skyBand(item, sun);
+              const bandStarts = position === 0 || band !== skyBand(items[position - 1], sun);
+              const rainColor = item.isRainy ? accentTone : '#8DB1E3';
+              return (
+                <View
+                  accessible
+                  accessibilityLabel={`${item.timeLabel} ${item.label} ${item.temperature === undefined ? '' : `${Math.round(item.temperature)}도`}${item.rainProbability === undefined ? '' : `, 강수확률 ${Math.round(item.rainProbability)}%`}`}
+                  key={item.key}
+                  style={[styles.homeHourGraphCell, { left: position * cellWidth, width: cellWidth }]}
+                >
+                  <Text style={[styles.homeHourGraphTime, { height: TIME }, item.isCurrent && { color: accentTone, fontWeight: '700' }]}>{item.timeLabel}</Text>
+                  <View style={[styles.homeHourGraphIcon, { height: ICON }]}><WeatherIcon kind={weatherIconKind(item.label)} size={24} /></View>
+                  <Text style={[styles.homeHourGraphTemp, { height: TEMP }, item.isCurrent && { color: accentTone }]}>
+                    {item.temperature === undefined ? '-' : `${Math.round(item.temperature)}°`}
+                  </Text>
+                  <View style={[styles.homeHourGraphRain, { marginTop: LINE, height: RAIN }]}>
+                    {item.rainProbability !== undefined && <RainDrop color={rainColor} />}
+                    <Text style={[styles.homeHourGraphRainText, { color: rainColor }, item.isRainy && { fontWeight: '700' }]}>
+                      {item.rainProbability === undefined ? '-' : `${Math.round(item.rainProbability)}%`}
+                    </Text>
+                  </View>
+                  {bandStarts && <Text numberOfLines={1} style={[styles.homeHourGraphBandName, { top: STRIP_TOP + STRIP + 2 }]}>{SKY_BAND_NAMES[band]}</Text>}
+                </View>
+              );
+            })}
+          </View>
+        </ScrollView>
       )}
-      {pastHidden && (
-        <Pressable
-          accessibilityLabel="지난 시간 보기"
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={() => scrollRef.current?.scrollTo({ animated: !reduceMotion, x: 0 })}
-          style={({ pressed }) => [styles.homeForecastPastHint, pressed && styles.pressedFeedback]}
-        >
-          <Text style={styles.homeForecastPastHintText}>‹ 지난 시간</Text>
-        </Pressable>
-      )}
-    </Reanimated.View>
-  );
-}
-
-function HourCell({ cellWidth, item, onPress, position, reduceMotion, scrollX, selected, viewportWidth }: {
-  cellWidth: number;
-  item: ForecastHourItem;
-  onPress: () => void;
-  position: number;
-  reduceMotion: boolean;
-  scrollX: SharedValue<number>;
-  selected: boolean;
-  viewportWidth: number;
-}) {
-  const animatedStyle = useAnimatedStyle(() => {
-    if (reduceMotion) return {};
-    // 칸 가운데가 화면 끝에서 얼마나 떨어졌는지. 끝에 걸친 칸일수록 작고 흐리게.
-    const center = position * cellWidth + cellWidth / 2 - scrollX.value;
-    const edgeDistance = Math.min(center, viewportWidth - center);
-    const t = interpolate(edgeDistance, [0, cellWidth * 0.9], [0, 1], Extrapolation.CLAMP);
-    return { opacity: 0.35 + 0.65 * t, transform: [{ scale: 0.88 + 0.12 * t }] };
-  });
-  return (
-    <Reanimated.View style={[{ width: cellWidth }, animatedStyle]}>
-      <Pressable
-        accessibilityLabel={`${item.timeLabel} ${item.label} ${item.temperature === undefined ? '' : `${Math.round(item.temperature)}도`}`}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        onPress={onPress}
-        style={[styles.homeHeroBannerForecastItem, selected && styles.homeHeroBannerForecastItemCurrent]}
-      >
-        <Text style={[styles.homeHeroBannerForecastTime, item.isPast && styles.homeHeroBannerForecastPast, selected && styles.homeHeroBannerForecastTimeCurrent]}>{item.timeLabel}</Text>
-        <View style={item.isPast && !selected ? styles.homeHeroBannerForecastPastIcon : undefined}>
-          <WeatherIcon kind={weatherIconKind(item.label)} size={23} />
-        </View>
-        <Text style={[styles.homeHeroBannerForecastTemp, item.isPast && !selected && styles.homeHeroBannerForecastPast]}>
-          {item.temperature === undefined ? '-' : `${Math.round(item.temperature)}°`}
-        </Text>
-        <Text style={[styles.homeHeroBannerForecastRain, item.isRainy && styles.homeHeroBannerForecastRainActive]}>
-          {item.isPast ? '지난 시간' : item.rainProbability === undefined ? '강수 -' : `강수 ${Math.round(item.rainProbability)}%`}
-        </Text>
-      </Pressable>
     </Reanimated.View>
   );
 }

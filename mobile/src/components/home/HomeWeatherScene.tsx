@@ -443,25 +443,6 @@ function HomeNightSkyOverlay() {
   );
 }
 
-// 미세먼지 나쁨 이상: 누런 먼지 막 두 겹이 천천히 좌우로 일렁입니다. 날씨 효과 위에 덮습니다.
-function HomeDustHazeOverlay() {
-  const sway = useLoopingValue(7000, 'pingpong');
-  const layer = (color: string, from: number, to: number) => (
-    <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        { backgroundColor: color, left: '-15%', right: '-15%', transform: [{ translateX: sway.interpolate({ inputRange: [0, 1], outputRange: [from, to] }) }] },
-      ]}
-    />
-  );
-  return (
-    <>
-      {layer('rgba(196, 160, 110, 0.18)', -24, 24)}
-      {layer('rgba(230, 205, 160, 0.10)', 30, -30)}
-    </>
-  );
-}
-
 // 날씨가 바뀌거나 화면이 처음 열릴 때 효과가 갑자기 튀어나오지 않도록 서서히 보여줍니다.
 function HomeMotionLayer({ children }: { children: ReactNode }) {
   const opacity = useState(() => new Animated.Value(0))[0];
@@ -473,7 +454,8 @@ function HomeMotionLayer({ children }: { children: ReactNode }) {
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>{children}</Animated.View>;
 }
 
-type HomeBannerSceneKind = { background: WeatherScene; hazy?: boolean; motion: HomeWeatherMotionKind };
+// 미세먼지는 배너에 먼지 막을 덮지 않고 글자와 토두 마스크로만 알린다(먼지 막이 밤 배경을 탁한 회색으로 만들어서 뺌, 12-19).
+type HomeBannerSceneKind = { background: WeatherScene; motion: HomeWeatherMotionKind };
 
 function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: boolean; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
   return (
@@ -486,7 +468,6 @@ function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: bool
           {scene.motion === 'wind' && <HomeWindOverlay />}
           {scene.motion === 'clear' && (scene.background === 'night' ? <HomeNightSkyOverlay /> : <HomeClearSkyOverlay />)}
           {scene.motion === 'cloudy' && <HomeCloudDriftOverlay />}
-          {scene.hazy && <HomeDustHazeOverlay />}
         </HomeMotionLayer>
       )}
     </>
@@ -496,7 +477,7 @@ function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: bool
 // 배너 배경 이미지와 비·눈·구름 효과를 한 장면으로 보고, 장면이 바뀌면
 // 이전 장면은 서서히 사라지고(페이드 아웃) 새 장면은 서서히 나타납니다(페이드 인).
 export function HomeBannerScene({ animate, precipitation, scene }: { animate: boolean; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
-  const sceneKey = `${scene.background}-${scene.motion}-${scene.hazy ? 'hazy' : 'clean'}`;
+  const sceneKey = `${scene.background}-${scene.motion}`;
   const [shown, setShown] = useState<{ current: HomeBannerSceneKind; key: string; previous?: HomeBannerSceneKind & { key: string } }>(
     { current: scene, key: sceneKey },
   );

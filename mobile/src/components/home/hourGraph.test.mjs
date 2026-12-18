@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.')) return nextResolve(`${specifier}.ts`, context);
+      throw error;
+    }
+  },
+});
+
+const { hourGraphSummary, skyBand, sunHours } = await import('./hourGraph.ts');
+
+const at = (hour, isRainy = false, temperature = 7, label = isRainy ? '비' : '흐림') => ({ hour: `${String(hour).padStart(2, '0')}:00`, isRainy, label, temperature });
+
+test('해 뜨고 지는 시각: 한국 겨울·여름', () => {
+  const winter = sunHours('2026-12-19');
+  assert.ok(winter.sunrise > 7.3 && winter.sunrise < 7.8, String(winter.sunrise));
+  assert.ok(winter.sunset > 17.1 && winter.sunset < 17.5, String(winter.sunset));
+  const summer = sunHours('2026-06-21');
+  assert.ok(summer.sunrise > 5.0 && summer.sunrise < 5.4, String(summer.sunrise));
+  assert.ok(summer.sunset > 19.7 && summer.sunset < 20.0, String(summer.sunset));
+});
+
+test('하늘 띠: 비 > 해 뜰·질 녘(해 뜨고 지는 칸) > 밤 > 낮', () => {
+  const winter = sunHours('2026-12-19');
+  assert.equal(skyBand(at(13), winter), 'day');
+  assert.equal(skyBand(at(13, true), winter), 'rain');
+  assert.equal(skyBand(at(7), winter), 'dusk');
+  assert.equal(skyBand(at(6), winter), 'night');
+  assert.equal(skyBand(at(17), winter), 'dusk');
+  assert.equal(skyBand(at(18), winter), 'night');
+  assert.equal(skyBand(at(21, true), winter), 'rain');
+  const summer = sunHours('2026-06-21');
+  assert.equal(skyBand(at(5), summer), 'dusk');
+  assert.equal(skyBand(at(18), summer), 'day');
+  assert.equal(skyBand(at(19), summer), 'dusk');
+});
+
+test('요약: 비 오는 구간과 최저·최고', () => {
+  const points = [at(9, false, 7), at(12, false, 9), at(15, true, 8), at(17, true, 7), at(19, false, 5)];
+  assert.deepEqual(hourGraphSummary(points), { headline: '15시~19시 비', kind: 'rain', range: '최저 5° · 최고 9°', rainy: true });
+});
+
+test('요약: 끝까지 오면 "부터", 지금 오면 "지금"', () => {
+  assert.equal(hourGraphSummary([at(9), at(10, true), at(11, true)]).headline, '10시부터 비');
+  assert.equal(hourGraphSummary([{ ...at(9, true), isCurrent: true }, at(10), at(11)]).headline, '지금~10시 비');
+  assert.equal(hourGraphSummary([at(0, true), at(1), at(2)]).headline, '0시~1시 비'); // 다른 날 첫 칸은 지금이 아님
+  assert.equal(hourGraphSummary([at(9), at(10, true, 0, '눈'), at(11)]).headline, '10시~11시 눈');
+});
+
+test('요약: 비 없고 기온 없으면 빈 범위', () => {
+  assert.deepEqual(hourGraphSummary([{ hour: '09:00', isRainy: false, label: '맑음' }]), { headline: '', kind: null, range: '', rainy: false });
+});
