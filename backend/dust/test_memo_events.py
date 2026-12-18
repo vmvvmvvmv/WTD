@@ -237,6 +237,9 @@ class MemoQuickParseTests(TestCase):
         self.assertEqual(self._parse("모레 12시 점심, 2시 카페 공부"), [("2026-10-27", "12:00", "", "점심", "", "indoor"), ("2026-10-27", "14:00", "", "공부", "카페", "indoor")])
         # 오늘(일요일) 이미 지난 시각의 '일요일'은 다음 주
         self.assertEqual(self._parse("일요일 오전 10시 교회")[0][0], "2026-11-01")
+        # 앞에 0을 붙인 시각은 24시간제: 04:55는 새벽, 4:55는 오후
+        self.assertEqual(self._parse("내일 04:55 기차")[0][1], "04:55")
+        self.assertEqual(self._parse("내일 4:55 기차")[0][1], "16:55")
 
     def test_ambiguous_memos_go_to_ai(self):
         for text in ("토요일 7시 러닝", "내일 회의", "강남역에서 친구 만나기", "2월 30일 3시 회의", "내일 3시", "내일 오후쯤 약속"):

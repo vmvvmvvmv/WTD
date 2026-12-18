@@ -128,10 +128,11 @@ def send_event_weather_change_notifications(now: datetime | None = None, dry_run
         body = "\n".join(lines) + ("\n우산 챙기시면 좋겠습니다." if any(hazard == "비" for _start, hazard in changes) else "\n길이 미끄러울 수 있으니 조심하셔야겠습니다.")
         hazards = "·".join(dict.fromkeys(hazard for _start, hazard in sorted(changes)))
         place = f"{device.city} {device.region}"
-        # 알림창에서 잘리지 않게 짧게. 아침 알림처럼 '부산 대신동 |'을 앞에, 일정이 하나면 언제인지까지, 여럿이면 개수만(자세한 건 본문에).
+        # 접힌 알림에서도 다 보이게 짧은 말머리 + 핵심만, 지역은 본문 앞에(12-19 사용자 결정). 예: '[일정] 내일 14시 비', 여럿이면 '[일정] 2개 비·눈'.
         first_start, first_hazard = min(changes)
-        title = (f"[일정 날씨] {place} | {_day_word(first_start.date(), today)} {first_start:%H:%M} 일정에 {first_hazard} 예보" if len(changes) == 1
-                 else f"[일정 날씨] {place} | 일정 {len(changes)}개에 {hazards} 예보")
+        title = (f"[일정] {_day_word(first_start.date(), today)} {_hour_word(first_start)} {first_hazard}" if len(changes) == 1
+                 else f"[일정] {len(changes)}개 {hazards}")
+        body = f"{place} · {body}"
         if dry_run:
             write(f"[dry-run] {title} - {body}")
             sent += 1
@@ -168,14 +169,19 @@ def _midterm_hazard(row: WeatherMidTermForecast, hour: int) -> str | None:
     return None
 
 
+def _hour_word(start: datetime) -> str:
+    """14:00 → '14시', 14:30 → '14시 30분'."""
+    return f"{start.hour}시" + (f" {start.minute}분" if start.minute else "")
+
+
 def build_weekly_message(region: str, results: list[tuple[datetime, str | None]]) -> tuple[str, str]:
     """results: 다음 주 일정마다 (시작, '비'|'눈'|None). (제목, 본문)."""
     wet = [(start, hazard) for start, hazard in sorted(results) if hazard]
     names = "·".join(dict.fromkeys(hazard for _start, hazard in wet))
-    title = f"[주간 날씨] {region} | 다음 주 일정 {len(wet)}개 {names}" if wet else f"[주간 날씨] {region} | 다음 주 일정 비·눈 없음"
+    title = f"[주간] 일정 {len(wet)}개 {names}" if wet else "[주간] 일정 비·눈 없음"
     if not wet:
-        return title, f"다음 주 일정 {len(results)}개 모두 비·눈 소식은 없겠습니다."
-    lines = [f"다음 주에는 일정 {len(results)}개 가운데 {len(wet)}개에 비나 눈 소식이 있겠습니다."]
+        return title, f"{region} · 다음 주 일정 {len(results)}개 모두 비·눈 소식은 없겠습니다."
+    lines = [f"{region} · 다음 주에는 일정 {len(results)}개 가운데 {len(wet)}개에 비나 눈 소식이 있겠습니다."]
     lines.append(" · ".join(f"{WEEKDAYS[start.weekday()]} {start:%H:%M} {hazard}" for start, hazard in wet[:4]) + (" 등" if len(wet) > 4 else ""))
     return title, "\n".join(lines)
 

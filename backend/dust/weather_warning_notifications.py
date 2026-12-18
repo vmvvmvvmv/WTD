@@ -134,7 +134,7 @@ def warning_applies(warning: Warning, sido: str, sigungu: str) -> bool:
 
 
 def build_warning_message(region_label: str, warning: Warning) -> tuple[str, str]:
-    return f"[기상특보] {region_label} | {warning.kind}{warning.level} 발효",f"현재 기상청 {warning.kind}{warning.level}가 발효 중입니다. {ADVICE.get(warning.kind, '안전에 유의하시기 바랍니다.')}"
+    return f"[특보] {warning.kind}{warning.level} 발효", f"{region_label} · 현재 기상청 {warning.kind}{warning.level}가 발효 중입니다. {ADVICE.get(warning.kind, '안전에 유의하시기 바랍니다.')}"
 
 
 def fetch_warning_status() -> str:
