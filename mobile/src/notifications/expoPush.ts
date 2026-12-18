@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { NotificationResponse } from 'expo-notifications';
 
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
@@ -20,6 +21,10 @@ export type CalendarNotificationRisk = {
 
 // 알림창 날씨 알림의 id이자 채널 id.
 const STATUS_BAR_WEATHER_ID = 'status-bar-weather';
+const CALENDAR_CHANNEL_ID = 'calendar-events';
+// 일정 알림 버튼(삼성 캘린더처럼 '해제'·'다시 알림', 12-19 사용자 결정).
+const CALENDAR_CATEGORY_ID = 'calendar-event';
+const SNOOZE_MINUTES = 10;
 
 export async function configureDustNotifications() {
   if (IS_EXPO_GO) return;
@@ -34,10 +39,23 @@ export async function configureDustNotifications() {
     }),
   });
 
+  await Notifications.setNotificationCategoryAsync(CALENDAR_CATEGORY_ID, [
+    { buttonTitle: '해제', identifier: 'dismiss', options: { opensAppToForeground: false } },
+    { buttonTitle: `${SNOOZE_MINUTES}분 뒤 다시`, identifier: 'snooze', options: { opensAppToForeground: false } },
+  ]);
+
   if (Platform.OS === 'android') {
+    // 서버 날씨 알림은 화면 위에 띄우지 않고 소리·알림창만(12-19 사용자 결정). 안드로이드는 사용자가 안 건드린 채널의 중요도를 낮추는 건 허락한다.
     await Notifications.setNotificationChannelAsync('dust-alerts', {
-      name: 'WeatherToDo 날씨·일정 알림',
-      importance: Notifications.AndroidImportance.HIGH,
+      name: 'WeatherToDo 날씨 알림',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    });
+    // 캘린더에 넣은 일정 알림만 쓰던 화면 위에 잠깐 뜨게(헤드업). 채널 중요도는 올릴 수 없어서 새 채널로 둔다.
+    await Notifications.setNotificationChannelAsync(CALENDAR_CHANNEL_ID, {
+      name: '일정 알림',
+      importance: Notifications.AndroidImportance.MAX,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     });
@@ -85,7 +103,7 @@ export async function cancelCalendarNotificationsExcept(keepIds: string[]) {
   const keep = new Set(keepIds);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(scheduled
-    .filter((item) => item.content.data?.calendarEventId && !keep.has(item.identifier))
+    .filter((item) => item.content.data?.calendarEventId && !item.content.data?.snoozed && !keep.has(item.identifier))
     .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)));
 }
 
@@ -241,6 +259,21 @@ function eventStartDate(event: CalendarEvent) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// '14:00' → '오후 2:00'. 삼성·구글 캘린더 알림처럼 본문 첫 줄에 쓴다.
+function clockLabel(time: string) {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
+}
+
+// 본문 첫 줄. 예: '오후 2:00~4:00 (1시간 뒤)', 시작 시각에 울리면 '(지금 시작)'. 끝이 다른 날이면 시작만.
+function eventTimeLine(event: CalendarEvent, leadLabel: string) {
+  const sameDayEnd = event.endTime && (!event.endDate || event.endDate === event.date) ? event.endTime : null;
+  const start = clockLabel(event.time);
+  const endLabel = sameDayEnd ? clockLabel(sameDayEnd) : '';
+  const end = endLabel ? `~${endLabel.slice(0, 2) === start.slice(0, 2) ? endLabel.slice(3) : endLabel}` : '';
+  return `${start}${end} (${leadLabel})`;
+}
+
 function notificationLeadDuration(hoursBefore: number) {
   const minutes = Math.round(hoursBefore * 60);
   if (minutes < 60) return `${minutes}분`;
@@ -262,14 +295,38 @@ async function scheduleLocalNotification({ body, date, event, title }: {
   return Notifications.scheduleNotificationAsync({
     content: {
       body,
-      data: { calendarEventDate: event.date, calendarEventId: event.id, targetTab: 'calendar' },
+      categoryIdentifier: CALENDAR_CATEGORY_ID,
+      data: { calendarEventDate: event.date, calendarEventId: event.id, calendarEventStart: eventStartDate(event)?.getTime(), targetTab: 'calendar' },
       title,
     },
     trigger: {
-      channelId: 'dust-alerts',
+      channelId: CALENDAR_CHANNEL_ID,
       date,
       type: Notifications.SchedulableTriggerInputTypes.DATE,
     },
+  });
+}
+
+// 일정 알림의 '해제'·'다시 알림' 버튼. 앱 안(리스너)과 앱이 꺼졌을 때(백그라운드 작업) 둘 다 여기로 온다.
+export async function handleCalendarNotificationAction(response: NotificationResponse) {
+  const { actionIdentifier, notification } = response;
+  if (actionIdentifier !== 'dismiss' && actionIdentifier !== 'snooze') return;
+  const Notifications = await import('expo-notifications');
+  const { content, identifier } = notification.request;
+  await Notifications.dismissNotificationAsync(identifier);
+  if (actionIdentifier === 'dismiss') return;
+  const fireAt = Date.now() + SNOOZE_MINUTES * 60_000;
+  const start = Number(content.data?.calendarEventStart);
+  // 첫 줄의 '(30분 뒤)'를 다시 울릴 때 기준으로 고쳐 쓴다.
+  const minutesLeft = Math.round((start - fireAt) / 60_000);
+  const body = Number.isFinite(start) && content.body
+    ? content.body.replace(/\([^()\n]*(?:뒤|지금 시작)\)/, `(${minutesLeft > 0 ? `${notificationLeadDuration(minutesLeft / 60)} 뒤` : '지금 시작'})`)
+    : content.body;
+  // 같은 id로 다시 예약해서 두 경로가 함께 받아도 알림은 하나만 남는다. snoozed는 목록 정리에서 지우지 않게 하는 표시.
+  await Notifications.scheduleNotificationAsync({
+    content: { body, categoryIdentifier: CALENDAR_CATEGORY_ID, data: { ...content.data, snoozed: true }, title: content.title },
+    identifier: `${identifier.replace(/-snooze$/, '')}-snooze`,
+    trigger: { channelId: CALENDAR_CHANNEL_ID, date: new Date(fireAt), type: Notifications.SchedulableTriggerInputTypes.DATE },
   });
 }
 
@@ -286,12 +343,11 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
     const triggerDate = isLeadTimeAlreadyPast ? eventStart : requestedTriggerDate;
     const isForecastStaleAtTrigger = triggerDate.getTime() - Date.now() > FRESH_FORECAST_WINDOW_MS;
     const notificationId = await scheduleLocalNotification({
-      body: isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk, whoDust),
+      body: `${eventTimeLine(event, isLeadTimeAlreadyPast ? '지금 시작' : `${notificationLeadDuration(event.notificationHoursBefore)} 뒤`)}\n${isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk, whoDust)}`,
       date: triggerDate,
       event,
-      title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${isLeadTimeAlreadyPast
-        ? `${event.title} 일정이 곧 시작돼요`
-        : `${event.title} · ${notificationLeadDuration(event.notificationHoursBefore)} 전`}`,
+      // 제목은 일정 이름만(12-19 사용자 결정, 캘린더 앱처럼). 언제인지는 본문 첫 줄에.
+      title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${event.title}`,
     });
     if (notificationId) notificationIds.push(notificationId);
   }

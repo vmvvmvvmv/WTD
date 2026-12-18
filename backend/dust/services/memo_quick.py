@@ -62,7 +62,8 @@ def _hour(raw_hour: str, period: str | None, rest: str) -> int | None:
     hour = int(raw_hour)
     if not 0 <= hour <= 24:
         return None
-    if hour > 12:
+    # "04:55"처럼 앞에 0을 붙여 쓴 시각은 24시간제로 본다(새벽 4시).
+    if hour > 12 or (raw_hour.startswith("0") and not period):
         return hour if hour < 24 else None
     period = period or next((word for word in AM_WORDS + PM_WORDS if word in rest), None)
     if period in AM_WORDS:

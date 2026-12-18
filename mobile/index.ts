@@ -15,8 +15,9 @@ try {
 
 // 일정 알림 백그라운드 갱신 작업. 앱이 꺼진 상태에서 깨어날 때도 찾을 수 있게 시작 파일에서 정의합니다.
 try {
-  const { defineCalendarReminderTask } = require('./src/features/calendar/calendarReminderBackground');
+  const { defineCalendarNotificationActionTask, defineCalendarReminderTask } = require('./src/features/calendar/calendarReminderBackground');
   defineCalendarReminderTask();
+  defineCalendarNotificationActionTask();
 } catch {
   // 네이티브 모듈이 없는 환경(Expo Go)에서는 앱이 열려 있을 때만 갱신합니다.
 }

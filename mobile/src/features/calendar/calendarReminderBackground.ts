@@ -1,4 +1,5 @@
 import * as BackgroundTask from 'expo-background-task';
+import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 
 import { calendarEventLocationKey } from '../../components/calendar/calendarLocation';
@@ -6,6 +7,7 @@ import type { CalendarLocationForecast } from '../../components/calendar/calenda
 import { loadStoredAppState } from '../../storage/appStorage';
 import { toIsoDate } from '../../utils/date';
 import { toNumber } from '../../utils/format';
+import { handleCalendarNotificationAction } from '../../notifications/expoPush';
 import { refreshStatusBarWeather } from '../../widget/refreshWidget';
 import { fetchDashboardDust, fetchDashboardWeather } from '../dashboard/dashboardService';
 import { syncCalendarReminders } from './calendarReminderSchedule';
@@ -83,6 +85,15 @@ export function defineCalendarReminderTask() {
       return BackgroundTask.BackgroundTaskResult.Failed;
     }
   });
+}
+
+// 앱이 꺼져 있을 때 일정 알림 버튼(해제·다시 알림)을 누르면 이 작업이 받는다(안드로이드). 앱이 열려 있으면 useCalendarReminderSync의 리스너가 받는다.
+const CALENDAR_NOTIFICATION_ACTION_TASK = 'calendar-notification-action';
+export function defineCalendarNotificationActionTask() {
+  TaskManager.defineTask<Notifications.NotificationTaskPayload>(CALENDAR_NOTIFICATION_ACTION_TASK, async ({ data }) => {
+    if (data && 'actionIdentifier' in data) await handleCalendarNotificationAction(data).catch(() => {});
+  });
+  void Notifications.registerTaskAsync(CALENDAR_NOTIFICATION_ACTION_TASK).catch(() => {});
 }
 
 export async function setCalendarReminderBackgroundTask(enabled: boolean) {

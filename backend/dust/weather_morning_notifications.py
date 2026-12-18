@@ -185,10 +185,10 @@ def _main_weather(points: list) -> tuple[str, list[int]]:
     return (sky[0][0] if sky else ""), []
 
 
-def event_weather_title(region: str, start: str, points: list) -> str:
-    """7시 전 일정 알림 제목. 예: '[일정 날씨] 서울 강남구 | 06:00 비 예보', 궂은 날씨가 없으면 '… | 06:00 맑음'."""
+def event_weather_title(start: str, points: list) -> str:
+    """7시 전 일정 알림 제목. 예: '[일정] 06:00 비 예보', 궂은 날씨가 없으면 '[일정] 06:00 맑음'. 지역은 본문 앞에 붙는다."""
     name, hours = _main_weather(points)
-    return f"[일정 날씨] {region} | {start} {name}{' 예보' if hours else ''}".rstrip()
+    return f"[일정] {start} {name}{' 예보' if hours else ''}".rstrip()
 
 
 def _degrees(low: int, high: int) -> str:
@@ -208,7 +208,8 @@ def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasure
     """(제목, 본문). 제목은 뉴스 말머리 + 오늘 가장 중요한 날씨, 본문은 두 줄: 기온·챙길 것 / 일정."""
     main, main_hours = _main_weather(points)
     headline = f"{hour_blocks_text(main_hours)} {main} 소식" if main_hours else main
-    title = f"[아침 날씨] {region}" + (f" | {headline}" if headline else "")
+    # 접힌 알림에서도 다 보이게 짧은 말머리 + 핵심만, 지역은 본문 앞에(12-19 사용자 결정).
+    title = f"[아침] {headline or '오늘 날씨'}"
 
     rain = any(_is_rain(point) for point in points)
     wind = any(_is_windy(point) for point in points)
@@ -256,7 +257,7 @@ def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasure
         lines.append(f"일정 {len(found)}개 가운데 {len(wet)}개({times})에 {names} 소식이 있습니다.")
     elif found:
         lines.append(f"일정 {len(found)}개 모두 큰 날씨 변화는 없겠습니다.")
-    return title, "\n".join(lines)
+    return title, f"{region} · " + "\n".join(lines)
 
 
 class ExpoDeviceNotRegistered(RuntimeError):
@@ -414,8 +415,8 @@ def send_early_event_weather_notifications(now: datetime | None = None, dry_run:
                 skipped += 1
                 continue
             _title, body = build_weather_morning_message(f"{device.city} {device.region}", points, [event])
-            # 어느 지역 기준인지 알 수 있게 지역 이름을 붙인다(여행지에서 앱을 켠 뒤 집에 와도 알아보게).
-            title = event_weather_title(f"{device.city} {device.region}", f"{local_start:%H:%M}", points)
+            # 본문 앞에 지역 이름이 붙어 어느 지역 기준인지 알 수 있다(여행지에서 앱을 켠 뒤 집에 와도 알아보게).
+            title = event_weather_title(f"{local_start:%H:%M}", points)
             if dry_run:
                 write(f"[dry-run] {title} - {body}")
                 sent += 1
@@ -482,10 +483,10 @@ def soon_weather_changes(points: list[WeatherHourlyMeasurement], now: datetime) 
     return changes
 
 
-def soon_title(region: str, changes: list[tuple[int, str, str]]) -> str:
-    """가장 이른 것 하나로 제목을 짓는다. 예: '[날씨 속보] 서울 강남구 | 14시쯤 비 소식'."""
+def soon_title(changes: list[tuple[int, str, str]]) -> str:
+    """가장 이른 것 하나로 제목을 짓는다. 예: '[속보] 14시쯤 비 소식'. 지역은 본문 앞에 붙는다."""
     hour, kind, _phrase = min(changes)
-    return f"[날씨 속보] {region} | {hour}시쯤 {SOON_NAMES[kind]} 소식"
+    return f"[속보] {hour}시쯤 {SOON_NAMES[kind]} 소식"
 
 
 def send_weather_soon_notifications(now: datetime | None = None, dry_run: bool = False, force: bool = False, write: Callable[[str], None] | None = None) -> WeatherMorningResult:
@@ -532,8 +533,8 @@ def send_weather_soon_notifications(now: datetime | None = None, dry_run: bool =
         # 보내지 못하면 잡아 둔 기록을 풀어서 다음 수집 때 다시 보낸다.
         release = lambda: None if force else [DustNotificationLog.objects.filter(**soon_key(change)).delete() for change in fresh]
         first_hour = fresh[0][0]
-        title = soon_title(f"{city} {region}", fresh)
-        body = " ".join(f"{hour}시쯤 {phrase}." for hour, _kind, phrase in sorted(fresh))
+        title = soon_title(fresh)
+        body = f"{city} {region} · " + " ".join(f"{hour}시쯤 {phrase}." for hour, _kind, phrase in sorted(fresh))
         if any(kind in {"rain", "snow"} for _hour_value, kind, _phrase in fresh):
             body += " 외출하신다면 우산 챙기셔야겠습니다."
         if dry_run:

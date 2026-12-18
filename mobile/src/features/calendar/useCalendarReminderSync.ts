@@ -3,7 +3,8 @@ import { AppState } from 'react-native';
 
 import type { CalendarForecastContext } from '../../components/calendar/calendarForecast';
 import { canScheduleExactAlarms } from '../../notifications/exactAlarm';
-import { configureDustNotifications } from '../../notifications/expoPush';
+import { IS_EXPO_GO } from '../../config/runtime';
+import { configureDustNotifications, handleCalendarNotificationAction } from '../../notifications/expoPush';
 import type { CalendarEvent } from '../../types/calendar';
 import { setCalendarReminderBackgroundTask } from './calendarReminderBackground';
 import { syncCalendarReminders } from './calendarReminderSchedule';
@@ -25,6 +26,17 @@ export function useCalendarReminderSync(
 
   useEffect(() => {
     void configureDustNotifications().catch(() => {});
+    // 앱이 열려 있을 때 누른 일정 알림 버튼(해제·다시 알림).
+    if (IS_EXPO_GO) return;
+    let subscription: { remove: () => void } | null = null;
+    let cancelled = false;
+    void import('expo-notifications').then((Notifications) => {
+      if (cancelled) return;
+      subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+        void handleCalendarNotificationAction(response).catch(() => {});
+      });
+    });
+    return () => { cancelled = true; subscription?.remove(); };
   }, []);
 
   // '알람 및 리마인더'를 허용하고 돌아오면 이미 예약된 알림도 정확한 알람으로 다시 예약한다(아래 동기화가 다시 돈다).
