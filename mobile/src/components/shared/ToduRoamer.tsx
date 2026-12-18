@@ -6,7 +6,7 @@ import Svg, { G, Path } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone, currentAccent } from '../../theme/appTheme';
-import { dayPart, dueReminder, justFinished, nyang, outdoorWarning, parseToduMemory, planBrief, praiseLine, toduMemoryJson, tomorrowBrief, withClock, type ToduMemory } from '../../features/todu/toduBrief';
+import { BRIEFS_PER_DAY, dayPart, dueReminder, justFinished, mayChat, nyang, outdoorWarning, parseToduMemory, planBrief, praiseLine, toduMemoryJson, tomorrowBrief, withClock, type ToduMemory } from '../../features/todu/toduBrief';
 import { TODU_SCRUFF, TODU_VIEW_BOX as VB, type ToduCue } from '../../features/todu/toduMotion';
 import { useToduStore } from '../../features/todu/toduSay';
 import { bondLevel, canFeed, dayKey, feedBond, finishBond, greetLine, touchBond, visitBond, type ToduBond } from '../../features/todu/toduBond';
@@ -62,7 +62,7 @@ const CHASE_RUSH = 2.5; // 낚싯대 쫓을 때 걷는 속도 배수 // 낚싯�
 const SNACK_CHANCE = 0.35; // 쓰다듬을 때 간식을 조를 확률(하루 한 번)
 const SNACK_MS = 20000;
 const TOUCH_LINES: Record<Exclude<ToduTouch, 'tap'> | 'land', readonly string[]> = {
-  double: ['헤헤, 신나요!', '또 놀아 줘요!', '깡충깡충!'],
+  double: ['헤헤, 신나요!', '또 놀아 줘요!', '폴짝폴짝!'],
   land: ['착지 성공!', '사뿐!', '냥!'],
   long: ['저도 좋아해요', '느릿느릿 눈인사예요', '같이 있으니 좋아요'],
   pet: ['골골… 더 해 줘요', '거기 좋아요', '스르르 잠 올 것 같아요'],
@@ -151,8 +151,10 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const x = Number.isNaN(pose.x) ? width * 0.8 : onGround ? clamp(pose.x, EDGE, width - EDGE) : pose.x;
   useEffect(() => { if (width > 0 && pose.mode === 'sit') savedX = x; }, [pose.mode, width, x]);
 
+  const lastBubbleAt = useRef(0);
   const say_ = (text: string | undefined | null, ms = BUBBLE_MS, important = false) => {
     if (!text) return;
+    lastBubbleAt.current = Date.now();
     clearTimeout(bubbleTimer.current);
     urgentRef.current = important;
     setUrgent(important);
@@ -163,6 +165,17 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const keyboardOpen = useRef(false);
   const quietNow = () => prefs.quiet || keyboardOpen.current || scrolledRecently();
   const chat_ = (text: string | undefined | null, ms = BUBBLE_MS) => { if (!quietNow() && !urgentRef.current) say_(text, ms); };
+  // 스스로 꺼내는 혼잣말: 예절(mayChat)을 지킬 때만, 한 번 하면 오늘 횟수에 셈
+  const mumble_ = (line: () => string | undefined | null) => {
+    if (!memory || quietNow() || urgentRef.current || !mayChat(memory.chats, lastBubbleAt.current, Date.now())) return;
+    const text = line();
+    if (!text) return;
+    memory.chats += 1;
+    rememberNow();
+    say_(text);
+  };
+  const bubbleOn = useRef(false);
+  useEffect(() => { bubbleOn.current = bubble !== null; }, [bubble]);
   useEffect(() => {
     const hide = () => { if (urgentRef.current) return; clearTimeout(bubbleTimer.current); setBubble(null); };
     const offScroll = onTabScroll(hide);
@@ -178,11 +191,15 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     Animated.timing(fade, { duration: 220, toValue: dim ? 0.4 : 1, useNativeDriver: true }).start();
   }, [dim, fade]);
   const act = (name: ToduCue, gx?: number, gy?: number) => setCue((c) => ({ at: Date.now(), gx, gy, n: (c?.n ?? 0) + 1, name }));
-  // 평소 한마디: 남은 일정 요약과 날씨 한마디를 번갈아. 날씨 한마디는 누를 때마다 다음 문장으로
+  // 평소 한마디: 남은 일정 요약과 날씨 한마디를 번갈아. 날씨 한마디는 누를 때마다 다음 문장으로.
+  // 혼잣말(mumble)일 땐 일정 요약을 하루 BRIEFS_PER_DAY번까지만(누를 때 대답은 제한 없음)
   const sayIndex = useRef(0);
-  const chatLine = () => {
-    const brief = planBrief(plans, new Date());
-    if (brief && tapCount.current++ % 2 === 0) return brief;
+  const chatLine = (mumble = false) => {
+    const brief = mumble && (memory?.briefs ?? BRIEFS_PER_DAY) >= BRIEFS_PER_DAY ? null : planBrief(plans, new Date());
+    if (brief && tapCount.current++ % 2 === 0) {
+      if (mumble && memory) memory.briefs += 1;
+      return brief;
+    }
     const lines = say?.lines ?? [];
     return lines.length ? lines[sayIndex.current++ % lines.length] : say?.line ?? brief;
   };
@@ -209,7 +226,8 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       visitToday();
       if (prefs.quiet) { if (justFinished(live, seenDone)) bump(finishBond); greetPending = null; return; }
       // 걷거나 스크롤·입력 중이면 칭찬·알림을 다음 확인(30초 뒤)으로 미룸
-      if (busy.current || keyboardOpen.current || scrolledRecently()) return;
+      // 다른 말풍선이 떠 있어도 다음 확인으로 미룸(말이 말을 덮지 않게)
+      if (busy.current || bubbleOn.current || keyboardOpen.current || scrolledRecently()) return;
       const finished = justFinished(live, seenDone);
       const reminder = dueReminder(live, now, reminded);
       if (reminder) {
@@ -430,7 +448,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
           fleeing.current = false;
           // 다 걸어서 앉으면 가끔 스스로 한마디(놀이 중·급히 비켜 준 뒤엔 안 함)
           if (playRef.current?.kind === 'wand') setTimeout(() => chase(target.current), 120);
-          else if (!fled && !playRef.current && Math.random() < SAY_CHANCE) chat_(chatLine());
+          else if (!fled && !playRef.current && Math.random() < SAY_CHANCE) mumble_(() => chatLine(true));
           return;
         }
         step += dt * TODU_WALK_FPS * rush;

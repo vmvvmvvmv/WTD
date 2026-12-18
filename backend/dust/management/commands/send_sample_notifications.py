@@ -9,7 +9,8 @@ from django.utils import timezone
 
 from dust.event_weather_notifications import build_weekly_message
 from dust.models import NotificationDevice
-from dust.weather_morning_notifications import build_weather_morning_message, send_expo_push, weather_emoji
+from dust.dust_spike_notifications import build_dust_spike_message
+from dust.weather_morning_notifications import build_weather_morning_message, event_weather_title, send_expo_push, soon_title
 from dust.weather_warning_notifications import build_warning_message
 
 
@@ -31,11 +32,11 @@ def sample_messages(region: str) -> list[tuple[str, str]]:
     at = lambda hour: timezone.make_aware(datetime(today.year, today.month, today.day, hour), tz)
     return [
         build_weather_morning_message(region, points, [{"time": "09:00", "endTime": "10:00"}, {"time": "14:00"}, {"time": "18:00"}]),
-        (f"{weather_emoji(early)} 06:00 일정 날씨 · {region}", early_body),
-        (f"☔ {region} 날씨 알림", "14시쯤 비가 올 수도 있어요. 우산을 챙기면 좋아요."),
-        (f"☔ {region} 일정에 비 예보", "내일 14:00 일정에 비 예보가 새로 생겼어요\n우산을 챙기면 좋아요."),
+        (event_weather_title(region, "06:00", early), early_body),
+        (soon_title(region, [(14, "rain", "")]), "14시쯤 비가 내리겠습니다. 외출하신다면 우산 챙기셔야겠습니다."),
+        ("[일정 날씨] 내일 14:00 일정에 비 예보", "내일 14:00 일정 시간에 비 소식이 새로 들어왔습니다.\n우산 챙기시면 좋겠습니다."),
         build_weekly_message(region, [(at(9), "비"), (at(14), None), (at(18), "눈")]),
-        (f"😷 {region} 미세먼지 나쁨", "지금 미세먼지가 '나쁨'이에요. 마스크를 챙기면 좋아요."),
+        build_dust_spike_message(region, "", SimpleNamespace(pm10_value=100, pm25_value=None), (None, None)),
         build_warning_message(region, SimpleNamespace(kind="강풍", level="주의보")),
     ]
 
