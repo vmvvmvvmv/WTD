@@ -43,10 +43,10 @@ const toTime = (hhmm: string) => { const s = spokenTime(hhmm); return s + (batch
 const short = (title: string) => (title.length > 10 ? `${title.slice(0, 10)}…` : title);
 
 const WEATHER_TIP: Partial<Record<ToduPlanWeather, string>> = {
-  rain: '비 와요. 우산 챙겨요!',
-  snow: '눈 와요. 미끄럼 조심해요!',
-  thunder: '천둥 쳐요. 밖은 피해요!',
-  wind: '바람 세요. 단단히 입어요!',
+  rain: '비 와요. 우산 챙기자냥!',
+  snow: '눈 와요. 미끄럼 조심하자냥!',
+  thunder: '천둥 쳐요. 밖은 피하자냥!',
+  wind: '바람 세요. 단단히 입자냥!',
 };
 
 const WEATHER_HEAD: Partial<Record<ToduPlanWeather, string>> = { rain: '비 와요.', snow: '눈 와요.', wind: '바람 세요.' };
@@ -64,7 +64,7 @@ export function packList(p: ToduPlan) {
 function weatherTip(p: ToduPlan) {
   const items = packList(p);
   if (p.weather === 'thunder' || !items.length) return WEATHER_TIP[p.weather] ?? null;
-  const pack = `${items.map((w, i) => (i < items.length - 1 ? w + (batchim(w) ? '이랑' : '랑') : w)).join(' ')} 챙겨요!`;
+  const pack = `${items.map((w, i) => (i < items.length - 1 ? w + (batchim(w) ? '이랑' : '랑') : w)).join(' ')} 챙기자냥!`;
   const head = WEATHER_HEAD[p.weather] ?? (p.dust ? '미세먼지 나빠요.' : '');
   return head ? `${head} ${pack}` : pack;
 }
@@ -79,7 +79,7 @@ export function dueReminder(plans: readonly ToduPlan[], now: Date, reminded: Rea
     .sort((a, b) => a.left - b.left)[0];
   if (!due) return null;
   const when = due.left <= 1 ? '지금' : `${due.left}분 뒤`;
-  const tip = weatherTip(due.p) ?? '다녀와요!';
+  const tip = weatherTip(due.p) ?? '잘 다녀오라냥!';
   return { id: due.p.id, line: `${when} ${short(due.p.title)}${josaYe(short(due.p.title))}. ${tip}` };
 }
 
@@ -172,30 +172,52 @@ function catEnd(word: string, ask: boolean) {
   }
   return word + '냥';
 }
+// 앞 문장은 그냥 반말: '등산이에요'→'등산이야', '비 와요'→'비 와'
+function plainEnd(word: string) {
+  if (word === '안녕하세') return '안녕';
+  if (word.endsWith('이에')) return word.slice(0, -2) + '이야';
+  if (word.endsWith('예') || word.endsWith('에')) return word.slice(0, -1) + '야';
+  return word;
+}
+// 문장 끝 = 문장부호가 붙었거나 글 끝(담요 덮고 처럼 띄어쓰기만 있으면 문장 끝이 아님)
+const SENTENCE_END = /([가-힣]+)요(?=([.!?~…]+|$))/g;
+// '냥'은 말풍선 마지막 문장에만(뒤에 이미 '…자냥' 같은 문장이 있으면 앞은 다 그냥 반말). 저는·제 → 나는·내
 export function nyang(text: string) {
-  return text
-    .replace(/(비가?|눈이?) 와요/g, '$1 온다요')
-    .replace(/(천둥이?|번개가?) 쳐요/g, '$1 친다요')
-    // 문장 끝 = 문장부호가 붙었거나 글 끝(담요 덮고 처럼 띄어쓰기만 있으면 문장 끝이 아님)
-    .replace(/([가-힣]+)요(?=([.!?~…]+|$))/g, (_m, word: string, marks: string | undefined) => {
-      if (word.endsWith('다')) return word + '냥';
-      return catEnd(word, !!marks?.includes('?'));
-    });
+  const s = text.replace(/(^|[^가-힣])저(는|도) /g, '$1나$2 ').replace(/(^|[^가-힣])제 /g, '$1내 ');
+  const ends = [...s.matchAll(SENTENCE_END)];
+  const last = ends[ends.length - 1];
+  const catAt = last && !s.slice(last.index + last[0].length).includes('냥') ? last.index : -1;
+  return s.replace(SENTENCE_END, (_m, word: string, marks: string | undefined, at: number) => {
+    if (at !== catAt) return plainEnd(word);
+    const before = s.slice(0, at);
+    if (word === '와' && /(비가?|눈이?) $/.test(before)) return '온다냥';
+    if (word === '쳐' && /(천둥이?|번개가?) $/.test(before)) return '친다냥';
+    if (word.endsWith('다')) return word + '냥';
+    return catEnd(word, !!marks?.includes('?'));
+  });
 }
 
+// 먼저 말 걸기 예절: 스스로 하는 혼잣말은 말풍선끼리 45초 넘게 띄우고 하루 8번까지.
+// 일정 알림·날씨 경고·칭찬·인사·예고는 횟수 제한 없이(다른 말풍선이 떠 있지 않을 때). 누르면 하는 대답은 언제나 바로.
+export const CHAT_GAP_MS = 45000;
+export const CHAT_PER_DAY = 8;
+export const BRIEFS_PER_DAY = 2; // 혼잣말 중 다음 일정 요약은 하루 2번까지(같은 말 되풀이 줄이기)
+export const mayChat = (chats: number, lastBubbleAt: number, now: number) => now - lastBubbleAt >= CHAT_GAP_MS && chats < CHAT_PER_DAY;
+
 // 오늘 이미 한 알림·경고와 일정마다 본 완료 여부: 앱을 껐다 켜도 같은 말을 또 하지 않게 저장. 날이 바뀌면 비움.
-export type ToduMemory = { previewed: boolean; reminded: Set<string>; seen: Map<string, boolean>; warned: Set<string> };
+export type ToduMemory = { briefs: number; chats: number; previewed: boolean; reminded: Set<string>; seen: Map<string, boolean>; warned: Set<string> };
 export function parseToduMemory(raw: string | null | undefined, today: string): ToduMemory {
-  const empty: ToduMemory = { previewed: false, reminded: new Set(), seen: new Map(), warned: new Set() };
+  const empty: ToduMemory = { briefs: 0, chats: 0, previewed: false, reminded: new Set(), seen: new Map(), warned: new Set() };
   try {
     const v = JSON.parse(raw ?? '');
     if (v?.day !== today) return empty;
     const ids = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : []);
     const seen = v.seen && typeof v.seen === 'object' ? Object.entries(v.seen).filter((e): e is [string, boolean] => typeof e[1] === 'boolean') : [];
-    return { previewed: v.previewed === true, reminded: new Set(ids(v.reminded)), seen: new Map(seen), warned: new Set(ids(v.warned)) };
+    const count = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
+    return { briefs: count(v.briefs), chats: count(v.chats), previewed: v.previewed === true, reminded: new Set(ids(v.reminded)), seen: new Map(seen), warned: new Set(ids(v.warned)) };
   } catch {
     return empty;
   }
 }
 export const toduMemoryJson = (m: ToduMemory, today: string) =>
-  JSON.stringify({ day: today, previewed: m.previewed, reminded: [...m.reminded], seen: Object.fromEntries(m.seen), warned: [...m.warned] });
+  JSON.stringify({ briefs: m.briefs, chats: m.chats, day: today, previewed: m.previewed, reminded: [...m.reminded], seen: Object.fromEntries(m.seen), warned: [...m.warned] });

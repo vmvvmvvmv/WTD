@@ -277,18 +277,18 @@ class DustSpikeNotificationTests(SimpleTestCase):
     def test_current_bad_measurement(self):
         from dust.dust_spike_notifications import build_dust_spike_message
         self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(95.4, 20), (None, None)),
-                         ('😷 강남구 미세먼지 나쁨', "지금 미세먼지가 '나쁨'이에요. 마스크를 챙기면 좋아요."))
-        self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(160, None), ('보통', None))[0], '😷 강남구 미세먼지 매우 나쁨')
+                         ("[미세먼지] 강남구 '나쁨'", "현재 미세먼지 농도가 '나쁨' 수준입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."))
+        self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(160, None), ('보통', None))[0], "[미세먼지] 강남구 '매우 나쁨'")
 
     def test_pm25_is_checked_too(self):
         from dust.dust_spike_notifications import build_dust_spike_message
-        self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(50, 48), (None, None))[0], '😷 강남구 초미세먼지 나쁨')
-        self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(120, 80), (None, None))[0], '😷 강남구 미세먼지·초미세먼지 매우 나쁨')
+        self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(50, 48), (None, None))[0], "[미세먼지] 강남구 초미세먼지 '나쁨'")
+        self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(120, 80), (None, None))[0], "[미세먼지] 강남구 미세먼지·초미세먼지 '매우 나쁨'")
 
     def test_airkorea_forecast_names_region(self):
         from dust.dust_spike_notifications import build_dust_spike_message
         self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(40, 20), ('나쁨', '2026-10-10 05시 발표')),
-                         ('😷 서울 미세먼지 예보 나쁨', "오늘 서울 미세먼지 예보가 '나쁨'이에요. 마스크를 챙기면 좋아요."))
+                         ("[미세먼지] 서울 예보 '나쁨'", "오늘 서울의 미세먼지 예보는 '나쁨'입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."))
 
     def test_no_alert_when_now_and_today_forecast_are_not_bad(self):
         from dust.dust_spike_notifications import build_dust_spike_message
@@ -319,7 +319,7 @@ class DustSpikeNotificationTests(SimpleTestCase):
             result = send_dust_spike_notifications(now=self.now)
         self.assertEqual(result.sent, 1)
         push.assert_called_once()
-        self.assertEqual(push.call_args.args[1], '😷 강남구 미세먼지 나쁨')
+        self.assertEqual(push.call_args.args[1], "[미세먼지] 강남구 '나쁨'")
         logs.update_or_create.assert_called_once()
 
 
@@ -706,7 +706,7 @@ class MorningEventLinesTests(SimpleTestCase):
         points = [WeatherHourlyMeasurement(measured_at=dj_timezone.make_aware(datetime(2026, 10, 24, hour), tz), temperature=15, rain_mm=2, rain_probability=90, label='비', precipitation_type='1') for hour in range(8, 20)]
         events = [{'date': '2026-10-24', 'time': time} for time in ('09:00', '09:00', '09:00', '10:00', '11:00', '12:00', '13:00')]
         _title, body = build_weather_morning_message('대신동', points, events)
-        self.assertEqual(body.splitlines()[-1], '일정 5개 중 5개 비 (09:00, 10:00 등)')
+        self.assertEqual(body.splitlines()[-1], '일정 5개 가운데 5개(09:00, 10:00 등)에 비 소식이 있습니다.')
 
 
 class EarlyEventWeatherNotificationTests(TestCase):
@@ -1042,7 +1042,7 @@ class WeatherSoonNotificationTests(TestCase):
     def test_alerts_once_about_an_hour_before(self):
         result, messages = self._run(14, {16, 17})
         self.assertEqual(result.sent, 1)
-        self.assertIn('16시쯤 비가 올 수도 있어요', messages[0])
+        self.assertIn('16시쯤 비가 내리겠습니다', messages[0])
         result, _ = self._run(15, {16, 17})
         self.assertEqual(result.sent, 0)  # 같은 비는 한 번만
 
