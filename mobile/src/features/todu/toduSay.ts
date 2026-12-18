@@ -10,8 +10,9 @@ import type { ToduPropName } from './toduProps';
 // lines: 누를 때마다 돌아가며 하는 날씨 한마디
 type ToduSay = { accent: string; line: string; lines: readonly string[]; mood: ToduMood; props: readonly ToduPropName[] };
 export type ToduPrefs = { quiet: boolean; show: boolean };
-type Store = { plans: readonly ToduPlan[]; prefs: ToduPrefs; say: ToduSay | null };
-let current: Store = { plans: [], prefs: { quiet: false, show: true }, say: null };
+// tomorrow: 내일 일정(저녁 예고용)
+type Store = { plans: readonly ToduPlan[]; prefs: ToduPrefs; say: ToduSay | null; tomorrow: readonly ToduPlan[] };
+let current: Store = { plans: [], prefs: { quiet: false, show: true }, say: null, tomorrow: [] };
 const listeners = new Set<() => void>();
 const emit = (next: Store) => { current = next; listeners.forEach((listener) => listener()); };
 
@@ -21,9 +22,9 @@ export function setToduSay(next: ToduSay) {
   emit({ ...current, say: next });
 }
 
-export function setToduPlans(plans: readonly ToduPlan[]) {
-  if (JSON.stringify(plans) === JSON.stringify(current.plans)) return;
-  emit({ ...current, plans });
+export function setToduPlans(plans: readonly ToduPlan[], tomorrow: readonly ToduPlan[]) {
+  if (JSON.stringify([plans, tomorrow]) === JSON.stringify([current.plans, current.tomorrow])) return;
+  emit({ ...current, plans, tomorrow });
 }
 
 // 설정 화면이 바꾸고(저장은 부르는 쪽), 탭 바·토두가 바로 따름

@@ -110,3 +110,39 @@ test('오늘 한 알림·경고·완료 기억은 저장했다 그대로 돌아�
   assert.equal(parseToduMemory('{깨짐', '2026-12-15').seen.size, 0);
   assert.equal(parseToduMemory(null, '2026-12-15').warned.size, 0);
 });
+
+const { packList, tomorrowBrief } = await import('./toduBrief.ts');
+
+test('챙길 것: 그때 날씨로 우산·마스크·외투·물, 일정 전 알림에 붙음', () => {
+  assert.deepEqual(packList(plan({ dust: true, temp: 3, weather: 'rain' })), ['우산', '마스크', '따뜻한 외투']);
+  assert.deepEqual(packList(plan({ temp: 31 })), ['물']);
+  assert.deepEqual(packList(plan({ temp: 15 })), []);
+  const due = (o) => dueReminder([plan({ start: '08:00', title: '러닝', ...o })], at(7, 40), new Set()).line;
+  assert.equal(due({ dust: true, weather: 'rain' }), '20분 뒤 러닝이에요. 비 와요. 우산이랑 마스크 챙겨요!');
+  assert.equal(due({ dust: true }), '20분 뒤 러닝이에요. 미세먼지 나빠요. 마스크 챙겨요!');
+  assert.equal(due({ temp: 2 }), '20분 뒤 러닝이에요. 따뜻한 외투 챙겨요!');
+  assert.equal(due({ temp: 2, weather: 'thunder' }), '20분 뒤 러닝이에요. 천둥 쳐요. 밖은 피해요!');
+});
+
+test('궂은 날 경고: 미세먼지도 보고, 괜찮은 시각이 있으면 그리로', () => {
+  const warn = (o) => outdoorWarning([plan({ kind: 'outdoor', start: '15:00', title: '러닝', ...o })], at(13, 0), new Set())?.line;
+  assert.equal(warn({ dust: true }), '오후 3시 러닝 때 미세먼지 나빠요. 마스크 챙기거나 실내에서 해 볼래요?');
+  assert.equal(warn({ canMove: true, moveTo: '17:00', weather: 'rain' }), '오후 3시 러닝 때 비 와요. 오후 5시로 옮겨 볼래요?');
+  assert.equal(warn({ canMove: true, moveTo: '17:30', dust: true, weather: 'rain' }), '오후 3시 러닝 때 비 와요. 오후 5시 30분으로 옮겨 볼래요?');
+  assert.equal(planBrief([plan({ canMove: true, moveTo: '17:00', start: '15:00', title: '러닝', weather: 'rain' })], at(9)), '오후 3시 러닝 때 비 와요. 오후 5시로 옮겨 볼래요?');
+});
+
+test('내일 예고: 내일 첫 일정과 그때 날씨', () => {
+  assert.equal(tomorrowBrief([]), null);
+  assert.equal(tomorrowBrief([plan({ start: '14:00', title: '장보기' }), plan({ start: '09:00', title: '출근', weather: 'rain' })]), '내일 9시 출근 때 비 와요. 우산 챙겨요!');
+  assert.equal(tomorrowBrief([plan({ start: '09:00', title: '출근' })]), '내일 9시 출근, 날씨 괜찮아요!');
+});
+
+test('저녁 예고를 했는지도 오늘 기억에 남음', async () => {
+  const { parseToduMemory, toduMemoryJson } = await import('./toduBrief.ts');
+  const m = parseToduMemory(null, '2026-12-18');
+  assert.equal(m.previewed, false);
+  m.previewed = true;
+  assert.equal(parseToduMemory(toduMemoryJson(m, '2026-12-18'), '2026-12-18').previewed, true);
+  assert.equal(parseToduMemory(toduMemoryJson(m, '2026-12-18'), '2026-12-19').previewed, false);
+});

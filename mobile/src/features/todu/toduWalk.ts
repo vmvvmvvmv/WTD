@@ -29,12 +29,8 @@ export function pickWalkTarget(x: number, width: number, random: () => number = 
 // 앉아서 쉬는 시간(초): 너무 자주 걸으면 정신없다
 export const sitSeconds = (random: () => number = Math.random) => 20 + random() * 20;
 
-// ── 집기·떨어지기·가장자리 오르기 ──
+// ── 집기·떨어지기 ──
 export const GRAVITY = 2000; // dp/초²: 놓으면 이만큼 빨라지며 떨어짐
-export const CLIMB_SECONDS = 2.4;
-export const CLIMB_CHANCE = 0.25; // 쉬다 움직일 때 가장자리를 타고 오를 확률
-// 가장자리에 매달렸을 때 화면에 보이는 몸 비율: 56dp × 0.3 ≈ 17dp로 화면 옆 여백(18dp) 안에만 걸쳐 글자를 안 가림
-export const PEEK_SHOW = 0.3;
 
 // 한 번 떨어지는 걸음: 새 높이·속도와 땅에 닿았는지
 export function fallStep(elev: number, speed: number, dt: number) {
@@ -42,13 +38,6 @@ export function fallStep(elev: number, speed: number, dt: number) {
   const next = elev - v * dt;
   return next <= 0 ? { elev: 0, landed: true, speed: 0 } : { elev: next, landed: false, speed: v };
 }
-
-// 가장자리에 매달렸을 때 몸 가운데 x(center: 그림 칸에서 몸 가운데 비율): 그림 칸의 PEEK_SHOW만 화면 안에 들어오게
-export const peekX = (side: -1 | 1, width: number, size: number, center = 0.5) =>
-  (side < 0 ? -size * (1 - PEEK_SHOW) : width - size * PEEK_SHOW) + size * center;
-
-// 매달려 있는 시간(초)
-export const perchSeconds = (random: () => number = Math.random) => 10 + random() * 8;
 
 // 간식 놓을 자리: 토두 옆 가까운 곳 중 가운데 캘린더 탭(가운데 1/3, 윗선 위까지 눌림)을 피한 곳. 땅에 놓여 거기선 누르면 캘린더로 넘어가므로.
 export function snackX(catX: number, width: number) {

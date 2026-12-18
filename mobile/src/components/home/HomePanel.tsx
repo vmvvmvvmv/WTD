@@ -9,8 +9,12 @@ import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
 import { findBestOutingWindow, firstOpenHour } from '../../features/dashboard/bestOutingWindow';
 import { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
-import { buildHomeActivityGuideItems } from '../../features/dashboard/homeActivityGuidePresenter';
+import { buildHomeActivityGuideItems, type HomeActivityGuideItem } from '../../features/dashboard/homeActivityGuidePresenter';
+import { getAirQualityGrade } from '../../features/airQuality/airQualityGrade';
+import type { ToduPlan } from '../../features/todu/toduBrief';
+import { addDays, toIsoDate } from '../../utils/date';
 import { buildCalendarRiskByEvent, type CalendarLocationForecast } from '../calendar/calendarForecast';
+import type { CalendarRiskResult } from '../calendar/calendarRiskEvaluator';
 import { isDateInEventRange, makeCalendarId, nextWholeHourDateTime } from '../calendar/calendarUtils';
 import type { AppActionIconName } from '../shared/AppActionIcon';
 import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
@@ -143,7 +147,7 @@ export function HomePanel({
   const todayCalendarEvents = useMemo(() => (calendarEvents ?? [])
     .filter((event) => isDateInEventRange(todayDateLabel, event))
     .sort((a, b) => a.time.localeCompare(b.time)), [calendarEvents, todayDateLabel]);
-  const activityGuideRiskByEvent = useMemo(() => buildCalendarRiskByEvent(todayCalendarEvents, {
+  const riskContext = useMemo(() => ({
     currentPm10,
     eventLocationForecasts,
     hourlyItems,
@@ -154,23 +158,50 @@ export function HomePanel({
     weatherHourlyItems,
     weatherMidTermItems,
     whoDust,
-  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayCalendarEvents, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust]);
+  }), [currentPm10, eventLocationForecasts, hourlyItems, prediction, sensitiveMode, todayDateLabel, weather, weatherHourlyItems, weatherMidTermItems, whoDust]);
+  const activityGuideRiskByEvent = useMemo(() => buildCalendarRiskByEvent(todayCalendarEvents, riskContext), [riskContext, todayCalendarEvents]);
   const currentTimeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const activityGuideRows = useMemo(
     () => buildHomeActivityGuideItems(todayCalendarEvents, activityGuideRiskByEvent, todayDateLabel, currentTimeLabel, sensitiveMode, whoDust),
     [activityGuideRiskByEvent, currentTimeLabel, sensitiveMode, todayCalendarEvents, todayDateLabel, whoDust],
   );
-  // 토두가 일정 전에 부르고 하루 요약을 말하도록 오늘 일정(오늘 시작하는 것만)과 그때 날씨를 넘김
+  // 토두 저녁 예고용 내일 일정(내일 시작하는 것만)과 그때 날씨
+  const tomorrowDateLabel = toIsoDate(addDays(new Date(`${todayDateLabel}T00:00:00`), 1));
+  const tomorrowCalendarEvents = useMemo(() => (calendarEvents ?? []).filter((event) => event.date === tomorrowDateLabel), [calendarEvents, tomorrowDateLabel]);
+  const tomorrowRiskByEvent = useMemo(() => buildCalendarRiskByEvent(tomorrowCalendarEvents, riskContext), [riskContext, tomorrowCalendarEvents]);
+  // 토두가 일정 전에 부르고 하루 요약·내일 예고를 말하도록 오늘·내일 일정(그날 시작하는 것만)과 그때 날씨를 넘김
   useEffect(() => {
-    const today = todayCalendarEvents.filter((event) => event.date === todayDateLabel);
-    const startById = new Map(today.map((event) => [event.id, event.time]));
-    // 하루 일정만 끝 시각을 넘김(여러 날 일정은 홈이 정한 완료 여부를 씀)
-    const endById = new Map(today.filter((event) => !event.endDate || event.endDate === event.date).map((event) => [event.id, (event.endTime ?? event.time).slice(0, 5)]));
-    setToduPlans(activityGuideRows.flatMap((row) => {
-      const start = startById.get(row.id);
-      return start ? [{ canMove: !!row.moveSuggestion, done: row.isCompleted, end: endById.get(row.id), id: row.id, kind: row.activityType, start, title: row.title, weather: row.weatherKind }] : [];
-    }));
-  }, [activityGuideRows, todayCalendarEvents, todayDateLabel]);
+    const toPlans = (events: CalendarEvent[], dateLabel: string, rows: HomeActivityGuideItem[], risks: Record<string, CalendarRiskResult>): ToduPlan[] => {
+      const day = events.filter((event) => event.date === dateLabel);
+      const startById = new Map(day.map((event) => [event.id, event.time]));
+      // 하루 일정만 끝 시각을 넘김(여러 날 일정은 홈이 정한 완료 여부를 씀)
+      const endById = new Map(day.filter((event) => !event.endDate || event.endDate === event.date).map((event) => [event.id, (event.endTime ?? event.time).slice(0, 5)]));
+      return rows.flatMap((row) => {
+        const start = startById.get(row.id);
+        if (!start) return [];
+        const risk = risks[row.id];
+        const dust = getAirQualityGrade('pm10', risk?.pm10, whoDust);
+        return [{
+          canMove: !!row.moveSuggestion,
+          done: row.isCompleted,
+          dust: dust === 'bad' || dust === 'veryBad' || (sensitiveMode && dust === 'moderate'),
+          end: endById.get(row.id),
+          id: row.id,
+          kind: row.activityType,
+          moveTo: row.moveSuggestion && !row.moveSuggestion.date ? row.moveSuggestion.time : undefined,
+          start,
+          temp: risk?.temperature,
+          title: row.title,
+          weather: row.weatherKind,
+        }];
+      });
+    };
+    const tomorrowRows = buildHomeActivityGuideItems(tomorrowCalendarEvents, tomorrowRiskByEvent, tomorrowDateLabel, '00:00', sensitiveMode, whoDust);
+    setToduPlans(
+      toPlans(todayCalendarEvents, todayDateLabel, activityGuideRows, activityGuideRiskByEvent),
+      toPlans(tomorrowCalendarEvents, tomorrowDateLabel, tomorrowRows, tomorrowRiskByEvent),
+    );
+  }, [activityGuideRiskByEvent, activityGuideRows, sensitiveMode, todayCalendarEvents, todayDateLabel, tomorrowCalendarEvents, tomorrowDateLabel, tomorrowRiskByEvent, whoDust]);
   // 오늘 일정이 없을 때만 오늘 날씨로 실외·실내·이동 기본 가이드를 만듭니다.
   const defaultActivityGuides = useMemo(
     () => (activityGuideRows.length > 0 ? [] : buildDefaultActivityGuides({

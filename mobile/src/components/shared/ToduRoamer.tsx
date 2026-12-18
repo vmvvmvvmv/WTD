@@ -6,7 +6,7 @@ import Svg, { G, Path } from 'react-native-svg';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone, currentAccent } from '../../theme/appTheme';
-import { dayPart, dueReminder, justFinished, nyang, outdoorWarning, parseToduMemory, planBrief, praiseLine, toduMemoryJson, withClock, type ToduMemory } from '../../features/todu/toduBrief';
+import { dayPart, dueReminder, justFinished, nyang, outdoorWarning, parseToduMemory, planBrief, praiseLine, toduMemoryJson, tomorrowBrief, withClock, type ToduMemory } from '../../features/todu/toduBrief';
 import { TODU_SCRUFF, TODU_VIEW_BOX as VB, type ToduCue } from '../../features/todu/toduMotion';
 import { useToduStore } from '../../features/todu/toduSay';
 import { bondLevel, canFeed, dayKey, feedBond, finishBond, greetLine, touchBond, visitBond, type ToduBond } from '../../features/todu/toduBond';
@@ -14,7 +14,7 @@ import { loadToduBond, loadToduMemory, saveToduBond, saveToduMemory } from '../.
 import { onTabScroll, onTabScrollDirection, scrolledRecently, useContentBehind } from '../../navigation/tabBarAutoHide';
 import { clickablesBehind, scanBehind } from '../../features/todu/toduScan';
 import {
-  CLIMB_CHANCE, CLIMB_SECONDS, fallStep, peekX, perchSeconds, pickWalkTarget, sitSeconds, snackX,
+  fallStep, pickWalkTarget, sitSeconds, snackX,
   busyAmount, COL_DP, coversContent, leastBusyX, markSpans, nearestClearX, nearestEmptyX, overlapsSpans, TODU_SIT_SIZE, TODU_WALK_BOB, TODU_WALK_FPS, TODU_WALK_SCALE, TODU_WALK_SPEED,
 } from '../../features/todu/toduWalk';
 import { TODU_WALK_BOUNDS as WB, TODU_WALK_FRAMES } from '../../features/todu/toduWalkArt';
@@ -27,9 +27,7 @@ import { onTodu } from '../../features/todu/toduEvents';
 // 하루 리듬: 1~6시엔 자고(걷지 않음, 누르면 잠깐 깸).
 // 친한 정도(toduBond, 화면엔 안 보임): 앱 연 날·쓰다듬기·일정 끝내기로 오르고, 친구면 스스로 눈인사, 단짝이면 꾹꾹이.
 // 몸통·꼬리를 끌면 목덜미가 잡혀 버둥대며 따라오고, 놓으면 바로 떨어짐.
-// 가끔 화면 옆 가장자리를 타고 올라가 몸 절반쯤만 내밀고 있다가 뛰어내림.
-// 숨은 놀이(메뉴 없음): 쉬다가 가끔 가운데 캘린더 동그라미 뒤에 숨어 귀만 내밈(찾아 누르면 깜짝),
-// 두 번 톡 하면 가끔 낚싯대가 나와 끌면 쫓아와 앞발로 탁, 쓰다듬으면 하루 한 번 가끔 간식을 조름.
+// 숨은 놀이(메뉴 없음): 두 번 톡 하면 가끔 낚싯대가 나와 끌면 쫓아와 앞발로 탁, 쓰다듬으면 하루 한 번 가끔 간식을 조름.
 const SIT_H = toduHeight(TODU_SIT_SIZE);
 const WALK_W = (WB.maxX - WB.minX) * TODU_WALK_SCALE;
 const WALK_H = (WB.maxY - WB.minY) * TODU_WALK_SCALE;
@@ -53,9 +51,6 @@ const LONG_BUBBLE_MS = 8000; // 일정 알림·아침 요약은 더 오래
 const URGENT_BUBBLE_MS = 15000; // 일정 알림·날씨 경고(진한 말풍선): 15초 또는 토두를 누를 때까지
 const SAY_CHANCE = 0.6; // 앉을 때 스스로 한마디 할 확률
 const CHECK_MS = 30000; // 시간대·일정 알림 확인 간격
-const HIDE_CHANCE = 0.12; // 쉬다 움직일 때 숨바꼭질할 확률
-const HIDE_SINK = 16; // 숨으면 이만큼 탭 바 뒤로 내려가 귀만 보임(dp)
-const HIDE_MS = 25000; // 아무도 못 찾으면 이만큼 뒤 스스로 나옴
 const WAND_CHANCE = 0.35; // 두 번 톡 했을 때 낚싯대가 나올 확률
 const WAND_IDLE_MS = 10000; // 낚싯대를 안 움직이면 이만큼 뒤 치움
 const WAND_W = 48;
@@ -66,9 +61,8 @@ const FLEE_DELAY_MS = 260; // 깜짝 놀라 폴짝한 뒤 뛰기 시작
 const CHASE_RUSH = 2.5; // 낚싯대 쫓을 때 걷는 속도 배수 // 낚싯대가 이만큼 가까우면 앞발로 탁
 const SNACK_CHANCE = 0.35; // 쓰다듬을 때 간식을 조를 확률(하루 한 번)
 const SNACK_MS = 20000;
-const TOUCH_LINES: Record<Exclude<ToduTouch, 'tap'> | 'grab' | 'land', readonly string[]> = {
+const TOUCH_LINES: Record<Exclude<ToduTouch, 'tap'> | 'land', readonly string[]> = {
   double: ['헤헤, 신나요!', '또 놀아 줘요!', '깡충깡충!'],
-  grab: ['버둥버둥!', '으앗, 내려 줘요!', '목덜미는 반칙이에요!'],
   land: ['착지 성공!', '사뿐!', '냥!'],
   long: ['저도 좋아해요', '느릿느릿 눈인사예요', '같이 있으니 좋아요'],
   pet: ['골골… 더 해 줘요', '거기 좋아요', '스르르 잠 올 것 같아요'],
@@ -76,9 +70,8 @@ const TOUCH_LINES: Record<Exclude<ToduTouch, 'tap'> | 'grab' | 'land', readonly 
 const pick = (lines: readonly string[]) => lines[Math.floor(Math.random() * lines.length)];
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
-// sit: 바닥에 앉음, walk: 바닥을 걸음, held: 집혀 있음, fall: 떨어지는 중, climb: 가장자리를 오르는 중, perch: 높은 곳에 머묾
-// hide: 캘린더 동그라미 뒤에 숨음
-type Mode = 'sit' | 'walk' | 'held' | 'fall' | 'climb' | 'perch' | 'hide';
+// sit: 바닥에 앉음, walk: 바닥을 걸음, held: 집혀 있음, fall: 떨어지는 중
+type Mode = 'sit' | 'walk' | 'held' | 'fall';
 // 놀이 소품: 낚싯대(깃털 자리 x, 땅에서 높이 y), 간식(놓인 자리 x)
 type Play = { kind: 'wand'; x: number; y: number } | { kind: 'snack'; x: number };
 type Pose = { dir: number; elev: number; frame: number; mode: Mode; tilt: number; x: number };
@@ -112,7 +105,7 @@ const rememberNow = () => {
 
 // groundFromBottom: 다 내려간 탭 바일 때의 땅(부모 아래에서). lift: 지금 땅까지 올리는 값(탭 바 움직임과 같이 감).
 export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBottom: number; hidden: boolean; lift: Animated.AnimatedInterpolation<number> }) {
-  const { plans, prefs, say } = useToduStore();
+  const { plans, prefs, say, tomorrow } = useToduStore();
   // 뒤에 글·그림이 깔려 있거나 바닥을 떠나 화면 위에 있으면 반투명(집혀 있을 땐 또렷하게)
   const behind = useContentBehind();
   const [fade] = useState(() => new Animated.Value(1));
@@ -128,7 +121,6 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const [hour, setHour] = useState(() => new Date().getHours());
   const [touchedAt, setTouchedAt] = useState(0);
   const [play, setPlay] = useState<Play | null>(null);
-  const hideNext = useRef(false);
   const swatAt = useRef(0);
   const wandDrag = useRef({ px: 0, py: 0, x0: 0, y0: 0 });
   const [wandMovedAt, setWandMovedAt] = useState(0);
@@ -152,10 +144,9 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const bubbleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tapCount = useRef(0);
   const grabRef = useRef({ e0: 0, lastPx: 0, px: 0, py: 0, tilt: 0, x0: 0 });
-  const climbRef = useRef({ fromX: 0, side: 1 as -1 | 1, toElev: 0 });
   const asleep = dayPart(hour) === 'asleep';
   const maxElev = Math.max(0, windowHeight - groundFromBottom - BOX_H - TOP_RESERVE);
-  const onGround = pose.mode === 'sit' || pose.mode === 'walk' || pose.mode === 'hide';
+  const onGround = pose.mode === 'sit' || pose.mode === 'walk';
   // 처음엔 오른쪽. 바닥에선 화면 폭이 바뀌어(회전 등) 밖으로 나가면 안으로
   const x = Number.isNaN(pose.x) ? width * 0.8 : onGround ? clamp(pose.x, EDGE, width - EDGE) : pose.x;
   useEffect(() => { if (width > 0 && pose.mode === 'sit') savedX = x; }, [pose.mode, width, x]);
@@ -200,7 +191,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const busy = useRef(false);
   const playRef = useRef<Play | null>(null);
   useEffect(() => { playRef.current = play; }, [play]);
-  useEffect(() => { busy.current = pose.mode !== 'sit' && pose.mode !== 'perch'; }, [pose.mode]);
+  useEffect(() => { busy.current = pose.mode !== 'sit'; }, [pose.mode]);
   useEffect(() => {
     if (!width) return undefined;
     const check = () => { decide(); rememberNow(); };
@@ -251,6 +242,14 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
         if (part === 'morning') followTimer.current = setTimeout(() => {
           if (!keyboardOpen.current && !scrolledRecently()) say_(planBrief(plans, now) ?? say?.line, LONG_BUBBLE_MS);
         }, LONG_BUBBLE_MS + 300);
+        return;
+      }
+      // 저녁(18시~)엔 하루 한 번 내일 첫 일정 예고
+      const preview = now.getHours() >= 18 && !memory.previewed ? tomorrowBrief(tomorrow) : null;
+      if (preview) {
+        memory.previewed = true;
+        act('call');
+        say_(preview, LONG_BUBBLE_MS);
       }
     };
     const first = setTimeout(check, 1200);
@@ -261,7 +260,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       if (state === 'active') { check(); interval = setInterval(check, CHECK_MS); }
     });
     return () => { clearTimeout(first); clearInterval(interval); subscription.remove(); };
-  }, [plans, prefs.quiet, say, width]);
+  }, [plans, prefs.quiet, say, tomorrow, width]);
 
   // 탭 바가 다시 올라와 땅이 솟으면 깡충
   const wasHidden = useRef(hidden);
@@ -270,29 +269,22 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     wasHidden.current = hidden;
   }, [asleep, hidden, pose.mode]);
 
-  // 앉아 쉬다가 → 가끔 가장자리 오르기, 아니면 다음 자리로 걷기. 자는 시간엔 가만히. 앱이 뒤로 가면 멈춤.
+  // 앉아 쉬다가 → 다음 자리로 걷기. 자는 시간엔 가만히. 앱이 뒤로 가면 멈춤.
   useEffect(() => {
     if (!width || reduceMotion || pose.mode !== 'sit' || asleep || play) return undefined;
     const schedule = () => {
       clearTimeout(sitTimer.current);
       sitTimer.current = setTimeout(() => {
         if (!urgentRef.current) setBubble(null);
-        if (Math.random() < CLIMB_CHANCE && maxElev > 120) {
-          climbRef.current = { fromX: x, side: x < width / 2 ? -1 : 1, toElev: maxElev * (0.3 + Math.random() * 0.35) };
-          setPose((p) => ({ ...p, mode: 'climb', x }));
-          return;
-        }
-        // 가끔 숨바꼭질: 가운데(캘린더 동그라미)로 걸어가 숨음
-        hideNext.current = Math.random() < HIDE_CHANCE;
         const next = pickWalkTarget(x, width);
-        target.current = hideNext.current ? width / 2 : (cols && nearestEmptyX(next, cols, width, TODU_SIT_SIZE * SIT_CENTER + SPOT_PAD, TODU_SIT_SIZE + SPOT_PAD * 2)) ?? next;
+        target.current = (cols && nearestEmptyX(next, cols, width, TODU_SIT_SIZE * SIT_CENTER + SPOT_PAD, TODU_SIT_SIZE + SPOT_PAD * 2)) ?? next;
         setPose((p) => ({ ...p, dir: target.current > x ? 1 : -1, frame: 0, mode: 'walk', x }));
       }, sitSeconds() * 1000);
     };
     if (AppState.currentState === 'active') schedule();
     const subscription = AppState.addEventListener('change', (state) => (state === 'active' ? schedule() : clearTimeout(sitTimer.current)));
     return () => { clearTimeout(sitTimer.current); subscription.remove(); };
-  }, [asleep, cols, maxElev, play, pose.mode, reduceMotion, touchedAt, width, x]);
+  }, [asleep, cols, play, pose.mode, reduceMotion, touchedAt, width, x]);
 
   // 2초마다(스크롤이 멈추면 바로) 토두 뒤를 재고, 앉아 있는데 글·그림을 가리면 가까운 빈 자리로 옮겨 감
   const boardRef = useRef<ComponentRef<typeof View>>(null);
@@ -376,13 +368,6 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     return () => { alive = false; clearTimeout(first); clearTimeout(settle); clearInterval(interval); offScroll(); };
   }, [reduceMotion, width]);
 
-  // 숨은 채 아무도 못 찾으면 스스로 나옴
-  useEffect(() => {
-    if (pose.mode !== 'hide') return undefined;
-    const timer = setTimeout(() => { setPose((p) => (p.mode === 'hide' ? { ...p, elev: 0, mode: 'sit' } : p)); act('hop'); }, HIDE_MS);
-    return () => clearTimeout(timer);
-  }, [pose.mode]);
-
   // 낚싯대를 한동안 안 움직이면 치움(쫓아가는 동안은 기다림)
   useEffect(() => {
     if (play?.kind !== 'wand' || pose.mode === 'walk') return undefined;
@@ -415,16 +400,9 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     return () => clearTimeout(timer);
   }, [play?.kind]);
 
-  // 높은 곳에 머물다가 때가 되면 뛰어내림
+  // 걷기·떨어지기는 1초에 30번 자리 옮김
   useEffect(() => {
-    if (pose.mode !== 'perch') return undefined;
-    const timer = setTimeout(() => setPose((p) => (p.mode === 'perch' ? { ...p, mode: 'fall', tilt: 0 } : p)), perchSeconds() * 1000);
-    return () => clearTimeout(timer);
-  }, [pose.mode, touchedAt]);
-
-  // 걷기·떨어지기·오르기는 1초에 30번 자리 옮김
-  useEffect(() => {
-    if (pose.mode !== 'walk' && pose.mode !== 'fall' && pose.mode !== 'climb') return undefined;
+    if (pose.mode !== 'walk' && pose.mode !== 'fall') return undefined;
     const mode = pose.mode;
     let raf = 0;
     let last = 0;
@@ -436,9 +414,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     let drawnAt = -1;
     let tilt = pose.tilt;
     const dir = pose.dir;
-    const fromX = px;
     const landX = clamp(px, EDGE, width - EDGE);
-    const { side, toElev } = climbRef.current;
     const tick = (now: number) => {
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
@@ -449,12 +425,6 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
         px += dir * TODU_WALK_SPEED * rush * dt;
         savedX = px;
         if ((px - target.current) * dir >= 0) {
-          if (hideNext.current) {
-            hideNext.current = false;
-            setPose((p) => ({ ...p, elev: -HIDE_SINK, frame: 0, mode: 'hide', x: target.current }));
-            act('peek');
-            return;
-          }
           setPose((p) => ({ ...p, frame: 0, mode: 'sit', x: target.current }));
           const fled = fleeing.current;
           fleeing.current = false;
@@ -466,7 +436,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
         step += dt * TODU_WALK_FPS * rush;
         // 자리 계산은 매 화면마다, 다시 그리기는 1초에 30번까지만(배터리)
         if (t - drawnAt >= 1 / 30 - 0.004) { drawnAt = t; setPose((p) => ({ ...p, frame: Math.floor(step) % TODU_WALK_FRAMES.length, x: px })); }
-      } else if (mode === 'fall') {
+      } else {
         // 떨어지며 바닥에서 설 수 있는 자리로 조금씩 옮김
         const s = fallStep(elev, speed, dt);
         elev = s.elev;
@@ -481,20 +451,6 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
         // 떨어지기는 1초도 안 걸려서 매 화면 그림(부드럽게)
         tilt *= Math.exp(-dt * 7);
         setPose((p) => ({ ...p, elev, tilt, x: px }));
-      } else {
-        // 가장자리 오르기: 먼저 벽 쪽으로 붙고, 발 디딜 때마다 툭툭 오르는 느낌(계단처럼)
-        const k = Math.min(1, t / CLIMB_SECONDS);
-        const wallX = peekX(side, width, TODU_SIT_SIZE, SIT_CENTER);
-        const nx = fromX + (wallX - fromX) * Math.min(1, k / 0.3);
-        const step = Math.min(1, Math.max(0, (k - 0.2) / 0.8));
-        const ne = toElev * (step - Math.sin(step * Math.PI * 8) / (Math.PI * 8));
-        if (k >= 1) {
-          setPose((p) => ({ ...p, elev: toElev, mode: 'perch', tilt: side * 8, x: wallX }));
-          // 매달린 채로 말풍선을 띄우면 화면 글자를 가려서 몸짓만
-          act('peek');
-          return;
-        }
-        if (t - drawnAt >= 1 / 30 - 0.004) { drawnAt = t; setPose((p) => ({ ...p, elev: ne, tilt: side * 14 * Math.min(1, k / 0.3), x: nx })); }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -510,13 +466,6 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     setTouchedAt(Date.now());
     bump((b) => touchBond(b, dayKey(new Date())));
     if (asleep) { say_('음냐… 조금만 더 잘래요'); return; }
-    if (pose.mode === 'hide') {
-      // 숨바꼭질: 찾았다!
-      setPose((p) => ({ ...p, elev: 0, mode: 'sit' }));
-      act('hop');
-      say_(pick(['들켰어요!', '어떻게 알았어요?', '다시 숨을 거예요!']));
-      return;
-    }
     const today = dayKey(new Date());
     if (!play && !reduceMotion && kind === 'double' && Math.random() < WAND_CHANCE) {
       // 낚싯대 등장: 토두 옆 빈 쪽에
@@ -577,11 +526,10 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       // 목덜미를 손가락 밑으로 옮겨 잡음(바닥 아래로는 안 감)
       grabRef.current = { e0: pose.elev - (localY - SCRUFF_Y), lastPx: pageX, px: pageX, py: pageY, tilt: 0, x0: x + (localX - SCRUFF_X) };
       clearTimeout(sitTimer.current);
-      // 걷다가 잡히면 그 걷기는 끝: 비켜 주기(3배 빠르기)·숨으러 가기가 다음 걷기로 넘어가지 않게
+      // 걷다가 잡히면 그 걷기는 끝: 비켜 주기(3배 빠르기)가 다음 걷기로 넘어가지 않게
       fleeing.current = false;
-      hideNext.current = false;
+      // 들 때는 말 없이(사용자 결정)
       setPose((p) => ({ ...p, elev: Math.max(0, grabRef.current.e0), mode: 'held', x: grabRef.current.x0 }));
-      say_(pick(TOUCH_LINES.grab));
     },
   };
 
