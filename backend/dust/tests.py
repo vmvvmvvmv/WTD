@@ -277,7 +277,7 @@ class DustSpikeNotificationTests(SimpleTestCase):
     def test_current_bad_measurement(self):
         from dust.dust_spike_notifications import build_dust_spike_message
         self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(95.4, 20), (None, None)),
-                         ("[미세먼지] '나쁨'", "강남구 · 현재 미세먼지 농도가 '나쁨' 수준입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."))
+                         ("[미세먼지] '나쁨'", "강남구 | 현재 미세먼지 농도가 '나쁨' 수준입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."))
         self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(160, None), ('보통', None))[0], "[미세먼지] '매우 나쁨'")
 
     def test_pm25_is_checked_too(self):
@@ -288,7 +288,7 @@ class DustSpikeNotificationTests(SimpleTestCase):
     def test_airkorea_forecast_names_region(self):
         from dust.dust_spike_notifications import build_dust_spike_message
         self.assertEqual(build_dust_spike_message('강남구', '서울', self.measurement(40, 20), ('나쁨', '2026-10-10 05시 발표')),
-                         ("[미세먼지] 예보 '나쁨'", "서울 · 오늘 미세먼지 예보는 '나쁨'입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."))
+                         ("[미세먼지] 예보 '나쁨'", "서울 | 오늘 미세먼지 예보는 '나쁨'입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."))
 
     def test_no_alert_when_now_and_today_forecast_are_not_bad(self):
         from dust.dust_spike_notifications import build_dust_spike_message

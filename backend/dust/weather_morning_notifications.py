@@ -257,7 +257,7 @@ def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasure
         lines.append(f"일정 {len(found)}개 가운데 {len(wet)}개({times})에 {names} 소식이 있습니다.")
     elif found:
         lines.append(f"일정 {len(found)}개 모두 큰 날씨 변화는 없겠습니다.")
-    return title, f"{region} · " + "\n".join(lines)
+    return title, f"{region} | " + "\n".join(lines)
 
 
 class ExpoDeviceNotRegistered(RuntimeError):
@@ -534,7 +534,7 @@ def send_weather_soon_notifications(now: datetime | None = None, dry_run: bool =
         release = lambda: None if force else [DustNotificationLog.objects.filter(**soon_key(change)).delete() for change in fresh]
         first_hour = fresh[0][0]
         title = soon_title(fresh)
-        body = f"{city} {region} · " + " ".join(f"{hour}시쯤 {phrase}." for hour, _kind, phrase in sorted(fresh))
+        body = f"{city} {region} | " + " ".join(f"{hour}시쯤 {phrase}." for hour, _kind, phrase in sorted(fresh))
         if any(kind in {"rain", "snow"} for _hour_value, kind, _phrase in fresh):
             body += " 외출하신다면 우산 챙기셔야겠습니다."
         if dry_run:

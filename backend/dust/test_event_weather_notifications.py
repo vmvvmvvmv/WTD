@@ -85,7 +85,7 @@ class WeeklyEventWeatherTests(TestCase):
 
     def test_sunday_evening_summary_counts_wet_events(self):
         self.run_at(at(8, 20, 45))
-        self.assertEqual(self.sent, [("[주간] 일정 2개 비", "부산 대신동 · 다음 주에는 일정 3개 가운데 2개에 비나 눈 소식이 있겠습니다.\n화 14:00 비 · 토 10:00 비")])
+        self.assertEqual(self.sent, [("[주간] 일정 2개 비", "부산 대신동 | 다음 주에는 일정 3개 가운데 2개에 비나 눈 소식이 있겠습니다.\n화 14:00 비 · 토 10:00 비")])
 
     def test_sends_once_a_week_and_only_on_sunday_evening(self):
         self.run_at(at(8, 19, 45))
@@ -98,4 +98,4 @@ class WeeklyEventWeatherTests(TestCase):
     def test_dry_week_message(self):
         title, body = module.build_weekly_message("대신동", [(at(9, 9), None), (at(10, 14), None)])
         self.assertEqual(title, "[주간] 일정 비·눈 없음")
-        self.assertEqual(body, "대신동 · 다음 주 일정 2개 모두 비·눈 소식은 없겠습니다.")
+        self.assertEqual(body, "대신동 | 다음 주 일정 2개 모두 비·눈 소식은 없겠습니다.")
