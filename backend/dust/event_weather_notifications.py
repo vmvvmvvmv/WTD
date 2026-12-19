@@ -132,7 +132,7 @@ def send_event_weather_change_notifications(now: datetime | None = None, dry_run
         first_start, first_hazard = min(changes)
         title = (f"[일정] {_day_word(first_start.date(), today)} {_hour_word(first_start)} {first_hazard}" if len(changes) == 1
                  else f"[일정] {len(changes)}개 {hazards}")
-        body = f"{place} · {body}"
+        body = f"{place} | {body}"
         if dry_run:
             write(f"[dry-run] {title} - {body}")
             sent += 1
@@ -180,8 +180,8 @@ def build_weekly_message(region: str, results: list[tuple[datetime, str | None]]
     names = "·".join(dict.fromkeys(hazard for _start, hazard in wet))
     title = f"[주간] 일정 {len(wet)}개 {names}" if wet else "[주간] 일정 비·눈 없음"
     if not wet:
-        return title, f"{region} · 다음 주 일정 {len(results)}개 모두 비·눈 소식은 없겠습니다."
-    lines = [f"{region} · 다음 주에는 일정 {len(results)}개 가운데 {len(wet)}개에 비나 눈 소식이 있겠습니다."]
+        return title, f"{region} | 다음 주 일정 {len(results)}개 모두 비·눈 소식은 없겠습니다."
+    lines = [f"{region} | 다음 주에는 일정 {len(results)}개 가운데 {len(wet)}개에 비나 눈 소식이 있겠습니다."]
     lines.append(" · ".join(f"{WEEKDAYS[start.weekday()]} {start:%H:%M} {hazard}" for start, hazard in wet[:4]) + (" 등" if len(wet) > 4 else ""))
     return title, "\n".join(lines)
 

@@ -33,8 +33,8 @@ def sample_messages(region: str) -> list[tuple[str, str]]:
     return [
         build_weather_morning_message(region, points, [{"time": "09:00", "endTime": "10:00"}, {"time": "14:00"}, {"time": "18:00"}]),
         (event_weather_title("06:00", early), early_body),
-        (soon_title([(14, "rain", "")]), f"{region} · 14시쯤 비가 내리겠습니다. 외출하신다면 우산 챙기셔야겠습니다."),
-        ("[일정] 내일 14시 비", f"{region} · 내일 14:00 일정 시간에 비 소식이 새로 들어왔습니다.\n우산 챙기시면 좋겠습니다."),
+        (soon_title([(14, "rain", "")]), f"{region} | 14시쯤 비가 내리겠습니다. 외출하신다면 우산 챙기셔야겠습니다."),
+        ("[일정] 내일 14시 비", f"{region} | 내일 14:00 일정 시간에 비 소식이 새로 들어왔습니다.\n우산 챙기시면 좋겠습니다."),
         build_weekly_message(region, [(at(9), "비"), (at(14), None), (at(18), "눈")]),
         build_dust_spike_message(region, "", SimpleNamespace(pm10_value=100, pm25_value=None), (None, None)),
         build_warning_message(region, SimpleNamespace(kind="강풍", level="주의보")),

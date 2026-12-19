@@ -200,59 +200,21 @@ function rainForecastText(risk?: CalendarNotificationRisk) {
   return '비가 올 수 있어요';
 }
 
-function notificationTemperatureText(risk?: CalendarNotificationRisk) {
-  const min = risk?.temperatureMin ?? risk?.temperature;
-  const max = risk?.temperatureMax ?? risk?.temperature;
-  if (typeof min === 'number' && typeof max === 'number') {
-    const roundedMin = Math.round(min);
-    const roundedMax = Math.round(max);
-    return roundedMin === roundedMax
-      ? `\uC608\uC0C1 \uAE30\uC628 ${roundedMin}\u00B0C`
-      : `\uC608\uC0C1 \uAE30\uC628 ${roundedMin}~${roundedMax}\u00B0C`;
-  }
-  const value = typeof min === 'number' ? min : max;
-  return typeof value === 'number' ? `\uC608\uC0C1 \uAE30\uC628 ${Math.round(value)}\u00B0C` : '';
-}
-
-function withTemperature(body: string, risk?: CalendarNotificationRisk) {
-  const temperatureText = notificationTemperatureText(risk);
-  return temperatureText ? `${body}\n${temperatureText}` : body;
-}
-
-function leadNotificationBody(risk?: CalendarNotificationRisk, whoDust = false) {
+// 날씨가 궂을 때만 붙이는 안내(12-19 사용자 결정 B안: 삼성 캘린더처럼 이름·시간만, 궂을 때만 안내). 괜찮으면 빈 문자열.
+function weatherTip(risk?: CalendarNotificationRisk, whoDust = false) {
   const topRisk = notificationRiskKinds(risk)[0];
-  if (topRisk === 'coldSnow') {
-    const body = isSnowExpectedForNotification(risk)
-      ? COPY.snow
-      : COPY.cold;
-    return withTemperature(body, risk);
-  }
-  if (topRisk === 'thunder') return withTemperature(COPY.thunder, risk);
-  if (topRisk === 'rain') return withTemperature(`${rainForecastText(risk)}. ${COPY.rain}`, risk);
-  if (topRisk === 'wind') return withTemperature(`${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`, risk);
-  if (topRisk === 'heat') return withTemperature(COPY.heat, risk);
+  if (topRisk === 'coldSnow') return isSnowExpectedForNotification(risk) ? COPY.snow : COPY.cold;
+  if (topRisk === 'thunder') return COPY.thunder;
+  if (topRisk === 'rain') return `${rainForecastText(risk)}. ${COPY.rain}`;
+  if (topRisk === 'wind') return `${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`;
+  if (topRisk === 'heat') return COPY.heat;
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
-  const body = pm10 !== null && pm10 > badAirAbove('pm10', whoDust)
-    ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.`
-    : COPY.fine;
-  return withTemperature(body, risk);
-}
-
-// 알림 제목 앞 날씨 그림. 서버 알림(아침·곧 비·특보)과 같은 그림을 쓴다.
-function notificationWeatherEmoji(risk?: CalendarNotificationRisk) {
-  const topRisk = notificationRiskKinds(risk)[0];
-  if (topRisk === 'coldSnow') return isSnowExpectedForNotification(risk) ? '❄️ ' : '🧥 ';
-  if (topRisk === 'thunder') return '⛈️ ';
-  if (topRisk === 'rain') return '☔ ';
-  if (topRisk === 'wind') return '💨 ';
-  if (topRisk === 'heat') return '🥵 ';
-  return '';
+  return pm10 !== null && pm10 > badAirAbove('pm10', whoDust) ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.` : '';
 }
 
 // 알림은 예약할 때 본 예보로 문구를 미리 써 둔다. 알림이 울릴 때까지 오래 남아 있으면 그사이 예보가 바뀔 수 있어서,
-// 이보다 먼 알림은 날씨를 단정하지 않고 확인을 권한다. 앱을 열거나 백그라운드 갱신이 돌면 가까워진 알림을 최신 예보로 다시 쓴다.
+// 이보다 먼 알림은 날씨 안내를 빼고 시간만 쓴다. 앱을 열거나 백그라운드 갱신이 돌면 가까워진 알림을 최신 예보로 다시 쓴다.
 const FRESH_FORECAST_WINDOW_MS = 12 * 60 * 60 * 1000;
-const STALE_FORECAST_BODY = '출발 전에 최신 날씨를 한 번 확인해 보세요.';
 
 function eventStartDate(event: CalendarEvent) {
   const date = new Date(`${event.date}T${event.time}:00`);
@@ -265,21 +227,13 @@ function clockLabel(time: string) {
   return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
 }
 
-// 본문 첫 줄. 예: '오후 2:00~4:00 (1시간 뒤)', 시작 시각에 울리면 '(지금 시작)'. 끝이 다른 날이면 시작만.
-function eventTimeLine(event: CalendarEvent, leadLabel: string) {
+// 본문 첫 줄. 예: '오후 2:00~4:00'. 끝이 다른 날이면 시작만.
+function eventTimeLine(event: CalendarEvent) {
   const sameDayEnd = event.endTime && (!event.endDate || event.endDate === event.date) ? event.endTime : null;
   const start = clockLabel(event.time);
   const endLabel = sameDayEnd ? clockLabel(sameDayEnd) : '';
   const end = endLabel ? `~${endLabel.slice(0, 2) === start.slice(0, 2) ? endLabel.slice(3) : endLabel}` : '';
-  return `${start}${end} (${leadLabel})`;
-}
-
-function notificationLeadDuration(hoursBefore: number) {
-  const minutes = Math.round(hoursBefore * 60);
-  if (minutes < 60) return `${minutes}분`;
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return remainingMinutes > 0 ? `${hours}시간 ${remainingMinutes}분` : `${hours}시간`;
+  return `${start}${end}`;
 }
 
 async function scheduleLocalNotification({ body, date, event, title }: {
@@ -296,7 +250,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
     content: {
       body,
       categoryIdentifier: CALENDAR_CATEGORY_ID,
-      data: { calendarEventDate: event.date, calendarEventId: event.id, calendarEventStart: eventStartDate(event)?.getTime(), targetTab: 'calendar' },
+      data: { calendarEventDate: event.date, calendarEventId: event.id, targetTab: 'calendar' },
       title,
     },
     trigger: {
@@ -316,15 +270,9 @@ export async function handleCalendarNotificationAction(response: NotificationRes
   await Notifications.dismissNotificationAsync(identifier);
   if (actionIdentifier === 'dismiss') return;
   const fireAt = Date.now() + SNOOZE_MINUTES * 60_000;
-  const start = Number(content.data?.calendarEventStart);
-  // 첫 줄의 '(30분 뒤)'를 다시 울릴 때 기준으로 고쳐 쓴다.
-  const minutesLeft = Math.round((start - fireAt) / 60_000);
-  const body = Number.isFinite(start) && content.body
-    ? content.body.replace(/\([^()\n]*(?:뒤|지금 시작)\)/, `(${minutesLeft > 0 ? `${notificationLeadDuration(minutesLeft / 60)} 뒤` : '지금 시작'})`)
-    : content.body;
   // 같은 id로 다시 예약해서 두 경로가 함께 받아도 알림은 하나만 남는다. snoozed는 목록 정리에서 지우지 않게 하는 표시.
   await Notifications.scheduleNotificationAsync({
-    content: { body, categoryIdentifier: CALENDAR_CATEGORY_ID, data: { ...content.data, snoozed: true }, title: content.title },
+    content: { body: content.body, categoryIdentifier: CALENDAR_CATEGORY_ID, data: { ...content.data, snoozed: true }, title: content.title },
     identifier: `${identifier.replace(/-snooze$/, '')}-snooze`,
     trigger: { channelId: CALENDAR_CHANNEL_ID, date: new Date(fireAt), type: Notifications.SchedulableTriggerInputTypes.DATE },
   });
@@ -343,11 +291,11 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
     const triggerDate = isLeadTimeAlreadyPast ? eventStart : requestedTriggerDate;
     const isForecastStaleAtTrigger = triggerDate.getTime() - Date.now() > FRESH_FORECAST_WINDOW_MS;
     const notificationId = await scheduleLocalNotification({
-      body: `${eventTimeLine(event, isLeadTimeAlreadyPast ? '지금 시작' : `${notificationLeadDuration(event.notificationHoursBefore)} 뒤`)}\n${isForecastStaleAtTrigger ? STALE_FORECAST_BODY : leadNotificationBody(risk, whoDust)}`,
+      body: [eventTimeLine(event), isForecastStaleAtTrigger ? '' : weatherTip(risk, whoDust)].filter(Boolean).join('\n'),
       date: triggerDate,
       event,
-      // 제목은 일정 이름만(12-19 사용자 결정, 캘린더 앱처럼). 언제인지는 본문 첫 줄에.
-      title: `${isForecastStaleAtTrigger ? '' : notificationWeatherEmoji(risk)}${event.title}`,
+      // 제목은 입력한 일정 이름 그대로(12-19 사용자 결정, 삼성 캘린더처럼). 언제인지는 본문 첫 줄에.
+      title: event.title,
     });
     if (notificationId) notificationIds.push(notificationId);
   }
