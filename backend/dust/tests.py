@@ -425,6 +425,29 @@ class PurgeOldRecordsTests(TestCase):
         self.assertEqual(set(NotificationDevice.objects.values_list('pk', flat=True)), {on.pk, recent_off.pk})
         self.assertFalse(DustNotificationLog.objects.exists())
 
+    def test_deletes_measurements_older_than_a_year(self):
+        from datetime import timedelta
+
+        from django.core.management import call_command
+
+        from dust.models import AirQualityStation, HourlyDustPrediction, RealtimeDustMeasurement, WeatherHourlyMeasurement, WeatherMidTermForecast
+
+        now = timezone.now()
+        old, kept = now - timedelta(days=366), now - timedelta(days=200)
+        station = AirQualityStation.objects.create(sido='서울', name='송파구', lat=37.5, lng=127.1)
+        for at in (old, kept):
+            RealtimeDustMeasurement.objects.create(station=station, measured_at=at, pm10_value=30)
+            WeatherHourlyMeasurement.objects.create(nx=60, ny=127, measured_at=at, temperature=10)
+            HourlyDustPrediction.objects.create(station=station, city='서울', region='송파구', target_at=at, predicted_at=at, horizon_hours=1, pm10_predicted=30)
+            WeatherMidTermForecast.objects.create(region_key='서울', land_reg_id='L', temp_reg_id='T', announced_at=at, forecast_date=at.date())
+
+        call_command('purge_old_records', stdout=open(__import__('os').devnull, 'w'))
+
+        self.assertEqual(list(RealtimeDustMeasurement.objects.values_list('measured_at', flat=True)), [kept])
+        self.assertEqual(list(WeatherHourlyMeasurement.objects.values_list('measured_at', flat=True)), [kept])
+        self.assertEqual(list(HourlyDustPrediction.objects.values_list('target_at', flat=True)), [kept])
+        self.assertEqual(list(WeatherMidTermForecast.objects.values_list('forecast_date', flat=True)), [kept.date()])
+
 
 class PrivacyPageTests(SimpleTestCase):
     @patch.dict('os.environ', {'APP_TEST_TOKEN': 'secret-token'})
