@@ -12,8 +12,10 @@ OUT="$DIR/$DB-$(date +%F).sql.gz"
 trap 'rm -f "$OUT.tmp"' EXIT
 sudo mysqldump --single-transaction --quick "$DB" | gzip > "$OUT.tmp"
 # 빈 덤프(이름 틀림 등)를 백업으로 남기지 않는다. 정상 덤프는 CREATE TABLE이 있다.
-gunzip -c "$OUT.tmp" | grep -q 'CREATE TABLE' || { echo "덤프에 표가 없음: $DB"; exit 1; }
+# grep -q는 찾자마자 끝나 gunzip이 SIGPIPE(141)로 죽고 pipefail이 실패로 본다. 그래서 끝까지 세는 grep -c.
+TABLES=$(gunzip -c "$OUT.tmp" | grep -c 'CREATE TABLE' || true)
+[ "$TABLES" -gt 0 ] || { echo "덤프에 표가 없음: $DB"; exit 1; }
 mv "$OUT.tmp" "$OUT"
 find "$DIR" -name '*.sql.gz' -mtime +7 -delete
 find "$DIR" -name '*.sql.gz.tmp' -delete
-echo "backup ok: $OUT $(du -h "$OUT" | cut -f1)"
+echo "backup ok: $OUT $(du -h "$OUT" | cut -f1), 표 $TABLES개"
