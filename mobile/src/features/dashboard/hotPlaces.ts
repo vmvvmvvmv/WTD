@@ -12,6 +12,11 @@ const HOT_KIND_GROUPS = {
 };
 export const dayNumber = (day?: string) => (day ? Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000) || 0 : 0);
 export const hotPlaceKinds = (outdoor: boolean, day?: string) => HOT_KIND_GROUPS[outdoor ? 'outdoor' : 'indoor'].map((group) => group[dayNumber(day) % group.length]);
+// 사진 있는 곳이 3곳이 안 되는 칩만 같은 묶음의 다음 검색어로 한 번 더 찾음('카페' → '디저트 카페')
+export const hotPlaceBackupKind = (outdoor: boolean, day: string | undefined, index: number) => {
+  const group = HOT_KIND_GROUPS[outdoor ? 'outdoor' : 'indoor'][index];
+  return group?.[(dayNumber(day) + 1) % group.length];
+};
 // 시 전체를 보되 이름이 같은 다른 지역(서울 대신동 등)은 빼려고 이만큼 안만
 export const HOT_PLACE_NEAR_KM = 25;
 // '대신공원' 검색에 걸려 나오는 아파트·부동산 같은 곳은 놀러 갈 데가 아니라서 뺌
@@ -22,13 +27,17 @@ const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|�
 // 먹을 곳 묶음(두 번째)이 아니면 식당은 뺌('공원' 검색에 횟집이 섞여 나와서). 카페·디저트는 둠. 기준 위치가 없으면 거리는 안 봄.
 const FOOD_GROUP = 1;
 const isMeal = (place: NaverPlace) => isFoodPlace(place) && !/카페|디저트|베이커리|제과/.test(place.category ?? '');
-export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null) {
+// '카페' 검색에 실내동물원·방탈출카페가 섞여 나와서, 카페 칩엔 업종 끝칸이 카페·디저트인 곳만 둠
+const CAFE_KIND = /^(디저트 )?카페$/;
+const isCafe = (place: NaverPlace) => /카페|디저트|커피|베이커리|제과|찻집|전통찻집/.test(place.category?.split('>').pop() ?? '') && !/방탈출|보드게임|키즈|만화|동물/.test(place.category ?? '');
+export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null, kinds: string[] = []) {
   const kept: T[] = [];
   // '해운대'와 '해운대해수욕장'처럼 이름이 앞부분 같고 가까우면 같은 곳으로 봄
   const same = (a: T, b: T) => a.label === b.label || ((a.label.startsWith(b.label) || b.label.startsWith(a.label)) && haversineKm(a.lat, a.lng, b.lat, b.lng) < 2);
   return rawLists.map((list, listIndex) => list.filter((place) => {
     if (kept.some((other) => same(other, place)) || NOT_HOT.test(place.category ?? '')) return false;
     if (listIndex !== FOOD_GROUP && isMeal(place)) return false;
+    if (CAFE_KIND.test(kinds[listIndex] ?? '') && !isCafe(place)) return false;
     if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) return false;
     kept.push(place);
     return true;

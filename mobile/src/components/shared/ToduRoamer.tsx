@@ -188,7 +188,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const bodyLeft = x - TODU_SIT_SIZE * SIT_CENTER;
   const dim = pose.mode !== 'held' && (pose.elev > 0 || (cols ? coversContent(cols, bodyLeft, bodyLeft + TODU_SIT_SIZE) : behind));
   useEffect(() => {
-    Animated.timing(fade, { duration: 220, toValue: dim ? 0.4 : 1, useNativeDriver: true }).start();
+    Animated.timing(fade, { duration: 220, toValue: dim ? 0.3 : 1, useNativeDriver: true }).start();
   }, [dim, fade]);
   const act = (name: ToduCue, gx?: number, gy?: number) => setCue((c) => ({ at: Date.now(), gx, gy, n: (c?.n ?? 0) + 1, name }));
   // 평소 한마디: 남은 일정 요약과 날씨 한마디를 번갈아. 날씨 한마디는 누를 때마다 다음 문장으로.

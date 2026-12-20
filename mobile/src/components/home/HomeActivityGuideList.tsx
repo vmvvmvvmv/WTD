@@ -73,6 +73,8 @@ export function HomeActivityGuideList({
   const shown = showAll ? places : places.slice(0, 3);
   // 바깥 곳 표시: 그칠 시각이 있으면 '비 그친 뒤', 하루 종일 오면 '비 와요'
   const outsideTag = rainNote?.endsWith('그쳐요') ? '비 그친 뒤' : '비 와요';
+  // 목록이 모두 실내면(맛집 등) '실내'는 줄마다 반복이라 안 붙임
+  const allIndoor = !places.some(isOutsidePlace);
   // '추천 가이드' 오른쪽 짧은 안내: '비는 아침 8시쯤 그쳐요' → '아침 8시 비 그침 · 실내 우선'
   const rainInfo = rainNote && `${rainNote.replace(/^(\S+?)[은는] (.+?)쯤 그쳐요$/, '$2 $1 그침').replace(/^(.+?) (\S+?)[이가] 계속 와요$/, '$1 $2')} · 실내 우선`;
   const rainHint = (
@@ -104,7 +106,7 @@ export function HomeActivityGuideList({
                 <View style={styles.activityGuideList}>
                   {shown.map((place, index) => {
                     const rank = index + 1;
-                    const tag = rainNote ? (isOutsidePlace(place) ? outsideTag : '실내') : '';
+                    const tag = rainNote ? (isOutsidePlace(place) ? outsideTag : allIndoor ? '' : '실내') : '';
                     return (
                       <Pressable
                         accessibilityLabel={`${rank}위 ${place.label}, ${placeKind(place)}${tag ? `, ${tag}` : ''}. 누르면 자세히 봐요`}
@@ -113,10 +115,8 @@ export function HomeActivityGuideList({
                         onPress={() => setOpenedPlace(place)}
                         style={({ pressed }) => [styles.activityGuideRow, styles.hotPlaceRow, pressed && styles.pressedFeedback]}
                       >
-                        {/* 장소 사진(없으면 어떤 곳에나 맞는 손그림 위치 핀, 사진 칸 크기 그대로) */}
-                        {place.image
-                          ? <Image accessibilityIgnoresInvertColors source={{ uri: place.image }} style={styles.hotPlacePhoto} />
-                          : <View style={styles.hotPlaceIconBox}><DoodleIcon name="location-sharp" size={40} /></View>}
+                        {/* 장소 사진(사진 없는 곳은 useHotPlaces에서 뺌) */}
+                        <Image accessibilityIgnoresInvertColors source={{ uri: place.image }} style={styles.hotPlacePhoto} />
                         <View style={styles.activityGuideTextGroup}>
                           <Text numberOfLines={1} style={styles.activityGuideRowTitle}>
                             <Text style={[styles.hotPlaceRank, { color: accentTone }]}>{rank}  </Text>{place.label}
@@ -126,7 +126,7 @@ export function HomeActivityGuideList({
                             {[placeKind(place), place.distanceKm !== undefined ? formatDistanceKm(place.distanceKm) : ''].filter(Boolean).join(' · ')}
                           </Text>
                           {/* 블로그 글 요약 한 줄(실제 방문 후기라는 보장은 없음) */}
-                          {!!place.review && <Text numberOfLines={2} style={styles.hotPlaceReview}>“{place.review.replace(/\s*[.…]+$/, '')}”</Text>}
+                          {!!place.review && <Text numberOfLines={2} style={styles.hotPlaceReview}>“{place.review.replace(/^["“”'‘’\s]+/, '').replace(/[\s.…"“”'‘’]+$/, '')}”</Text>}
                         </View>
                         <DoodleIcon name="chevron-forward" size={16} />
                       </Pressable>

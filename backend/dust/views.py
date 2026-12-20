@@ -335,7 +335,7 @@ def naver_place_image(request):
     name = " ".join((request.GET.get("name") or "").split())[:PLACE_SEARCH_QUERY_MAX]
     if len(query) < 1:
         return Response({"url": "", "review": "", "reviewLink": ""})
-    cache_key = f"place_image_v6_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
+    cache_key = f"place_image_v7_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
     cached = cache.get(cache_key)
     if cached is not None:
         return Response(cached)
