@@ -3,8 +3,6 @@ import html
 import logging
 import re
 
-import requests
-
 from dust.config import (NAVER_API_HUB_CLIENT_ID, NAVER_API_HUB_CLIENT_SECRET,
                          NAVER_API_HUB_LOCAL_SEARCH_URL, NAVER_GEOCODE_URL, NAVER_LOCAL_SEARCH_URL,
                          NAVER_MAP_CLIENT_ID, NAVER_MAP_CLIENT_SECRET,
@@ -166,23 +164,34 @@ def search_place_image(query, timeout=5, name=""):
     return ""
 
 
-# 이미지 검색에 이름이 맞는 사진이 없을 때(작은 가게는 같은 이름의 장난감·호텔만 나옴), 리뷰로 고른 블로그 글의 대표 사진을 씀.
-# 글은 이미 이름을 확인하고 고른 것이라 그 장소 사진일 가능성이 큼. gif는 수 MB라 뺌. 실패하면 빈 값.
-_OG_IMAGE = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+# 관광공사 관광정보의 공식 사진(관광지·박물관·아쿠아리움 같은 큰 곳만 있음, 작은 가게는 없음).
+# 블로그 사진은 사람 얼굴이 나와서 안 씀. 이름이 같은 곳만(앞에 시·도 이름이 붙은 '부산 감천문화마을'은 됨,
+# '해운대'에 '닷노트 해운대'는 안 됨). 키가 없거나 실패하면 빈 값.
+TOUR_KEYWORD_URL = "https://apis.data.go.kr/B551011/KorService2/searchKeyword2"
+_SIDO_PREFIX = ("", "서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주")
 
 
-def blog_cover_image(link, timeout=5):
-    if not link.startswith("https://blog.naver.com/"):
+def tour_place_image(name, timeout=5):
+    from dust.services.festivals import _service_key  # festivals가 places를 부르지 않게 여기서
+
+    key = _service_key()
+    want = re.sub(r"\s", "", name).lower()
+    if not key or not want:
         return ""
     try:
-        response = requests.get(link.replace("https://blog.naver.com/", "https://m.blog.naver.com/", 1), headers={"User-Agent": "Mozilla/5.0"}, timeout=timeout)
-        page = response.text if response.status_code < 400 else ""
+        response = public_api_get(TOUR_KEYWORD_URL, params={"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json",
+                                                            "numOfRows": 10, "pageNo": 1, "keyword": name}, timeout=timeout)
+        items = ((response.json().get("response") or {}).get("body") or {}).get("items") if response.status_code < 400 else None
     except Exception:
-        logger.exception("Naver blog cover request failed")
+        logger.exception("Tour place image request failed")
         return ""
-    match = _OG_IMAGE.search(page)
-    url = html.unescape(match.group(1)) if match else ""
-    return url if url.startswith("https://") and not url.split("?")[0].lower().endswith(".gif") else ""
+    raw = items.get("item") or [] if isinstance(items, dict) else []
+    for item in raw if isinstance(raw, list) else [raw]:
+        title = re.sub(r"\s", "", item.get("title") or "").lower() if isinstance(item, dict) else ""
+        url = (item.get("firstimage") or item.get("firstimage2") or "").strip().replace("http://", "https://", 1) if title else ""
+        if url.startswith("https://") and title.endswith(want) and title[:len(title) - len(want)] in _SIDO_PREFIX:
+            return url
+    return ""
 
 
 NAVER_BLOG_SEARCH_URL = "https://openapi.naver.com/v1/search/blog.json"
@@ -209,11 +218,8 @@ def search_place_review(query, timeout=5, name=""):
         return empty
     key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
     items = data.get("items") if isinstance(data, dict) else None
-    found = None
-    # links: 이름이 든 글 3개까지(대표 사진 찾기용, 앞 글 사진이 gif이거나 없을 때 다음 글)
-    links = []
     for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict) or len(links) >= 3:
+        if not isinstance(item, dict):
             continue
         text = " ".join(_CHAT_NOISE.sub(" ", _strip_html(item.get("description"))).split())
         title = _strip_html(item.get("title"))
@@ -221,6 +227,5 @@ def search_place_review(query, timeout=5, name=""):
         if len(text) < 10 or not link.startswith("https://") or _SPONSORED.search(text + title) or _ADDRESS_LIKE.search(text[:40]):
             continue
         if not key or key in re.sub(r"\s", "", title + text).lower():
-            found = found or {"text": text[:90], "link": link}
-            links.append(link)
-    return {**found, "links": links} if found else empty
+            return {"text": text[:90], "link": link}
+    return empty
