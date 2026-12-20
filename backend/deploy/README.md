@@ -123,6 +123,18 @@ sudo systemctl enable --now weathertodo weathertodo-collect-dust.timer weatherto
 systemctl list-timers 'weathertodo*'
 ```
 
+## 6-0. DB 백업 (매일 04:00, 7일 보관)
+
+`deploy/backup_db.sh`가 `.env`의 `DB_NAME`으로 덤프해 `~/backups`에 남긴다. 표가 없는 빈 덤프면 실패로 끝난다. 서버와 같은 디스크라 서버가 통째로 망가지면 같이 사라진다.
+
+```bash
+# 예전 cron(~/backup-db.sh)을 쓰던 서버라면 crontab -e에서 그 줄을 지운다.
+sudo systemctl enable --now weathertodo-backup.timer
+sudo systemctl start weathertodo-backup.service && journalctl -u weathertodo-backup -n 5   # 바로 한 번 확인: "backup ok"
+```
+
+복구: `gunzip -c ~/backups/<DB이름>-<날짜>.sql.gz | sudo mysql <DB이름>`
+
 ## 6-1. Redis 캐시 메모리 제한
 
 Redis는 캐시 전용이라 메모리가 계속 늘지 않도록 128MB로 제한한다. 공간이 부족하면 오래 사용하지 않은 캐시부터 지운다. Redis에 세션이나 영구 데이터를 넣을 때는 이 설정을 그대로 쓰면 안 된다.

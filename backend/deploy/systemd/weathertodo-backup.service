@@ -1,0 +1,7 @@
+[Unit]
+Description=Back up the WeatherToDo database
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/home/ubuntu/WTD/backend/deploy/backup_db.sh
