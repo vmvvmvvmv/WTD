@@ -100,7 +100,12 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       }
 
       setLocationMessage('가까운 측정소를 찾고 있어요.');
-      const nearest = nearestStation(await ensureMapStations(), gpsCoords.lat, gpsCoords.lng);
+      const stations = await ensureMapStations().catch(() => null);
+      if (!stations) {
+        setLocationMessage('측정소 목록을 불러오지 못했어요.\n인터넷 연결을 확인하거나 지역 검색으로 골라 주세요.');
+        return null;
+      }
+      const nearest = nearestStation(stations, gpsCoords.lat, gpsCoords.lng);
       if (!nearest) {
         setLocationMessage('가까운 측정소를 못 찾았어요.\n지역 검색으로 골라 주세요.');
         return null;

@@ -14,15 +14,21 @@ export function useStations() {
     [stationItems],
   );
 
+  // 보여 줄 측정소가 있으면 true. 서버 실패여도 캐시를 보여 주고 있으면 true(오류를 밖으로 던지지 않음).
   const loadStations = async () => {
     setIsLoadingStations(true);
+    let hasCache = false;
     try {
       const cachedStations = await loadStationCache();
+      hasCache = !!cachedStations?.length;
       if (cachedStations?.length) setStationItems(cachedStations);
       const stationData = await getKoreaStations();
       const nextStations = (stationData.items as StationDustItem[] | undefined) ?? [];
       setStationItems(nextStations);
       saveStationCache(nextStations);
+      return true;
+    } catch {
+      return hasCache;
     } finally {
       setIsLoadingStations(false);
     }
