@@ -20,6 +20,7 @@ def fake_sido_fetch(failing):
     return fetch
 
 
+@patch(f"{DUST_CMD}.MISSING_SIDO_RETRY_DELAY", 0)
 @patch(f"{DUST_CMD}.call_command")
 @patch(f"{DUST_CMD}._store_realtime_values_to_db", return_value=0)
 class CollectRealtimeDustFailureTests(SimpleTestCase):
@@ -32,6 +33,19 @@ class CollectRealtimeDustFailureTests(SimpleTestCase):
                 self.run_command()
         # 성공한 15개 시도는 실패와 상관없이 저장된다.
         self.assertEqual(len(store.call_args.args[0]), len(SIDO_NAMES) - 2)
+
+    def test_sido_that_times_out_once_is_retried(self, store, _evaluate):
+        calls = []
+
+        def flaky(sido):
+            calls.append(sido)
+            # 인천은 첫 요청만 실패하고 다시 받으면 성공한다.
+            return fake_sido_fetch({"인천"} if calls.count("인천") == 1 else set())(sido)
+
+        with patch(f"{DUST_CMD}._fetch_realtime_station_values_for_sido", side_effect=flaky):
+            self.run_command()
+        self.assertEqual(calls.count("인천"), 2)
+        self.assertEqual(len(store.call_args.args[0]), len(SIDO_NAMES))
 
     def test_every_sido_failing_fails_the_command(self, _store, _evaluate):
         with patch(f"{DUST_CMD}._fetch_realtime_station_values_for_sido", side_effect=fake_sido_fetch(set(SIDO_NAMES))):

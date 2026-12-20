@@ -10,6 +10,8 @@ from dust.services.airkorea_client import _fetch_realtime_station_values_for_sid
 from dust.services.dust_backfill import backfill_missing_dust
 from dust.services.stations import bump_dust_cache_version, _load_station_locations, _sidos_with_realtime_spikes, _store_realtime_values_to_db
 
+MISSING_SIDO_RETRY_DELAY = 5  # 초
+
 
 def env_int(name, default):
     try:
@@ -80,6 +82,15 @@ class Command(BaseCommand):
             return collected_values, collected_debug_rows
 
         values, debug_rows = collect_sidos(SIDO_NAMES)
+        # 에어코리아가 가끔 몇 개 시도만 15초 안에 답을 못 준다(2026-12-20 19:25 인천·경북·제주). 한 번만 다시 받는다.
+        missing_sidos = [sido for sido in SIDO_NAMES if not any(key.startswith(f"{sido}:") for key in values)]
+        if missing_sidos and len(missing_sidos) < len(SIDO_NAMES):
+            self.stdout.write(self.style.WARNING(f"Retrying sidos with no data: {', '.join(missing_sidos)}"))
+            time.sleep(MISSING_SIDO_RETRY_DELAY)
+            retry_values, retry_debug_rows = collect_sidos(missing_sidos)
+            values.update(retry_values)
+            # 재시도에서도 실패한 시도의 이유가 마지막에 찍히도록 앞쪽 기록을 바꾼다.
+            debug_rows = [row for row in debug_rows if row.get("sido") not in missing_sidos] + retry_debug_rows
         spike_sidos = [] if options["skip_spike_retry"] else _sidos_with_realtime_spikes(values)
         if spike_sidos:
             delay = max(0, options["spike_retry_delay"])
