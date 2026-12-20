@@ -135,6 +135,21 @@ sudo systemctl start weathertodo-backup.service && journalctl -u weathertodo-bac
 
 복구: `gunzip -c ~/backups/<DB이름>-<날짜>.sql.gz | sudo mysql <DB이름>`
 
+### 서버 밖(Google Drive)에도 보관
+
+DB에 알림 토큰 같은 사용자 정보가 있어서 gpg로 암호화해 올린다. 비밀번호를 잃으면 Drive 백업은 못 연다(서버 밖 다른 곳에도 적어 둔다).
+
+1. 내 PC에 rclone 설치: `winget install Rclone.Rclone` (설치 뒤 새 터미널).
+2. 서버: `sudo apt install -y rclone` → `rclone config` → `n`(새로) → 이름 `gdrive` → 종류 `drive` → client_id·secret 빈칸 → scope는 `drive.file`(rclone이 만든 파일만 보는 권한) → 나머지 기본값 → "Use web browser" 물으면 `n` → 서버가 보여 주는 `rclone authorize "drive" "..."` 줄을 **내 PC 터미널**에 그대로 실행 → 브라우저에서 Google 로그인 → PC 터미널에 나온 토큰(`{...}` 전체)을 서버에 붙여넣기 → 공유 드라이브 `n` → `y` 저장.
+3. 서버 `.env`에 추가(비밀번호는 공백·따옴표 없이 길게):
+   ```
+   BACKUP_REMOTE=gdrive:wtd-backups
+   BACKUP_PASSPHRASE=여기에-긴-비밀번호
+   ```
+4. 확인: `sudo systemctl start weathertodo-backup.service; journalctl -u weathertodo-backup -n 3 --no-pager` → "uploaded: ..."
+
+Drive 백업 복구: `rclone copy gdrive:wtd-backups/<파일>.sql.gz.gpg .` → `gpg -d <파일>.sql.gz.gpg | gunzip -c | sudo mysql <DB이름>`
+
 ## 6-1. Redis 캐시 메모리 제한
 
 Redis는 캐시 전용이라 메모리가 계속 늘지 않도록 128MB로 제한한다. 공간이 부족하면 오래 사용하지 않은 캐시부터 지운다. Redis에 세션이나 영구 데이터를 넣을 때는 이 설정을 그대로 쓰면 안 된다.
