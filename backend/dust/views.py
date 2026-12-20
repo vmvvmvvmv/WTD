@@ -24,7 +24,7 @@ from dust.services.dust_history import _fetch_past_dust_items_by_station, _lates
 from dust.services.festivals import attach_summaries, fetch_culture_events, fetch_event_detail, fetch_winter_spots, spots_for_area, fetch_national_festivals, festivals_for_area, merge_events
 from dust.services.holidays import holidays_for_year
 from dust.services.news import NewsUnavailable, search_weather_news
-from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, blog_cover_image, search_place_image, search_place_review
+from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, search_place_image, search_place_review, tour_place_image
 from dust.services.stations import dust_cache_version, _find_air_quality_station, _find_current_realtime_value, _load_latest_daily_station_values, _load_realtime_station_values, _load_station_locations, _resolve_station_name, _station_lookup_name
 from dust.services.weather import _latest_weather_by_grid_for_locations, _nearest_asos_station, _serialize_asos_daily_item, _serialize_midterm_forecast, _weather_measurement_to_response
 from rest_framework.decorators import api_view
@@ -335,15 +335,15 @@ def naver_place_image(request):
     name = " ".join((request.GET.get("name") or "").split())[:PLACE_SEARCH_QUERY_MAX]
     if len(query) < 1:
         return Response({"url": "", "review": "", "reviewLink": ""})
-    cache_key = f"place_image_v5_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
+    cache_key = f"place_image_v6_{hashlib.sha256(f'{query}|{name}'.lower().encode('utf-8')).hexdigest()}"
     cached = cache.get(cache_key)
     if cached is not None:
         return Response(cached)
     if not _place_search_allowed(request):
         return error_response(429, "검색이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.")
     review = search_place_review(query, name=name)
-    # 이미지 검색에 맞는 사진이 없으면 이름이 든 블로그 글의 대표 사진(앞 글부터, 찾으면 멈춤)
-    url = search_place_image(query, name=name) or next(filter(None, map(blog_cover_image, review.get("links") or [])), "")
+    # 관광공사 공식 사진이 있으면 그것, 없으면 네이버 이미지 검색(이름이 제목에 든 것)
+    url = tour_place_image(name or query) or search_place_image(query, name=name)
     body = {"url": url, "review": review["text"], "reviewLink": review["link"]}
     if body["url"] or body["review"]:
         cache.set(cache_key, body, PLACE_IMAGE_CACHE_SECONDS)
