@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { getFestivals, getPlaceImage, type FestivalItem } from '../../api/dustEndpoints';
+import { COPY } from '../../constants/copy';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import type { CalendarEvent } from '../../types/calendar';
@@ -17,10 +18,14 @@ import { FESTIVAL_THEMES, festivalEvent, inFestivalTheme, placeArea } from '../.
 // weatherOn: 내 지역(홈) 날짜별 예보. 고른 시·도가 내 지역일 때만 행사 날 날씨를 붙임
 // weatherAt: 스키장처럼 내 지역이 아닌 곳의 오늘 날씨(좌표로)
 type DayWeather = { temperature?: number; weatherLabel?: string };
+type FestivalData = { failed?: boolean; items: FestivalItem[]; sido: string; spots: FestivalItem[] };
+// 시·도마다 마지막으로 받은 목록. 다시 받다 실패하면 이걸 보여 준다(앱을 켜 둔 동안만).
+const lastBySido: Record<string, FestivalData> = {};
 export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn }: { city?: string; nowHour: number; onAdd: (event: Omit<CalendarEvent, 'id'>) => void; today: string; weatherAt: (lat: number, lng: number) => Promise<DayWeather>; weatherOn: (day: string) => DayWeather }) {
   const [sido, setSido] = useState(() => SIDO.find((name) => (city ?? '').startsWith(name)) ?? '서울');
   // 받아 온 목록을 시·도와 함께 둠(시·도를 바꾸면 예전 목록이 섞이지 않게)
-  const [data, setData] = useState<{ items: FestivalItem[]; sido: string; spots: FestivalItem[] } | null>(null);
+  const [data, setData] = useState<FestivalData | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // 처음엔 3건만, '더 보기'로 나머지
   // 배너마다 사진 2장·그라데이션이라 한 번에 다 그리면 버벅임 → 누를 때마다 5건씩
   const [count, setCount] = useState(FIRST_COUNT);
@@ -50,11 +55,15 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
   const requested = useRef(new Set<string>());
   useEffect(() => {
     let alive = true;
-    getFestivals(sido)
-      .then((result) => result ?? {}, () => ({}) as { items?: FestivalItem[]; spots?: FestivalItem[] })
-      .then((result) => { if (alive) setData({ items: result.items ?? [], sido, spots: result.spots ?? [] }); });
+    const fail = () => { if (alive) setData({ ...(lastBySido[sido] ?? { items: [], sido, spots: [] }), failed: true }); };
+    getFestivals(sido).then((result) => {
+      if (!result || result.unavailable) return fail();
+      const fresh = { items: result.items ?? [], sido, spots: result.spots ?? [] };
+      lastBySido[sido] = fresh;
+      if (alive) setData(fresh);
+    }, fail);
     return () => { alive = false; };
-  }, [sido]);
+  }, [sido, attempt]);
   const loaded = data?.sido === sido;
   const items = loaded ? data.items : [];
   const guOf = (item: FestivalItem) => placeArea(item.address)?.region ?? '';
@@ -213,7 +222,11 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
       {shown.some((item) => item.kind === '축제' && weatherOf(item)?.rainy) && (
         <Text style={styles.festivalRainHint}>비 소식이 있는 축제가 있어요. 실내 공연·전시도 둘러보세요.</Text>
       )}
-      {loaded && shown.length === 0 && (
+      {loaded && data.failed && items.length === 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => { setData(null); setAttempt((value) => value + 1); }}>
+          <Text style={styles.festivalEmpty}>행사 정보를 지금 불러오지 못했어요. <Text style={{ color: accentTone, fontWeight: '700' }}>{COPY.retry} ›</Text></Text>
+        </Pressable>
+      ) : loaded && shown.length === 0 && (
         <Text style={styles.festivalEmpty}>{items.length === 0 ? `${sido}에서 2주 안에 열리는 행사를 찾지 못했어요.` : '조건에 맞는 행사가 없어요.'}</Text>
       )}
       {/* 행사마다 화면 폭 큰 사진, 아래쪽을 어둡게 흐려 그 위에 흰 글씨(사진 없으면 강조색 바탕) */}
