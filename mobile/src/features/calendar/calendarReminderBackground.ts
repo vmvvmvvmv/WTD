@@ -55,7 +55,12 @@ export async function refreshCalendarRemindersInBackground() {
 
   await syncCalendarReminders({
     events: state.calendarEvents,
-    loadEvents: async () => (await loadStoredAppState()).calendarEvents,
+    // 다시 읽다 실패하면 빈 목록이 와서 남은 일정의 알림까지 취소되므로, 이번에는 아무것도 바꾸지 않는다.
+    loadEvents: async () => {
+      const { calendarEvents, calendarEventsUnreadable } = await loadStoredAppState();
+      if (calendarEventsUnreadable) throw new Error('일정 파일을 읽지 못해 일정 알림을 그대로 둡니다.');
+      return calendarEvents;
+    },
     forecast: {
       currentPm10: toNumber(dust?.currentItem?.pm10Value),
       eventLocationForecasts,

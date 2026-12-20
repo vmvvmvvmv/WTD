@@ -939,6 +939,61 @@ class ExpoAccessTokenTests(SimpleTestCase):
             self.assertEqual(post.call_args.kwargs['headers'], {})
 
 
+@patch('dust.weather_morning_notifications.sleep')
+class ExpoPushRetryTests(SimpleTestCase):
+    """순간 끊김·Expo 서버 오류는 그 자리에서 다시 보내고, 응답만 늦은 건 다시 보내지 않는다(중복 방지)."""
+
+    def _ok(self, status=200):
+        from unittest.mock import MagicMock
+        response = MagicMock(status_code=status)
+        response.json.return_value = {'data': {'status': 'ok'}}
+        return response
+
+    def test_connection_error_is_retried(self, _sleep):
+        import requests
+        from dust import weather_morning_notifications as module
+        with patch.object(module.requests, 'post', side_effect=[requests.exceptions.ConnectionError('down'), self._ok()]) as post:
+            module.send_expo_push('ExponentPushToken[a]', 't', 'b', {})
+        self.assertEqual(post.call_count, 2)
+
+    def test_server_error_is_retried_then_raised(self, _sleep):
+        import requests
+        from dust import weather_morning_notifications as module
+        busy = self._ok(503)
+        busy.raise_for_status.side_effect = requests.exceptions.HTTPError('503')
+        with patch.object(module.requests, 'post', return_value=busy) as post:
+            with self.assertRaises(requests.exceptions.HTTPError):
+                module.send_expo_push('ExponentPushToken[a]', 't', 'b', {})
+        self.assertEqual(post.call_count, 3)
+
+    def test_read_timeout_is_not_resent(self, _sleep):
+        import requests
+        from dust import weather_morning_notifications as module
+        with patch.object(module.requests, 'post', side_effect=requests.exceptions.ReadTimeout('slow')) as post:
+            module.send_expo_push('ExponentPushToken[a]', 't', 'b', {})  # 보낸 걸로 친다: 실패로 풀어 두면 다음 실행 때 두 번 간다.
+        self.assertEqual(post.call_count, 1)
+
+    def test_one_broken_device_does_not_stop_the_rest(self, _sleep):
+        from datetime import date
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from dust.weather_morning_notifications import send_weather_morning_notifications
+        broken = SimpleNamespace(city='서울', region='송파구', expo_push_token='ExponentPushToken[b]', save=MagicMock())
+        good = SimpleNamespace(city='부산', region='서구', expo_push_token='ExponentPushToken[g]', save=MagicMock())
+        module = 'dust.weather_morning_notifications'
+        with patch(f'{module}.NotificationDevice.objects.filter', return_value=[broken, good]), \
+                patch(f'{module}.weather_points_for_region', return_value=[object()]), \
+                patch(f'{module}.DustNotificationLog.objects') as logs, \
+                patch(f'{module}.claim_notification', return_value=True), \
+                patch(f'{module}.events_for_date', side_effect=[ValueError('bad event'), []]), \
+                patch(f'{module}.build_weather_morning_message', return_value=('title', 'body')), \
+                patch(f'{module}.send_expo_push') as push:
+            logs.filter.return_value.exists.return_value = False
+            result = send_weather_morning_notifications(date(2026, 10, 9))
+        self.assertEqual((result.sent, result.failed), (1, 1))
+        self.assertEqual(push.call_args.args[0], 'ExponentPushToken[g]')
+
+
 @patch.dict('os.environ', {'APP_TEST_TOKEN': ''})
 class CollectedWeatherGridTests(TestCase):
     """수집기가 시·군·구 대표 격자만 모으므로, 자료 없는 격자는 가장 가까운 모으는 격자로 대신한다(울주군 삼남읍 사례)."""

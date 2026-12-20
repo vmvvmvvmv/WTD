@@ -4,7 +4,7 @@ import { parseBond, type ToduBond } from '../features/todu/toduBond';
 import { parseNewsCache, type NewsCache } from '../features/news/newsCache';
 
 import { toIsoDate } from '../utils/date';
-import { parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
+import { isStoredCalendarEvent, parseStoredCalendarEvents } from '../components/calendar/calendarStorage';
 import {
   CALENDAR_EVENTS_STORAGE_KEY,
   CALENDAR_TIP_SEEN_STORAGE_KEY,
@@ -43,6 +43,8 @@ import { parseStoredFavoriteRegions, parseStoredMapRecentSearches, parseStoredNo
 
 export type StoredAppState = {
   calendarEvents: CalendarEvent[];
+  // 일정 파일이 있는데 못 읽음(그래서 calendarEvents가 비어 보임). 이 목록으로 알림을 정리하거나 저장하면 안 된다.
+  calendarEventsUnreadable: boolean;
   favoriteRegions: RegionState[];
   gpsRegion: RegionState | null;
   mapRecentSearches: StationDustItem[];
@@ -78,13 +80,12 @@ async function writeFileAtomic(path: string, value: string) {
 }
 
 // 같은 키를 빠르게 여러 번 저장해도 마지막 값이 남도록 키마다 순서대로 씁니다.
-const writeQueues = new Map<string, Promise<void>>();
+const writeQueues = new Map<string, Promise<boolean>>();
 
-// 읽기에 실패한 키. '없음'과 '못 읽음'을 구분해서, 못 읽은 값을 빈 값으로 덮어쓰지 않게 합니다.
-const unreadableKeys = new Set<string>();
-
-async function safeGet(key: string) {
-  if (SECURE_KEYS.has(key) || !FileSystem.documentDirectory) return SecureStore.getItemAsync(key).catch(() => null);
+// failed: 파일이 있는데 못 읽음. '없음'과 '못 읽음'을 구분해서, 못 읽은 값을 빈 값으로 덮어쓰지 않게 합니다.
+// 실패는 읽은 쪽(앱·위젯·백그라운드)만 알게 돌려준다. 앱 전체 표시로 두면 위젯이 못 읽은 뒤 앱이 지운 일정이 되살아났다.
+async function readStored(key: string): Promise<{ failed: boolean; value: string | null }> {
+  if (SECURE_KEYS.has(key) || !FileSystem.documentDirectory) return { failed: false, value: await SecureStore.getItemAsync(key).catch(() => null) };
   const path = storageFilePath(key);
   // 이 앱에서 같은 키를 쓰는 중이면 끝난 뒤에 읽는다.
   await writeQueues.get(key);
@@ -97,7 +98,7 @@ async function safeGet(key: string) {
     failure = null;
     for (const file of [path, `${path}.tmp`, path]) {
       try {
-        if ((await FileSystem.getInfoAsync(file)).exists) return await FileSystem.readAsStringAsync(file);
+        if ((await FileSystem.getInfoAsync(file)).exists) return { failed: false, value: await FileSystem.readAsStringAsync(file) };
       } catch (caught) {
         failure = caught;
       }
@@ -106,8 +107,7 @@ async function safeGet(key: string) {
   }
   if (failure) {
     console.warn(`저장된 값을 읽지 못했습니다: ${key}`, failure);
-    unreadableKeys.add(key);
-    return null;
+    return { failed: true, value: null };
   }
   // 예전 버전은 모든 값을 SecureStore에 저장했습니다. 처음 한 번 파일로 옮기고, 옮긴 뒤에만 지웁니다.
   const legacy = await SecureStore.getItemAsync(key).catch(() => null);
@@ -119,17 +119,23 @@ async function safeGet(key: string) {
       console.warn(`예전 저장값을 파일로 옮기지 못했습니다: ${key}`, caught);
     }
   }
-  return legacy;
+  return { failed: false, value: legacy };
 }
 
-function saveString(key: string, value: string) {
+async function safeGet(key: string) {
+  return (await readStored(key)).value;
+}
+
+// 저장했으면 true. 실패(저장 공간 부족 등)는 false로 돌려준다. 일정처럼 잃으면 안 되는 값은 부른 쪽이 보고 알린다.
+function saveString(key: string, value: string): Promise<boolean> {
+  const failed = (caught: unknown) => { console.warn(`저장하지 못했습니다: ${key}`, caught); return false; };
   if (SECURE_KEYS.has(key) || !FileSystem.documentDirectory) {
-    return SecureStore.setItemAsync(key, value).catch((caught) => console.warn(`저장하지 못했습니다: ${key}`, caught));
+    return SecureStore.setItemAsync(key, value).then(() => true, failed);
   }
   const previous = writeQueues.get(key) ?? Promise.resolve();
   const next = previous
     .then(() => writeFileAtomic(storageFilePath(key), value))
-    .catch((caught) => console.warn(`저장하지 못했습니다: ${key}`, caught));
+    .then(() => true, failed);
   writeQueues.set(key, next);
   return next;
 }
@@ -326,7 +332,7 @@ export async function loadStoredAppState(): Promise<StoredAppState> {
     safeGet(FAVORITE_REGIONS_STORAGE_KEY),
     safeGet(MAP_RECENT_SEARCHES_STORAGE_KEY),
     safeGet(NOTIFICATION_SETTINGS_STORAGE_KEY),
-    safeGet(CALENDAR_EVENTS_STORAGE_KEY),
+    readStored(CALENDAR_EVENTS_STORAGE_KEY),
     safeGet(NOTIFICATION_TOKEN_STORAGE_KEY),
     safeGet(OUTFIT_SETTINGS_STORAGE_KEY),
     safeGet(TUTORIAL_SEEN_STORAGE_KEY),
@@ -348,7 +354,8 @@ export async function loadStoredAppState(): Promise<StoredAppState> {
   }
 
   return {
-    calendarEvents: parseStoredCalendarEvents(storedCalendarEvents),
+    calendarEvents: parseStoredCalendarEvents(storedCalendarEvents.value),
+    calendarEventsUnreadable: storedCalendarEvents.failed,
     favoriteRegions: parseStoredFavoriteRegions(storedFavorites),
     gpsRegion: parseStoredRegion(storedGpsRegion),
     mapRecentSearches: parseStoredMapRecentSearches(storedMapRecentSearches),
@@ -414,11 +421,52 @@ export function saveNotificationToken(token: string) {
   return saveString(NOTIFICATION_TOKEN_STORAGE_KEY, token);
 }
 
-export function saveCalendarEvents(events: CalendarEvent[]) {
+// 저장 결과. recovered: 못 읽었던 일정 파일을 다시 읽어 합친 목록(화면도 이 목록으로 바꿔야 함). blocked: 아직 못 읽어서 저장을 멈춤.
+export type SaveCalendarEventsResult = { blocked?: true; failed?: true; recovered?: CalendarEvent[] };
+
+// 파일 내용이 깨졌을 때(JSON이 아님) 덮어쓰기 전에 한 번 남겨 두는 곳. 처음 깨진 내용을 지키려고 이미 있으면 덮지 않는다.
+const BROKEN_CALENDAR_EVENTS_KEY = `${CALENDAR_EVENTS_STORAGE_KEY}.broken`;
+
+// 저장된 일정 파일을 배열로. 깨졌으면 null.
+function parseStoredArray(value: string | null): unknown[] | null {
+  try {
+    const parsed: unknown = JSON.parse(value ?? '[]');
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// 저장 전에 파일을 읽으므로, 한 번에 하나씩 해야 늦게 끝난 읽기가 최신 목록을 옛 목록으로 덮지 않는다.
+let calendarSaveQueue: Promise<unknown> = Promise.resolve();
+// recover: 앱을 켤 때 일정 파일을 못 읽었음(불러온 쪽이 알려 줌).
+export function saveCalendarEvents(events: CalendarEvent[], recover = false): Promise<SaveCalendarEventsResult> {
+  const run = calendarSaveQueue.then(() => saveCalendarEventsNow(events, recover));
+  calendarSaveQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function saveCalendarEventsNow(events: CalendarEvent[], recover: boolean): Promise<SaveCalendarEventsResult> {
+  // 덮어쓰기 전에 지금 파일을 읽는다: 화면에 못 올린 일정은 뒤에 그대로 붙이고, 깨진 파일은 백업한다.
+  const stored = await readStored(CALENDAR_EVENTS_STORAGE_KEY);
   // 앱을 켤 때 일정 파일을 못 읽었으면 화면에는 0개로 보이지만 파일에는 일정이 남아 있을 수 있습니다.
-  // 그때 빈 목록으로 덮어쓰면 일정이 모두 사라지므로, 이번 실행에서는 빈 목록 저장을 건너뜁니다(새 일정을 넣으면 저장).
-  if (unreadableKeys.has(CALENDAR_EVENTS_STORAGE_KEY) && events.length === 0) return Promise.resolve();
-  return saveJson(CALENDAR_EVENTS_STORAGE_KEY, events);
+  // 그대로 저장하면 기존 일정을 덮어쓰므로, 저장 직전에 다시 읽어 합칩니다(12-19 사용자 결정 B안).
+  // 그동안 화면에 기존 일정이 없었으니 사용자가 한 일은 추가뿐이라, 기존 일정 + 새 일정으로 합치면 잃는 것이 없습니다.
+  // 또 못 읽으면 파일을 지키려고 저장하지 않는다.
+  if (recover && stored.failed) return { blocked: true };
+  const storedItems = stored.failed ? [] : parseStoredArray(stored.value);
+  if (storedItems === null && stored.value && !(await readStored(BROKEN_CALENDAR_EVENTS_KEY)).value) {
+    await saveString(BROKEN_CALENDAR_EVENTS_KEY, stored.value);
+  }
+  const unshown = (storedItems ?? []).filter((item) => !isStoredCalendarEvent(item));
+  let next = events;
+  if (recover) {
+    const currentIds = new Set(events.map((event) => event.id));
+    next = [...parseStoredCalendarEvents(stored.value).filter((event) => !currentIds.has(event.id)), ...events];
+  }
+  // 못 썼으면(저장 공간 부족 등) 알린다. 되찾기도 다음 저장 때 다시 한다.
+  if (!await saveJson(CALENDAR_EVENTS_STORAGE_KEY, [...next, ...unshown])) return { failed: true };
+  return recover ? { recovered: next } : {};
 }
 
 export async function loadCalendarNotificationIds() {
@@ -431,6 +479,7 @@ export async function loadCalendarNotificationIds() {
   }
 }
 
-export function saveCalendarNotificationIds(ids: string[]) {
-  return saveJson(CALENDAR_NOTIFICATION_IDS_STORAGE_KEY, ids);
+// 못 저장하면 던진다: 예약을 바꾸는 쪽이 새로 건 알림을 거두고 기존 알림을 그대로 둔다(목록과 실제 알림이 어긋나 알림이 지워지지 않게).
+export async function saveCalendarNotificationIds(ids: string[]) {
+  if (!await saveJson(CALENDAR_NOTIFICATION_IDS_STORAGE_KEY, ids)) throw new Error('일정 알림 목록을 저장하지 못했습니다.');
 }

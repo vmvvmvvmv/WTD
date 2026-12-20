@@ -33,7 +33,16 @@ export function spokenTime(hhmm: string) {
   return `${h >= 12 ? '오후 ' : ''}${h12}시${mm ? ` ${mm}분` : ''}`;
 }
 // 끝 글자 받침: 0 없음(한글 아니어도), 8 ㄹ, 그 밖은 받침 있음
+// 숫자로 끝나면 읽는 소리로 본다: 영 일 이 삼 사 오 육 칠 팔 구, 끝의 0은 십·백·천·만(test8 → 팔, 10 → 십)
+const DIGIT_BATCHIM = [21, 8, 0, 16, 0, 0, 1, 8, 8, 0];
+const TENS_BATCHIM = [17, 1, 4, 4];
 const batchim = (word: string) => {
+  const digits = /(\d+)$/.exec(word)?.[1];
+  if (digits) {
+    const zeros = /0*$/.exec(digits)![0].length;
+    if (zeros === digits.length) return 21;
+    return zeros ? TENS_BATCHIM[Math.min(zeros, 4) - 1] : DIGIT_BATCHIM[Number(digits[digits.length - 1])];
+  }
   const c = word.charCodeAt(word.length - 1) - 0xac00;
   return c >= 0 && c <= 11171 ? c % 28 : 0;
 };
@@ -52,12 +61,13 @@ const WEATHER_TIP: Partial<Record<ToduPlanWeather, string>> = {
 const WEATHER_HEAD: Partial<Record<ToduPlanWeather, string>> = { rain: '비 와요.', snow: '눈 와요.', wind: '바람 세요.' };
 
 // 나가기 전 챙길 것: 비·눈이면 우산, 미세먼지 나쁘면 마스크, 5도 이하면 따뜻한 외투, 30도 이상이면 물
+// 실내 일정은 가는 길에 필요한 우산·마스크만(앱의 '실내 일정이라 날씨 걱정은 덜어도 괜찮아요'와 맞춤, 12-19 사용자 결정)
 export function packList(p: ToduPlan) {
   const items: string[] = [];
   if (p.weather === 'rain' || p.weather === 'snow') items.push('우산');
   if (p.dust) items.push('마스크');
-  if (typeof p.temp === 'number' && p.temp <= 5) items.push('따뜻한 외투');
-  if (typeof p.temp === 'number' && p.temp >= 30) items.push('물');
+  if (p.kind !== 'indoor' && typeof p.temp === 'number' && p.temp <= 5) items.push('따뜻한 외투');
+  if (p.kind !== 'indoor' && typeof p.temp === 'number' && p.temp >= 30) items.push('물');
   return items;
 }
 // 그때 날씨 한마디 + 챙길 것. 천둥은 챙길 것보다 밖을 피하라는 말이 먼저.

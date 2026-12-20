@@ -167,3 +167,13 @@ test('혼잣말 예절: 말풍선 뒤 45초 안엔 안 하고, 하루 8번까지
   assert.equal(parseToduMemory(toduMemoryJson(m, '2026-12-18'), '2026-12-18').briefs, 2);
   assert.equal(parseToduMemory(toduMemoryJson(m, '2026-12-18'), '2026-12-19').briefs, 0);
 });
+
+test('실내 일정은 외투·물 대신 가는 길 챙길 것만, 숫자로 끝나는 이름도 조사가 맞는다', () => {
+  assert.deepEqual(packList(plan({ dust: true, kind: 'indoor', temp: 3, weather: 'rain' })), ['우산', '마스크']);
+  assert.deepEqual(packList(plan({ kind: 'indoor', temp: 33, weather: 'clear' })), []);
+  const at = (h, m) => new Date(2026, 11, 19, h, m);
+  const line = (title) => dueReminder([plan({ kind: 'indoor', start: '21:43', temp: 4, title, weather: 'cloudy' })], at(21, 13), new Set()).line;
+  assert.equal(line('test8'), '30분 뒤 test8이에요. 잘 다녀오라냥!');
+  assert.equal(line('회의2'), '30분 뒤 회의2예요. 잘 다녀오라냥!');
+  assert.equal(line('모임10'), '30분 뒤 모임10이에요. 잘 다녀오라냥!');
+});

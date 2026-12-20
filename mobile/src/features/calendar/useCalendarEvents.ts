@@ -23,9 +23,32 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
     droppedCountRef.current = 0;
   }, [events, notify]);
 
+  // 앱을 켤 때 일정 파일을 못 읽었으면, 다시 읽어 합칠 때까지 저장마다 기존 일정을 되찾는다(12-19 B안).
+  const recoverRef = useRef(false);
+  // 저장해 둔 일정을 화면에 올린다. 불러오는 사이(앱을 켠 직후) 추가한 일정은 덮어써져 사라지지 않게 뒤에 붙인다.
+  const hydrateEvents = (stored: CalendarEvent[], unreadable: boolean) => {
+    recoverRef.current = unreadable;
+    setEvents((current) => {
+      const storedIds = new Set(stored.map((event) => event.id));
+      const addedMeanwhile = current.filter((event) => !storedIds.has(event.id));
+      return addedMeanwhile.length ? [...stored, ...addedMeanwhile] : stored;
+    });
+  };
+
   useEffect(() => {
-    if (hasLoadedStore) void saveCalendarEvents(events).then(() => refreshWidget());
-  }, [events, hasLoadedStore]);
+    if (!hasLoadedStore) return;
+    void saveCalendarEvents(events, recoverRef.current).then(({ blocked, failed, recovered }) => {
+      // 못 읽었던 기존 일정을 되찾았으면 화면에도 보여 준다(다음 저장이 새 일정만으로 덮어쓰지 않게).
+      if (recovered) {
+        recoverRef.current = false;
+        setEvents(recovered);
+      }
+      // 아직 넣은 일정이 없으면(앱을 막 켠 때) 알릴 것도 없다.
+      if (blocked && events.length) notify('저장된 일정을 불러오지 못해 지금은 저장하지 않았어요. 앱을 다시 켜 주세요.');
+      if (failed) notify('일정을 저장하지 못했어요. 휴대폰 저장 공간을 확인해 주세요.');
+      void refreshWidget();
+    });
+  }, [events, hasLoadedStore, notify]);
 
   const addEvent = (event: CalendarEvent) => { addWithLimit([event]); emitTodu({ kind: 'eventAdded' }); };
   const addEvents = (newEvents: CalendarEvent[]) => { addWithLimit(newEvents); if (newEvents.length) emitTodu({ kind: 'eventAdded' }); };
@@ -69,5 +92,5 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
       .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)));
   };
 
-  return { events, setEvents, addEvent, addEvents, removeEvent, removeFollowingEvents, updateEvent, updateEventSeries };
+  return { events, hydrateEvents, addEvent, addEvents, removeEvent, removeFollowingEvents, updateEvent, updateEventSeries };
 }
