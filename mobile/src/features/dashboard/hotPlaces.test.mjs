@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { cleanReview, hotPlaceEvent, hotPlaceKinds, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
+const { cleanReview, hotPlaceBackupKind, hotPlaceEvent, hotPlaceKinds, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
@@ -21,6 +21,7 @@ const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng 
 test('날씨 좋은 시간이 있으면 핫플·놀거리, 없으면 실내 놀 곳을 찾는다', () => {
   assert.deepEqual(hotPlaceKinds(true), ['핫플', '맛집', '공원']);
   assert.deepEqual(hotPlaceKinds(false), ['실내 놀거리', '맛집', '카페']);
+  assert.deepEqual([0, 1, 2, 3].map((index) => hotPlaceBackupKind(false, undefined, index)), ['방탈출', '브런치', '디저트 카페', undefined]);
   // 날마다 묶음마다 다른 검색어, 같은 날은 같은 검색어, 검색은 늘 3번
   assert.deepEqual(hotPlaceKinds(true, '2026-12-17'), hotPlaceKinds(true, '2026-12-17'));
   assert.notDeepEqual(hotPlaceKinds(true, '2026-12-17'), hotPlaceKinds(true, '2026-12-18'));
@@ -47,6 +48,10 @@ test('이름 앞부분이 같고 가까운 곳은 하나만(멀면 다른 곳)',
   const labels = (lists) => lists.map((list) => list.map((p) => p.label));
   assert.deepEqual(labels(hotPlaceLists([[at('해운대', 1), at('광안리'), at('해운대해수욕장', 1.5)]], near)), [['해운대', '광안리']]);
   assert.deepEqual(labels(hotPlaceLists([[at('해운대'), at('해운대해수욕장', 5)]], near)), [['해운대', '해운대해수욕장']]);
+  const kind = (label, category) => ({ ...at(label), category });
+  const cafeList = [kind('라라쥬', '여행,명소>동물원'), kind('이스케이프탑', '방탈출카페'), kind('수월경화', '카페,디저트'), kind('빵집', '음식점>베이커리')];
+  assert.deepEqual(labels(hotPlaceLists([cafeList], near, ['카페'])), [['수월경화', '빵집']]);
+  assert.deepEqual(labels(hotPlaceLists([cafeList], near, ['서점'])), [['라라쥬', '이스케이프탑', '수월경화', '빵집']]);
 });
 
 test('장소 소개가 아닌 블로그 요약은 숨긴다', () => {

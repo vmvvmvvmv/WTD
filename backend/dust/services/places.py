@@ -2,6 +2,7 @@
 import html
 import logging
 import re
+from urllib.parse import unquote_to_bytes
 
 from dust.config import (NAVER_API_HUB_CLIENT_ID, NAVER_API_HUB_CLIENT_SECRET,
                          NAVER_API_HUB_LOCAL_SEARCH_URL, NAVER_GEOCODE_URL, NAVER_LOCAL_SEARCH_URL,
@@ -144,6 +145,15 @@ NAVER_IMAGE_SEARCH_URL = "https://openapi.naver.com/v1/search/image"
 
 # 홈 추천 가이드의 장소 사진: 네이버 이미지 검색에서 https 썸네일을 준다. 없거나 실패하면 빈 문자열.
 # name을 주면 사진 제목에 그 이름(첫 낱말, 띄어쓰기 무시)이 든 것만 쓴다 — 첫 결과가 다른 가게 사진인 일이 잦아서.
+# 가게가 올린 로고 그림('_로고_갈.jpeg')은 가게 사진이 아니라서 건너뜀. 파일 이름은 utf-8 또는 euc-kr로 인코딩돼 있음.
+_LOGO = re.compile(r"로고|logo", re.IGNORECASE)
+
+
+def _is_logo(link):
+    raw = unquote_to_bytes((link or "").rsplit("/", 1)[-1])
+    return any(_LOGO.search(raw.decode(enc, "ignore")) for enc in ("utf-8", "euc-kr"))
+
+
 def search_place_image(query, timeout=5, name=""):
     if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
         return ""
@@ -159,7 +169,7 @@ def search_place_image(query, timeout=5, name=""):
     for item in items if isinstance(items, list) else []:
         url = item.get("thumbnail") if isinstance(item, dict) else None
         title = re.sub(r"\s", "", _strip_html(item.get("title"))).lower() if isinstance(item, dict) else ""
-        if isinstance(url, str) and url.startswith("https://") and (not key or key in title):
+        if isinstance(url, str) and url.startswith("https://") and (not key or key in title) and not _is_logo(item.get("link")):
             return url
     return ""
 

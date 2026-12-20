@@ -146,6 +146,12 @@ class NaverPlaceSearchTests(TestCase):
         ]}))
         self.assertEqual(places.search_place_image("부산 조개대표 광안본점", name="조개대표 광안본점"), "https://x/mine.jpg")
         self.assertEqual(places.search_place_image("부산 해목", name="해목"), "")
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "후스후무무 베이커리", "link": "https://ldb/1_%B7%CE%B0%ED_%B0%A5.jpeg", "thumbnail": "https://x/logo.jpg"},
+            {"title": "후스후무무 로고", "link": "https://ldb/Logo_main.png", "thumbnail": "https://x/logo2.jpg"},
+            {"title": "후스후무무 빵", "link": "https://ldb/%EB%B9%B5.jpg", "thumbnail": "https://x/bread.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("부산 후스후무무", name="후스후무무"), "https://x/bread.jpg")
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_image("민주공원"), "")
 

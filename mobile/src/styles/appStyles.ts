@@ -217,7 +217,6 @@ const appStyles = StyleSheet.create({
   metricValue: { color: '#1C1C22', fontSize: 24, fontWeight: '700', marginTop: 8 },
   homeTodayAddText: { fontSize: 13, fontWeight: '600' },
   hotPlacePhoto: { backgroundColor: '#EEF1F6', borderRadius: 10, flexShrink: 0, height: 64, width: 64 },
-  hotPlaceIconBox: { alignItems: 'center', flexShrink: 0, height: 64, justifyContent: 'center', width: 64 },
   hotPlaceRow: { alignItems: 'flex-start' },
   hotPlaceRank: { fontSize: 15, fontWeight: '800' },
   hotPlaceMeta: { color: textColors.secondary, fontSize: 11, fontWeight: '500', marginTop: 4 },
