@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { replaceCalendarNotifications } from './calendarNotificationSync.ts';
+import { calendarEventTimeKey, isSnoozeOutdated, replaceCalendarNotifications } from './calendarNotificationSync.ts';
 
 test('failed replacement keeps the existing calendar reminder', async () => {
   const scheduled = new Set(['old-reminder']);
@@ -92,4 +92,16 @@ test('overlapping app and background syncs leave exactly one reminder per event'
     assert.deepEqual([...scheduled].sort(), [...stored].sort());
     assert.deepEqual([...scheduled].map((id) => id.split('-')[0]).sort(), ['e1', 'e2', 'e3']);
   }
+});
+
+test('다시 알림은 일정 날짜·시간을 바꿨을 때만 낡은 것으로 본다', () => {
+  const ev = { activityType: 'outdoor', date: '2026-12-20', id: 'a', time: '14:00', endTime: '15:00', title: '운동' };
+  const data = { calendarEventId: 'a', calendarEventTime: calendarEventTimeKey(ev), snoozed: true };
+  assert.equal(isSnoozeOutdated(data, new Map([['a', ev]])), false);
+  assert.equal(isSnoozeOutdated(data, new Map([['a', { ...ev, title: '러닝' }]])), false);
+  assert.equal(isSnoozeOutdated(data, new Map([['a', { ...ev, time: '14:30' }]])), true);
+  assert.equal(isSnoozeOutdated(data, new Map([['a', { ...ev, date: '2026-12-21' }]])), true);
+  // 시각을 안 적은 예전 알림, 지운 일정(따로 처리)은 여기서 건드리지 않는다.
+  assert.equal(isSnoozeOutdated({ calendarEventId: 'a', snoozed: true }, new Map([['a', { ...ev, time: '9:00' }]])), false);
+  assert.equal(isSnoozeOutdated(data, new Map()), false);
 });

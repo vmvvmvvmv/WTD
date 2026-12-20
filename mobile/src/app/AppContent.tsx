@@ -87,6 +87,8 @@ export function AppContent() {
   const [outfitSettings, setOutfitSettings] = useState<OutfitSettings>(DEFAULT_OUTFIT_SETTINGS);
   const { showToast: setNotificationMessage, toast } = useToast();
   const [hasLoadedRegionStore, setHasLoadedRegionStore] = useState(false);
+  // 일정은 불러오기가 통째로 실패해도 저장되게 따로 둔다(저장 때 파일을 다시 읽어 기존 일정을 되찾는다).
+  const [hasLoadedCalendarStore, setHasLoadedCalendarStore] = useState(false);
   const hasTriedInitialLocationRef = useRef(false);
   // 첫 실행이라 위치 확인을 시작 화면의 버튼 뒤로 미뤘으면 true.
   const locationDeferredRef = useRef(false);
@@ -106,14 +108,14 @@ export function AppContent() {
 
   const {
     events: calendarEvents,
-    setEvents: setCalendarEvents,
+    hydrateEvents: hydrateCalendarEvents,
     addEvent: addCalendarEvent,
     addEvents: addCalendarEvents,
     removeEvent: removeCalendarEvent,
     removeFollowingEvents: removeFollowingCalendarEvents,
     updateEvent: updateCalendarEvent,
     updateEventSeries: updateCalendarEventSeries,
-  } = useCalendarEvents(hasLoadedRegionStore, setNotificationMessage);
+  } = useCalendarEvents(hasLoadedCalendarStore, setNotificationMessage);
   const { ensureMapStations, isLoadingStations, loadStations, mapStations, setStationItems, stationItems } = useStations();
   const {
     favoriteRegions,
@@ -362,12 +364,16 @@ export function AppContent() {
         setMapRecentSearches(storedState.mapRecentSearches);
         hydrateNotificationSettings(storedState.notificationSettings, storedState.notificationToken);
         setOutfitSettings(storedState.outfitSettings);
-        setCalendarEvents(storedState.calendarEvents);
+        hydrateCalendarEvents(storedState.calendarEvents, storedState.calendarEventsUnreadable);
         hydrateTutorial(storedState);
         setHasLoadedRegionStore(true);
+        setHasLoadedCalendarStore(true);
       })
       .catch(() => {
-        if (!cancelled) setHasLoadedRegionStore(false);
+        if (cancelled) return;
+        setHasLoadedRegionStore(false);
+        hydrateCalendarEvents([], true);
+        setHasLoadedCalendarStore(true);
       });
     return () => {
       cancelled = true;

@@ -379,9 +379,14 @@ def weather_news(request):
     cached = cache.get(cache_key)
     if cached is not None:
         return Response(cached)
+    # 네이버가 멈췄을 때 뉴스 탭을 여는 사람마다 다시 기다리지 않게, 실패도 2분 기억한다.
+    failed_key = f"{cache_key}:failed"
     try:
+        if cache.get(failed_key):
+            raise NewsUnavailable()
         result = {"items": search_weather_news(area=area)}
     except NewsUnavailable:
+        cache.add(failed_key, True, 2 * 60)
         return error_response(503, "뉴스를 지금 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요.")
     cache.set(cache_key, result, WEATHER_NEWS_CACHE_SECONDS)
     return Response(result)

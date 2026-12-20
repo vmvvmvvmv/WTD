@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import logging
 import os
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from time import sleep
 from typing import Callable
 
 import requests
@@ -15,6 +17,7 @@ from dust.services.stations import _current_station_location, _find_air_quality_
 from dust.services.weather import collected_weather_grid
 
 
+logger = logging.getLogger(__name__)
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
 
@@ -264,6 +267,27 @@ class ExpoDeviceNotRegistered(RuntimeError):
     """앱 삭제·토큰 만료로 다시 보내도 성공할 수 없는 기기."""
 
 
+PUSH_RETRY_DELAYS = (2, 5)  # 초. 아침 알림은 하루 한 번만 돌아, 순간 끊김에 그날 알림을 잃지 않게 그 자리에서 다시 보낸다.
+
+
+def _post_with_retry(payload: dict):
+    """연결 실패·Expo 서버 오류(429·5xx)는 잠깐 쉬고 다시 보낸다. 보낸 뒤 응답만 늦은 것(ReadTimeout)은 다시 보내지 않고 None."""
+    for delay in (*PUSH_RETRY_DELAYS, None):
+        try:
+            response = requests.post(EXPO_PUSH_URL, json=payload, headers=expo_request_headers(), timeout=10)
+        except requests.exceptions.ReadTimeout:
+            logger.warning("Expo push response timed out; treating as sent to avoid a duplicate")
+            return None
+        except requests.exceptions.ConnectionError:
+            if delay is None:
+                raise
+        else:
+            status = response.status_code
+            if delay is None or not (isinstance(status, int) and (status == 429 or status >= 500)):
+                return response
+        sleep(delay)
+
+
 def send_expo_push(token: str, title: str, body: str, data: dict) -> None:
     payload = {
         "to": token,
@@ -274,7 +298,9 @@ def send_expo_push(token: str, title: str, body: str, data: dict) -> None:
         "priority": "high",
         "data": data,
     }
-    response = requests.post(EXPO_PUSH_URL, json=payload, headers=expo_request_headers(), timeout=10)
+    response = _post_with_retry(payload)
+    if response is None:
+        return  # 응답이 늦었다: Expo가 이미 보냈을 수 있어 보낸 걸로 친다(두 번 가는 것보다 낫다, 12-20 A안).
     response.raise_for_status()
     response_data = response.json()
     ticket = response_data.get("data") if isinstance(response_data, dict) else None
@@ -300,74 +326,79 @@ def send_weather_morning_notifications(target_date: date, dry_run: bool = False,
     devices = NotificationDevice.objects.filter(enabled=True, weather_morning_alerts=True)
 
     for device in devices:
-        city = device.city
-        region = device.region
-        if not city or not region:
-            skipped += 1
-            continue
-        # 오늘 보내는 알림은 지금 시각 이후만 본다(이미 지난 새벽 비는 알리지 않는다).
-        from_time = timezone.now() if target_date == timezone.localdate() else None
-        points = weather_points_for_region(city, region, target_date, from_time=from_time)
-        if not points:
-            skipped += 1
-            continue
-        basis_key = target_date.strftime("%Y%m%d")
-        if not force and DustNotificationLog.objects.filter(
-            device=device,
-            notification_type=NOTIFICATION_TYPE,
-            city=city,
-            region=region,
-            basis_key=basis_key,
-        ).exists():
-            skipped += 1
-            continue
-
-        events = events_for_date(device, target_date)
-        title, body = build_weather_morning_message(f"{city} {region}", points, events)
-        if dry_run:
-            write(f"[dry-run] {title} - {body}")
-            sent += 1
-            continue
-        # 보내기 전에 기록부터 잡는다(claim_notification). 겹쳐 도는 다른 작업이 먼저 잡았으면 보내지 않는다.
-        log_key = {"device": device, "notification_type": NOTIFICATION_TYPE, "city": city, "region": region, "basis_key": basis_key}
-        if not force and not claim_notification(**log_key):
-            skipped += 1
-            continue
-
+        # 한 기기에서 오류가 나도(날씨 읽기·문장 만들기) 뒤의 기기들은 계속 받게 한다.
         try:
-            send_expo_push(device.expo_push_token, title, body, {
-                "type": NOTIFICATION_TYPE,
-                "city": city,
-                "region": region,
-                "date": target_date.isoformat(),
-                "hasEvents": bool(events),
-            })
-        except ExpoDeviceNotRegistered:
-            # 매일 실패를 반복하지 않도록 끄고, 더 쓰지 않을 일정 요약도 비운다.
-            failed += 1
-            device.enabled = False
-            device.calendar_events = []
-            device.save(update_fields=["enabled", "calendar_events", "updated_at"])
-            write(f"Expo device is no longer registered; disabled device for {city} {region}.")
-            continue
+            city = device.city
+            region = device.region
+            if not city or not region:
+                skipped += 1
+                continue
+            # 오늘 보내는 알림은 지금 시각 이후만 본다(이미 지난 새벽 비는 알리지 않는다).
+            from_time = timezone.now() if target_date == timezone.localdate() else None
+            points = weather_points_for_region(city, region, target_date, from_time=from_time)
+            if not points:
+                skipped += 1
+                continue
+            basis_key = target_date.strftime("%Y%m%d")
+            if not force and DustNotificationLog.objects.filter(
+                device=device,
+                notification_type=NOTIFICATION_TYPE,
+                city=city,
+                region=region,
+                basis_key=basis_key,
+            ).exists():
+                skipped += 1
+                continue
+
+            events = events_for_date(device, target_date)
+            title, body = build_weather_morning_message(f"{city} {region}", points, events)
+            if dry_run:
+                write(f"[dry-run] {title} - {body}")
+                sent += 1
+                continue
+            # 보내기 전에 기록부터 잡는다(claim_notification). 겹쳐 도는 다른 작업이 먼저 잡았으면 보내지 않는다.
+            log_key = {"device": device, "notification_type": NOTIFICATION_TYPE, "city": city, "region": region, "basis_key": basis_key}
+            if not force and not claim_notification(**log_key):
+                skipped += 1
+                continue
+
+            try:
+                send_expo_push(device.expo_push_token, title, body, {
+                    "type": NOTIFICATION_TYPE,
+                    "city": city,
+                    "region": region,
+                    "date": target_date.isoformat(),
+                    "hasEvents": bool(events),
+                })
+            except ExpoDeviceNotRegistered:
+                # 매일 실패를 반복하지 않도록 끄고, 더 쓰지 않을 일정 요약도 비운다.
+                failed += 1
+                device.enabled = False
+                device.calendar_events = []
+                device.save(update_fields=["enabled", "calendar_events", "updated_at"])
+                write(f"Expo device is no longer registered; disabled device for {city} {region}.")
+                continue
+            except Exception as exc:
+                failed += 1
+                if not force:
+                    DustNotificationLog.objects.filter(**log_key).delete()  # 다음에 다시 보내게 잡은 기록을 푼다.
+                write(f"Expo push request failed for {city} {region}: {exc}")
+                continue
+
+            DustNotificationLog.objects.update_or_create(
+                device=device,
+                notification_type=NOTIFICATION_TYPE,
+                city=city,
+                region=region,
+                basis_key=basis_key,
+                defaults={"pm10_value": None},
+            )
+            device.last_sent_at = timezone.now()
+            device.save(update_fields=["last_sent_at", "updated_at"])
+            sent += 1
         except Exception as exc:
             failed += 1
-            if not force:
-                DustNotificationLog.objects.filter(**log_key).delete()  # 다음에 다시 보내게 잡은 기록을 푼다.
-            write(f"Expo push request failed for {city} {region}: {exc}")
-            continue
-
-        DustNotificationLog.objects.update_or_create(
-            device=device,
-            notification_type=NOTIFICATION_TYPE,
-            city=city,
-            region=region,
-            basis_key=basis_key,
-            defaults={"pm10_value": None},
-        )
-        device.last_sent_at = timezone.now()
-        device.save(update_fields=["last_sent_at", "updated_at"])
-        sent += 1
+            write(f"Morning notification failed for {device.city} {device.region}: {exc}")
 
     return WeatherMorningResult(sent=sent, failed=failed, skipped=skipped)
 

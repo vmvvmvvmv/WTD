@@ -127,3 +127,18 @@ class RegionalWeatherNewsTests(TestCase):
         self.client.get("/dust/news/weather/", {"city": "아무거나"})
         queries = [call.kwargs["params"]["query"] for call in api_get.call_args_list]
         self.assertEqual(queries, list(news.WEATHER_NEWS_QUERIES))
+
+
+@patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+class NewsFailureMemoTests(TestCase):
+    """네이버가 멈췄을 때 뉴스 탭을 여는 사람마다 다시 기다리지 않게 실패를 2분 기억한다."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_failure_is_remembered(self):
+        with patch("dust.views.search_weather_news", side_effect=news.NewsUnavailable()) as search:
+            first = self.client.get("/dust/news/weather/")
+            second = self.client.get("/dust/news/weather/")
+        self.assertEqual((first.status_code, second.status_code), (503, 503))
+        self.assertEqual(search.call_count, 1)

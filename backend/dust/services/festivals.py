@@ -10,7 +10,7 @@ from django.core.cache import cache
 
 from dust.config import AIRKOREA_SERVICE_KEY, KMA_API_KEY, PUBLIC_DATA_API_KEY, _public_data_service_key
 from dust.current_dust_service import canonical_sido_name
-from dust.external_api import public_api_get
+from dust.external_api import REQUEST_TIMEOUT, public_api_get
 from dust.services.common import _to_float
 
 logger = logging.getLogger(__name__)
@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 # 한국관광공사 국문 관광정보(축제·공연·행사). 공공데이터포털 키에 '활용신청'이 돼 있어야 함.
 FESTIVAL_URL = "https://apis.data.go.kr/B551011/KorService2/searchFestival2"
 FESTIVAL_CACHE_SECONDS = 6 * 60 * 60
+# 바깥 API가 느리거나 멈췄을 때 추천 탭을 여는 사람마다 다시 기다리지 않게, 실패도 잠깐 기억한다.
+FAILURE_CACHE_SECONDS = 5 * 60
 # 전국 행사는 한 달에 100건 안팎이라 한 번에 다 받아 시·도로 거름(호출은 6시간에 한 번, 모든 사용자가 함께 씀)
 FESTIVAL_ROWS = 500
 FESTIVAL_AHEAD_DAYS = 14
@@ -102,7 +104,7 @@ def _parse_culture_xml(text, area):
 
 
 def fetch_culture_events(area, today, ahead_days=FESTIVAL_AHEAD_DAYS):
-    """그 시·도에서 오늘부터 ahead_days 안에 열려 있는 공연·전시·축제(문화정보원). 실패하면 빈 목록(캐시 안 함)."""
+    """그 시·도에서 오늘부터 ahead_days 안에 열려 있는 공연·전시·축제(문화정보원). 실패하면 빈 목록(실패는 5분 기억)."""
     key = _service_key()
     if not (key and area):
         return []
@@ -113,11 +115,12 @@ def fetch_culture_events(area, today, ahead_days=FESTIVAL_AHEAD_DAYS):
     params = {"serviceKey": key, "from": today.strftime("%Y%m%d"), "to": (today + timedelta(days=ahead_days)).strftime("%Y%m%d"),
               "sido": area, "numOfrows": CULTURE_ROWS, "PageNo": 1}
     try:
-        response = public_api_get(CULTURE_AREA_URL, params=params, timeout=10)
+        response = public_api_get(CULTURE_AREA_URL, params=params, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         events = _parse_culture_xml(response.text, area)
     except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
         logger.warning("culture fetch failed: %s", type(exc).__name__)
+        cache.set(cache_key, [], FAILURE_CACHE_SECONDS)
         return []
     cache.set(cache_key, events, FESTIVAL_CACHE_SECONDS)
     return events
@@ -146,7 +149,7 @@ def merge_events(*lists):
 
 
 def fetch_national_festivals(today):
-    """오늘 이후로 열리는(이미 시작해 진행 중인 것 포함) 전국 행사. 실패하면 빈 목록(캐시 안 함)."""
+    """오늘 이후로 열리는(이미 시작해 진행 중인 것 포함) 전국 행사. 실패하면 빈 목록(실패는 5분 기억)."""
     key = _service_key()
     if not key:
         return []
@@ -157,11 +160,12 @@ def fetch_national_festivals(today):
     params = {"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json",
               "numOfRows": FESTIVAL_ROWS, "pageNo": 1, "arrange": "C", "eventStartDate": today.strftime("%Y%m%d")}
     try:
-        response = public_api_get(FESTIVAL_URL, params=params, timeout=10)
+        response = public_api_get(FESTIVAL_URL, params=params, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         events = _parse_items(response.json())
     except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
         logger.warning("festival fetch failed: %s", type(exc).__name__)
+        cache.set(cache_key, [], FAILURE_CACHE_SECONDS)
         return []
     cache.set(cache_key, events, FESTIVAL_CACHE_SECONDS)
     return events
@@ -203,7 +207,7 @@ def _parse_spots(data, kind):
 
 
 def fetch_winter_spots(today):
-    """겨울이면 전국 스키장·눈썰매장, 아니면 빈 목록. 하루 한 번 받음(실패는 캐시 안 함)."""
+    """겨울이면 전국 스키장·눈썰매장, 아니면 빈 목록. 하루 한 번 받음(실패는 5분 기억)."""
     if today.month not in WINTER_MONTHS:
         return []
     key = _service_key()
@@ -217,11 +221,12 @@ def fetch_winter_spots(today):
     try:
         for kind in WINTER_SPOT_KINDS:
             response = public_api_get(SPOT_URL, params={"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json",
-                                                        "numOfRows": 50, "pageNo": 1, "keyword": kind, "contentTypeId": 28}, timeout=10)
+                                                        "numOfRows": 50, "pageNo": 1, "keyword": kind, "contentTypeId": 28}, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             spots += _parse_spots(response.json(), kind)
     except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
         logger.warning("winter spots failed: %s", type(exc).__name__)
+        cache.set(cache_key, [], FAILURE_CACHE_SECONDS)
         return []
     cache.set(cache_key, spots, SPOT_CACHE_SECONDS)
     return spots
@@ -289,14 +294,14 @@ def _first_item(data):
 
 def _tour_detail(content_id, key):
     base = {"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json", "contentId": content_id}
-    common = public_api_get(TOUR_COMMON_URL, params=base, timeout=10)
+    common = public_api_get(TOUR_COMMON_URL, params=base, timeout=REQUEST_TIMEOUT)
     common.raise_for_status()
     item = _first_item(common.json())
     intro_item = {}
     # 행사(15)가 아니면 그 종류로 소개를 받음(레포츠 28: 이용 시간·요금·문의)
     content_type = str((item or {}).get("contenttypeid") or 15)
     try:
-        intro = public_api_get(TOUR_INTRO_URL, params={**base, "contentTypeId": content_type}, timeout=10)
+        intro = public_api_get(TOUR_INTRO_URL, params={**base, "contentTypeId": content_type}, timeout=REQUEST_TIMEOUT)
         intro.raise_for_status()
         intro_item = _first_item(intro.json())
     except Exception:  # noqa: BLE001 - 소개(시간·요금)는 없어도 됨
@@ -316,7 +321,7 @@ def _tour_detail(content_id, key):
 
 
 def _culture_detail(seq, key):
-    response = public_api_get(CULTURE_DETAIL_URL, params={"serviceKey": key, "seq": seq}, timeout=10)
+    response = public_api_get(CULTURE_DETAIL_URL, params={"serviceKey": key, "seq": seq}, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
     item = ET.fromstring(response.text).find(".//item")
     if item is None:
@@ -370,7 +375,7 @@ def attach_summaries(events, fetch_limit=SUMMARY_FETCH_LIMIT):
 
 
 def fetch_event_detail(event_id):
-    """추천 탭 행사 상세(소개·시간·요금·전화·홈페이지·예매). 모르는 id나 실패는 None(실패는 캐시 안 함)."""
+    """추천 탭 행사 상세(소개·시간·요금·전화·홈페이지·예매). 모르는 id나 실패는 None(실패는 5분 기억)."""
     event_id = (event_id or "").strip()
     culture = _CULTURE_ID.match(event_id)
     if not (culture or _TOUR_ID.match(event_id)):
@@ -381,12 +386,13 @@ def fetch_event_detail(event_id):
         # 하루 캐시에 옛 모양으로 남은 시간 줄도 바로 나눠 보이게
         return {**cached, "time": _plain(cached.get("time"))}
     key = _service_key()
-    if not key:
+    if not key or cache.get(f"{cache_key}:failed"):
         return None
     try:
         detail = _culture_detail(culture.group(1), key) if culture else _tour_detail(event_id, key)
     except Exception as exc:  # noqa: BLE001 - 바깥 API 실패
         logger.warning("event detail failed: %s", type(exc).__name__)
+        cache.set(f"{cache_key}:failed", True, FAILURE_CACHE_SECONDS)
         return None
     if detail:
         cache.set(cache_key, detail, DETAIL_CACHE_SECONDS)

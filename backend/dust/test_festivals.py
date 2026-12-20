@@ -109,3 +109,27 @@ class FestivalTests(SimpleTestCase):
             self.skipTest("APP_TEST_TOKEN 설정된 환경")
         self.assertEqual([item["title"] for item in ok.json()["items"]], ["트리"])
         self.assertEqual(unknown.json()["items"], [])
+
+
+class SlowApiTests(SimpleTestCase):
+    """관광공사·문화정보원이 느리거나 멈췄을 때: 짧게 기다리고, 실패를 5분 기억해 여는 사람마다 다시 기다리지 않는다."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_failed_list_is_remembered_and_wait_is_short(self):
+        from dust.external_api import REQUEST_TIMEOUT
+        from dust.services.festivals import fetch_national_festivals
+        with patch("dust.services.festivals._service_key", return_value="key"), \
+                patch("dust.services.festivals.public_api_get", side_effect=TimeoutError("slow")) as api:
+            self.assertEqual(fetch_national_festivals(date(2026, 12, 20)), [])
+            self.assertEqual(fetch_national_festivals(date(2026, 12, 20)), [])
+        self.assertEqual(api.call_count, 1)
+        self.assertEqual(api.call_args.kwargs["timeout"], REQUEST_TIMEOUT)
+
+    def test_failed_detail_is_remembered(self):
+        with patch("dust.services.festivals._service_key", return_value="key"), \
+                patch("dust.services.festivals.public_api_get", side_effect=TimeoutError("slow")) as api:
+            self.assertIsNone(fetch_event_detail("123"))
+            self.assertIsNone(fetch_event_detail("123"))
+        self.assertEqual(api.call_count, 1)

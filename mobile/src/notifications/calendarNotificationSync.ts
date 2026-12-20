@@ -39,3 +39,13 @@ export function runCalendarNotificationSyncExclusive<T>(task: () => Promise<T>):
   exclusiveQueue = run.catch(() => undefined);
   return run;
 }
+
+// 알림에 적어 두는 일정 시각. 다시 알림을 건 뒤 일정 날짜·시간을 바꿨는지 알아보는 데 쓴다.
+export const calendarEventTimeKey = (event: CalendarEvent) => [event.date, event.time, event.endDate ?? '', event.endTime ?? ''].join('|');
+
+// 다시 알림이 바꾸기 전 시간으로 울리면 헷갈리니 지운다. 바뀐 시간의 알림은 다시 예약된다(알림 시각이 지났으면 일정 시작에).
+// 시각을 안 적은 예전 알림은 건드리지 않는다.
+export function isSnoozeOutdated(data: Record<string, unknown> | null | undefined, liveById: Map<string, CalendarEvent>) {
+  const event = typeof data?.calendarEventId === 'string' ? liveById.get(data.calendarEventId) : undefined;
+  return !!event && typeof data?.calendarEventTime === 'string' && data.calendarEventTime !== calendarEventTimeKey(event);
+}

@@ -1,19 +1,23 @@
 import type { CalendarEvent } from '../../types/calendar';
 
+// 화면에 올릴 수 있는 일정인지. 못 올리는 것도 저장할 때 버리지 않고 파일에 남긴다(appStorage.saveCalendarEvents).
+export function isStoredCalendarEvent(event: unknown): event is CalendarEvent {
+  const item = event as Partial<CalendarEvent> | null;
+  return !!item
+    && typeof item.id === 'string'
+    && typeof item.title === 'string'
+    && typeof item.date === 'string'
+    && typeof item.time === 'string'
+    && ['outdoor', 'indoor', 'transit'].includes(item.activityType as string);
+}
+
 // Calendar events are stored locally, so validate every persisted field before putting it back into app state.
 export function parseStoredCalendarEvents(value: string | null): CalendarEvent[] {
   try {
     const parsed = JSON.parse(value ?? '[]');
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .filter((event): event is CalendarEvent => (
-        !!event
-        && typeof event.id === 'string'
-        && typeof event.title === 'string'
-        && typeof event.date === 'string'
-        && typeof event.time === 'string'
-        && ['outdoor', 'indoor', 'transit'].includes(event.activityType)
-      ))
+      .filter(isStoredCalendarEvent)
       .map((event) => ({
         ...event,
         endDate: typeof event.endDate === 'string' ? event.endDate : undefined,

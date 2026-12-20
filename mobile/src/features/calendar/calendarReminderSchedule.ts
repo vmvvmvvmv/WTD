@@ -32,6 +32,7 @@ export function syncCalendarReminders({ events, forecast, isCurrent = () => true
       save: saveCalendarNotificationIds,
       schedule: (event) => scheduleCalendarEventNotifications(event, riskByEvent?.[event.id], forecast.whoDust),
     });
-    if (isCurrent()) await cancelCalendarNotificationsExcept(await loadCalendarNotificationIds());
+    // 지운 일정의 알림 정리는 앱이 열려 있을 때만 한다. 백그라운드는 저장소를 읽다 실패해도 빈 목록이 와서, 남은 일정의 알림까지 지울 수 있다.
+    if (isCurrent()) await cancelCalendarNotificationsExcept(await loadCalendarNotificationIds(), loadEvents ? null : latestEvents);
   });
 }

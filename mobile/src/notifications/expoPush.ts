@@ -3,6 +3,7 @@ import type { NotificationResponse } from 'expo-notifications';
 
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
+import { calendarEventTimeKey, isSnoozeOutdated } from './calendarNotificationSync';
 import { COPY } from '../constants/copy';
 import { badAirAbove } from '../features/airQuality/airQualityGrade';
 
@@ -97,14 +98,27 @@ export async function requestDustPushToken({ ask }: { ask: boolean }) {
 }
 
 // 저장된 목록에 없는 일정 알림을 지운다(예약 도중 앱이 꺼져 남은 것 등). 서버 푸시는 예약 알림이 아니라 영향이 없다.
-export async function cancelCalendarNotificationsExcept(keepIds: string[]) {
+// 지운 일정(liveEventIds에 없는 일정)은 다시 울릴 알림과 이미 알림창에 뜬 알림도 함께 지운다(12-19 사용자 결정). null이면 이 정리는 건너뛴다.
+// 날짜·시간을 바꾼 일정의 다시 알림도 지운다(바꾸기 전 시간으로 울리지 않게).
+export async function cancelCalendarNotificationsExcept(keepIds: string[], liveEvents: CalendarEvent[] | null) {
   if (IS_EXPO_GO) return;
   const Notifications = await import('expo-notifications');
   const keep = new Set(keepIds);
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(scheduled
-    .filter((item) => item.content.data?.calendarEventId && !item.content.data?.snoozed && !keep.has(item.identifier))
-    .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)));
+  const live = liveEvents ? new Set(liveEvents.map((event) => event.id)) : null;
+  const liveById = new Map((liveEvents ?? []).map((event) => [event.id, event]));
+  const isDeleted = (data?: Record<string, unknown> | null) => !!live && typeof data?.calendarEventId === 'string' && !live.has(data.calendarEventId);
+  const [scheduled, presented] = await Promise.all([
+    Notifications.getAllScheduledNotificationsAsync(),
+    live ? Notifications.getPresentedNotificationsAsync().catch(() => []) : [],
+  ]);
+  await Promise.all([
+    ...scheduled
+      .filter((item) => item.content.data?.calendarEventId && (item.content.data?.snoozed ? isDeleted(item.content.data) || isSnoozeOutdated(item.content.data, liveById) : !keep.has(item.identifier)))
+      .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+    ...presented
+      .filter((item) => isDeleted(item.request.content.data))
+      .map((item) => Notifications.dismissNotificationAsync(item.request.identifier)),
+  ]);
 }
 
 export async function cancelCalendarEventNotifications(notificationIds: string[]) {
@@ -250,7 +264,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
     content: {
       body,
       categoryIdentifier: CALENDAR_CATEGORY_ID,
-      data: { calendarEventDate: event.date, calendarEventId: event.id, targetTab: 'calendar' },
+      data: { calendarEventDate: event.date, calendarEventId: event.id, calendarEventTime: calendarEventTimeKey(event), targetTab: 'calendar' },
       title,
     },
     trigger: {

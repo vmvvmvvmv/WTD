@@ -11,7 +11,7 @@ import requests
 
 from dust.config import NAVER_SEARCH_CLIENT_ID, NAVER_SEARCH_CLIENT_SECRET
 from dust.current_dust_service import SIDO_ALIASES
-from dust.external_api import public_api_get
+from dust.external_api import REQUEST_TIMEOUT, public_api_get
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ def _news_item(item):
     }
 
 
-def search_weather_news(limit=4, timeout=6, area=""):
+def search_weather_news(limit=4, timeout=REQUEST_TIMEOUT, area=""):
     """날씨·미세먼지 뉴스 중 믿을 만하고 사진 있고 최근인 기사 limit개를 돌려준다. area(시·도 짧은 이름, 예: '부산')를 주면 그 지역 기사를 먼저.
     키가 없으면 NewsUnavailable, 검색어가 모두 실패해도 NewsUnavailable."""
     if not (NAVER_SEARCH_CLIENT_ID and NAVER_SEARCH_CLIENT_SECRET):
