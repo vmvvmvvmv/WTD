@@ -13,21 +13,26 @@ registerHooks({
   },
 });
 
-const { cleanReview, hotPlaceBackupKind, hotPlaceEvent, hotPlaceKinds, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
+const { cleanReview, dailyThree, placeInfoLine, tidyInfo, hotPlaceEvent, hotThemes, interleave, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
 
-test('날씨 좋은 시간이 있으면 핫플·놀거리, 없으면 실내 놀 곳을 찾는다', () => {
-  assert.deepEqual(hotPlaceKinds(true), ['핫플', '맛집', '공원']);
-  assert.deepEqual(hotPlaceKinds(false), ['실내 놀거리', '맛집', '카페']);
-  assert.deepEqual([0, 1, 2, 3].map((index) => hotPlaceBackupKind(false, undefined, index)), ['방탈출', '브런치', '디저트 카페', undefined]);
-  // 날마다 묶음마다 다른 검색어, 같은 날은 같은 검색어, 검색은 늘 3번
-  assert.deepEqual(hotPlaceKinds(true, '2026-12-17'), hotPlaceKinds(true, '2026-12-17'));
-  assert.notDeepEqual(hotPlaceKinds(true, '2026-12-17'), hotPlaceKinds(true, '2026-12-18'));
-  assert.equal(hotPlaceKinds(false, '2026-12-18').length, 3);
-  const week = new Set(Array.from({ length: 7 }, (_, i) => hotPlaceKinds(true, `2026-12-${10 + i}`).join()));
-  assert.equal(week.size, 7);
+test('날씨에 맞는 테마: 바깥이 좋으면 바깥 테마, 비 오는 날만 비 테마', () => {
+  assert.deepEqual(hotThemes(false, true).map((theme) => theme.title), ['실내 놀거리', '레트로 감성', '전시·미술관', '야경']);
+  assert.equal(hotThemes(false, false)[0].title, '레트로 감성');
+  assert.equal(hotThemes(true, false)[0].title, '오션뷰');
+  assert.ok([...hotThemes(true, false), ...hotThemes(false, true)].every((theme) => theme.backup && theme.backup !== theme.query));
+  // 날마다 검색어와 보여 줄 3곳이 바뀜
+  assert.notEqual(hotThemes(true, false, '2026-12-21')[0].query, hotThemes(true, false, '2026-12-22')[0].query);
+  const five = ['a', 'b', 'c', 'd', 'e'];
+  assert.equal(dailyThree(five, '2026-12-21').length, 3);
+  assert.notDeepEqual(dailyThree(five, '2026-12-21'), dailyThree(five, '2026-12-22'));
+  assert.deepEqual(dailyThree(['a', 'b'], '2026-12-21'), ['a', 'b']);
+  // 실내 놀거리는 아이용·어른용 검색어를 같이 써서 번갈아 섞음
+  const indoorPlay = hotThemes(false, true, '2026-12-21')[0];
+  assert.ok(indoorPlay.mix && ['방탈출', '실내 클라이밍', '볼링장', '공방'].includes(indoorPlay.backup));
+  assert.deepEqual(interleave(['아1', '아2', '아3'], ['어1']), ['아1', '어1', '아2', '아3']);
 });
 
 test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀다', () => {
@@ -38,26 +43,33 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   assert.deepEqual(labels(hotPlaceLists([[at('해운대', 15)]], near)), [['해운대']]);
   assert.deepEqual(labels(hotPlaceLists([[at('먼카페', 40)]], null)), [['먼카페']]);
   assert.deepEqual(labels(hotPlaceLists([[{ ...at('대신공원한신휴플러스'), category: '부동산>주거시설>아파트' }, at('대신공원')]], near)), [['대신공원']]);
-  // 먹을 곳 묶음(두 번째)이 아니면 식당은 빼고 카페는 둠
+  assert.deepEqual(labels(hotPlaceLists([[{ ...at('비비디자인'), category: '기업>옥외,전시광고' }, at('흰여울마을')]], near)), [['흰여울마을']]);
+  // 식당은 빼고 카페는 둠
   const meal = { ...at('진양호횟집'), category: '음식점>생선회' };
   const cafe = { ...at('바다카페'), category: '음식점>카페,디저트' };
-  assert.deepEqual(labels(hotPlaceLists([[], [meal], [{ ...meal, label: '횟집2' }, cafe, at('송도공원')]], near)), [[], ['진양호횟집'], ['바다카페', '송도공원']]);
+  assert.deepEqual(labels(hotPlaceLists([[meal, cafe, at('송도공원')]], near)), [['바다카페', '송도공원']]);
 });
 
 test('이름 앞부분이 같고 가까운 곳은 하나만(멀면 다른 곳)', () => {
   const labels = (lists) => lists.map((list) => list.map((p) => p.label));
   assert.deepEqual(labels(hotPlaceLists([[at('해운대', 1), at('광안리'), at('해운대해수욕장', 1.5)]], near)), [['해운대', '광안리']]);
   assert.deepEqual(labels(hotPlaceLists([[at('해운대'), at('해운대해수욕장', 5)]], near)), [['해운대', '해운대해수욕장']]);
-  const kind = (label, category) => ({ ...at(label), category });
-  const cafeList = [kind('라라쥬', '여행,명소>동물원'), kind('이스케이프탑', '방탈출카페'), kind('수월경화', '카페,디저트'), kind('빵집', '음식점>베이커리')];
-  assert.deepEqual(labels(hotPlaceLists([cafeList], near, ['카페'])), [['수월경화', '빵집']]);
-  assert.deepEqual(labels(hotPlaceLists([cafeList], near, ['서점'])), [['라라쥬', '이스케이프탑', '수월경화', '빵집']]);
+});
+
+test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬는다', () => {
+  const aquarium = { fee: '- 대인(14세 이상) 32,000원- 소인(36개월~초등학생) 27,500원※ 무료 36개월 미만', hours: '[평일]- 10:00~19:00 (입장 마감 18:00)[주말·공휴일]- 10:00~20:00', rest: '연중무휴' };
+  assert.equal(placeInfoLine(aquarium), '10:00~19:00 · 연중무휴 · 입장료 32,000원~');
+  assert.equal(placeInfoLine({ hours: '11:00~23:00 (마지막 주문 22:30)', menu: '달보드레 상자', rest: '연중무휴' }), '11:00~23:00 · 연중무휴 · 대표 메뉴 달보드레 상자');
+  assert.equal(placeInfoLine({ hours: '상시 개방', rest: '연중무휴' }), '상시 개방 · 연중무휴');
+  assert.equal(placeInfoLine({ overview: '소개만 있음' }), undefined);
+  assert.equal(tidyInfo(aquarium.fee), '대인(14세 이상) 32,000원 · 소인(36개월~초등학생) 27,500원 ※ 무료 36개월 미만');
 });
 
 test('장소 소개가 아닌 블로그 요약은 숨긴다', () => {
   assert.equal(cleanReview('애도의 마음을 전하는 해운대 장례식장 근조화환'), undefined);
   assert.equal(cleanReview('장소: 부산 광안리해수욕장 해변 일원 일정 구분: 부대행사'), undefined);
   assert.equal(cleanReview('광안대교 야경이 멋진 해변'), '광안대교 야경이 멋진 해변');
+  assert.equal(cleanReview('장소| 부산 뮤지엄 원 온라인 결제| 할인 적용 불가'), undefined);
   assert.equal(cleanReview('#감천문화마을 #부산가볼만한곳 #부산여행'), undefined);
   assert.equal(cleanReview(undefined), undefined);
 });

@@ -3,50 +3,78 @@ import { haversineKm } from '../../utils/geo';
 import { addDays } from '../../components/calendar/calendarUtils';
 import type { NaverPlace } from '../places/naverPlaces';
 
-// 일정이 없는 날 홈 '추천 가이드': 설정 동네만이 아니라 그 시 전체에서 놀 만한 곳(네이버 리뷰 많은 순)을 날씨에 맞게 골라 추천합니다.
-// 바깥이 좋은 시간이 있으면 바깥 묶음, 없으면(비·미세먼지) 실내 묶음. 묶음은 '놀 곳·먹을 곳·둘러볼 곳' 셋이고,
-// 날마다 묶음마다 검색어 하나씩을 돌아가며 써서 검색은 하루 3번 그대로, 종류만 다양해짐.
-const HOT_KIND_GROUPS = {
-  indoor: [['실내 놀거리', '방탈출', '보드게임카페', '아쿠아리움', '전시'], ['맛집', '브런치', '현지인 맛집', '오션뷰 맛집'], ['카페', '디저트 카페', '복합문화공간', '서점']],
-  outdoor: [['핫플', '놀거리', '테마파크', '야경 명소', '산책 명소'], ['맛집', '브런치', '현지인 맛집', '오션뷰 맛집'], ['공원', '관광지', '전망대', '명소']],
+// 일정이 없는 날 홈 '추천 가이드': 설정 동네만이 아니라 그 시 전체에서 놀 만한 곳(네이버 리뷰 많은 순)을 테마(칩)마다 보여 줍니다.
+// 바깥이 좋은 시간이 있으면 바깥 테마, 없으면(비·미세먼지) 실내 테마. title은 칩 이름, queries는 네이버 검색어들.
+// 날마다 다른 곳이 나오게 그날 검색어(query)를 돌려 쓰고, 사진 있는 곳이 모자라면 다음 검색어(backup)로 한 번 더 찾음.
+// 비가 안 오는 실내 날(미세먼지)엔 '실내 놀거리'는 뺌.
+// '오션뷰'만 찾으면 횟집, '포토존'은 사진관·광고 업체, '역사 명소'는 '부산역사점' 가게, '고택'은 펜션이 나와서 뺌(2026-12 부산 기준)
+const HOT_THEMES: Record<'indoor' | 'outdoor', { adult?: string[]; queries: string[]; title: string }[]> = {
+  indoor: [
+    // 실내 놀거리는 아이와 갈 곳(queries)과 어른끼리 갈 곳(adult)을 하루에 하나씩 같이 찾아 번갈아 섞음
+    { adult: ['방탈출', '실내 클라이밍', '볼링장', '공방'], queries: ['실내 테마파크', '키즈 체험', '아쿠아리움'], title: '실내 놀거리' },
+    { queries: ['레트로 카페', '빈티지 카페', '레트로 감성'], title: '레트로 감성' },
+    { queries: ['미술관', '박물관', '전시회'], title: '전시·미술관' },
+    { queries: ['야경 명소', '전망대', '야경 카페'], title: '야경' },
+  ],
+  outdoor: [
+    { queries: ['오션뷰 카페', '바다뷰 카페', '루프탑', '해변 카페'], title: '오션뷰' },
+    { queries: ['바다 산책', '해안 산책로', '해수욕장'], title: '바닷가 산책' },
+    { queries: ['유적지', '사찰', '문화재'], title: '전통·역사' },
+    { queries: ['야경 명소', '전망대', '야경 카페'], title: '야경' },
+  ],
+};
+export const hotThemes = (outdoor: boolean, raining: boolean, day?: string) => (outdoor ? HOT_THEMES.outdoor : HOT_THEMES.indoor.slice(raining ? 0 : 1))
+  .map(({ adult, queries, title }) => ({
+    backup: adult ? adult[dayNumber(day) % adult.length] : queries[(dayNumber(day) + 1) % queries.length],
+    mix: !!adult,
+    query: queries[dayNumber(day) % queries.length],
+    title,
+  }));
+// 두 목록을 하나씩 번갈아(아이·어른·아이…)
+export const interleave = <T,>(a: T[], b: T[]) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter((x): x is T => x !== undefined);
+// 칩마다 3곳만. 찾은 곳이 더 있으면 날마다 시작 자리를 밀어 다른 3곳이 나오게 함
+export const dailyThree = <T,>(places: T[], day?: string) => {
+  const start = places.length > 3 ? dayNumber(day) % (places.length - 2) : 0;
+  return places.slice(start, start + 3);
 };
 export const dayNumber = (day?: string) => (day ? Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000) || 0 : 0);
-export const hotPlaceKinds = (outdoor: boolean, day?: string) => HOT_KIND_GROUPS[outdoor ? 'outdoor' : 'indoor'].map((group) => group[dayNumber(day) % group.length]);
-// 사진 있는 곳이 3곳이 안 되는 칩만 같은 묶음의 다음 검색어로 한 번 더 찾음('카페' → '디저트 카페')
-export const hotPlaceBackupKind = (outdoor: boolean, day: string | undefined, index: number) => {
-  const group = HOT_KIND_GROUPS[outdoor ? 'outdoor' : 'indoor'][index];
-  return group?.[(dayNumber(day) + 1) % group.length];
-};
 // 시 전체를 보되 이름이 같은 다른 지역(서울 대신동 등)은 빼려고 이만큼 안만
 export const HOT_PLACE_NEAR_KM = 25;
-// '대신공원' 검색에 걸려 나오는 아파트·부동산 같은 곳은 놀러 갈 데가 아니라서 뺌
-const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|생활용품|미용|편의점|부속건물/;
+// '대신공원' 검색에 걸려 나오는 아파트·부동산, '포토존' 검색의 광고·장식 업체 같은 곳은 놀러 갈 데가 아니라서 뺌
+const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|생활용품|미용|편의점|부속건물|광고|인쇄|장식|이벤트|주차장|도로시설/;
 
-// 네이버 지역 검색은 한 번에 5곳까지라, 검색어 묶음(hotPlaceKinds)도 날마다 바꿔 다양하게 함.
-// 종류마다 받은 목록(리뷰 많은 순)을 순위 그대로 두고, 놀 곳이 아닌 곳·너무 먼 곳·앞 종류와 겹치는 곳만 뺌.
-// 먹을 곳 묶음(두 번째)이 아니면 식당은 뺌('공원' 검색에 횟집이 섞여 나와서). 카페·디저트는 둠. 기준 위치가 없으면 거리는 안 봄.
-const FOOD_GROUP = 1;
+// 받은 목록(리뷰 많은 순)을 순위 그대로 두고, 놀 곳이 아닌 곳·너무 먼 곳·앞 목록과 겹치는 곳만 뺌.
+// 식당은 뺌('공원' 검색에 횟집이 섞여 나와서). 카페·디저트는 둠. 기준 위치가 없으면 거리는 안 봄.
 const isMeal = (place: NaverPlace) => isFoodPlace(place) && !/카페|디저트|베이커리|제과/.test(place.category ?? '');
-// '카페' 검색에 실내동물원·방탈출카페가 섞여 나와서, 카페 칩엔 업종 끝칸이 카페·디저트인 곳만 둠
-const CAFE_KIND = /^(디저트 )?카페$/;
-const isCafe = (place: NaverPlace) => /카페|디저트|커피|베이커리|제과|찻집|전통찻집/.test(place.category?.split('>').pop() ?? '') && !/방탈출|보드게임|키즈|만화|동물/.test(place.category ?? '');
-export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null, kinds: string[] = []) {
+export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null) {
   const kept: T[] = [];
   // '해운대'와 '해운대해수욕장'처럼 이름이 앞부분 같고 가까우면 같은 곳으로 봄
   const same = (a: T, b: T) => a.label === b.label || ((a.label.startsWith(b.label) || b.label.startsWith(a.label)) && haversineKm(a.lat, a.lng, b.lat, b.lng) < 2);
-  return rawLists.map((list, listIndex) => list.filter((place) => {
+  return rawLists.map((list) => list.filter((place) => {
     if (kept.some((other) => same(other, place)) || NOT_HOT.test(place.category ?? '')) return false;
-    if (listIndex !== FOOD_GROUP && isMeal(place)) return false;
-    if (CAFE_KIND.test(kinds[listIndex] ?? '') && !isCafe(place)) return false;
+    if (isMeal(place)) return false;
     if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) return false;
     kept.push(place);
     return true;
   }));
 }
 
-// 블로그 요약 한 줄 중 장소 소개가 아닌 것(장례식장 광고, '장소: … 일정 구분:' 같은 행사 안내문)은 안 보여 줌
-const NOT_REVIEW = /장례|근조|부고|조문|분양|대출|협찬|광고|[가-힣]{1,6}\s*:/;
+// 블로그 요약 한 줄 중 장소 소개가 아닌 것(장례식장 광고, '장소: … 일정 구분:'·'장소| … 결제|' 같은 안내문)은 안 보여 줌
+const NOT_REVIEW = /장례|근조|부고|조문|분양|대출|협찬|광고|[가-힣]{1,6}\s*[:|]/;
 // 해시태그 나열('#부산여행 #감천문화마을 …')도 소개가 아니라서 뺌
+// 관광공사 이용 정보(서버 /dust/places/naver-image/ 의 info). 관광공사에 있는 곳만 옴
+export type PlaceInfo = { fee?: string; hours?: string; menu?: string; overview?: string; rest?: string; tel?: string };
+// 관광공사 글의 '- 대인 32,000원- 소인 …' 같은 줄머리 기호를 ' · '로
+export const tidyInfo = (value?: string) => value?.replace(/\]\s*-\s*/g, '] ').replace(/\s*-\s+/g, ' · ').replace(/^ · /, '').replace(/※/g, ' ※').trim() || undefined;
+// 목록 줄에 붙일 짧은 한 줄: 운영 시간 · 휴무 · 입장료(첫 금액) 또는 대표 메뉴. 쓸 게 없으면 undefined
+export const placeInfoLine = (info?: PlaceInfo) => {
+  if (!info) return undefined;
+  const hours = info.hours?.match(/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/)?.[0].replace(/\s/g, '') ?? (info.hours && info.hours.length <= 8 ? info.hours : undefined);
+  const rest = info.rest && info.rest.length <= 8 ? info.rest : undefined;
+  const fee = info.fee?.match(/[\d,]+\s*원/)?.[0].replace(/\s/g, '') ?? (/무료/.test(info.fee ?? '') ? '무료' : undefined);
+  const parts = [hours, rest, info.menu ? `대표 메뉴 ${info.menu.split(/[,/]/)[0].trim()}` : fee && (fee === '무료' ? '입장 무료' : `입장료 ${fee}~`)].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+};
 export const cleanReview = (review?: string) => (review && !NOT_REVIEW.test(review) && (review.match(/#/g)?.length ?? 0) < 2 ? review : undefined);
 
 // 지금 비가 오면 실내를 먼저(같은 쪽끼리는 리뷰 순위 그대로)

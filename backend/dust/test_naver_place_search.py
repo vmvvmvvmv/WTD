@@ -148,10 +148,13 @@ class NaverPlaceSearchTests(TestCase):
         self.assertEqual(places.search_place_image("부산 해목", name="해목"), "")
         api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
             {"title": "후스후무무 베이커리", "link": "https://ldb/1_%B7%CE%B0%ED_%B0%A5.jpeg", "thumbnail": "https://x/logo.jpg"},
-            {"title": "후스후무무 로고", "link": "https://ldb/Logo_main.png", "thumbnail": "https://x/logo2.jpg"},
             {"title": "후스후무무 빵", "link": "https://ldb/%EB%B9%B5.jpg", "thumbnail": "https://x/bread.jpg"},
         ]}))
-        self.assertEqual(places.search_place_image("부산 후스후무무", name="후스후무무"), "https://x/bread.jpg")
+        self.assertEqual(places.search_place_image("부산 후스후무무", name="후스후무무"), "")
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "무무 로고", "link": "https://ldb/Logo_main.png", "thumbnail": "https://x/logo2.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("부산 무무", name="무무"), "")
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_image("민주공원"), "")
 
@@ -170,23 +173,40 @@ class NaverPlaceSearchTests(TestCase):
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.tour_place_image("광안리해수욕장"), "")
 
+    @patch("dust.services.festivals._service_key", return_value="k")
+    @patch.object(places, "public_api_get")
+    def test_tour_place_info_takes_overview_and_intro(self, api_get, _key):
+        def body(*items):
+            return Mock(status_code=200, json=Mock(return_value={"response": {"body": {"items": {"item": list(items)}}}}))
+        api_get.side_effect = [
+            body({"title": "씨라이프부산아쿠아리움", "firstimage": "https://t/a.jpg", "contentid": "1", "contenttypeid": "14"}),
+            body({"overview": "누적 1,500만 명이 다녀간<br>명소"}),
+            body({"usetimeculture": "10:00~19:00", "restdateculture": "연중무휴", "usefee": "대인 32,000원", "kidsfacility": "0", "infocenterculture": "051-740-1700"}),
+        ]
+        self.assertEqual(places.tour_place("씨라이프부산아쿠아리움"), {"image": "https://t/a.jpg", "info": {
+            "overview": "누적 1,500만 명이 다녀간 명소", "hours": "10:00~19:00", "rest": "연중무휴", "fee": "대인 32,000원", "tel": "051-740-1700"}})
+        # 소개·이용 정보 요청이 실패해도 사진은 그대로
+        api_get.side_effect = [body({"title": "수월경화", "firstimage": "https://t/b.jpg", "contentid": "2", "contenttypeid": "39"}), RuntimeError("down")]
+        self.assertEqual(places.tour_place("수월경화"), {"image": "https://t/b.jpg", "info": {}})
+
     @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
-    @patch("dust.views.tour_place_image", return_value="https://tong.visitkorea.or.kr/a.jpg")
+    @patch("dust.views.tour_place", return_value={"image": "https://tong.visitkorea.or.kr/a.jpg", "info": {"hours": "09:00~18:00"}})
     @patch("dust.views.search_place_review", return_value={"text": "바다가 예뻐요", "link": "https://blog.naver.com/a/2"})
     @patch("dust.views.search_place_image", return_value="https://search.pstatic.net/b.jpg")
     def test_place_image_prefers_tour_photo(self, image, review, tour):
         response = self.client.get("/dust/places/naver-image/", {"name": "광안리해수욕장", "query": "부산 광안리해수욕장"})
         self.assertEqual(response.json()["url"], "https://tong.visitkorea.or.kr/a.jpg")
+        self.assertEqual(response.json()["info"], {"hours": "09:00~18:00"})
         image.assert_not_called()
 
     @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
-    @patch("dust.views.tour_place_image", return_value="")
+    @patch("dust.views.tour_place", return_value={"image": "", "info": {}})
     @patch("dust.views.search_place_review", return_value={"text": "산책하기 좋아요", "link": "https://blog.naver.com/a/1"})
     @patch("dust.views.search_place_image", return_value="https://search.pstatic.net/b.jpg")
     def test_place_image_endpoint_is_cached(self, image, review, _tour):
         for _ in range(2):
             response = self.client.get("/dust/places/naver-image/", {"name": "민주공원", "query": "민주공원"})
-            self.assertEqual(response.json(), {"url": "https://search.pstatic.net/b.jpg", "review": "산책하기 좋아요", "reviewLink": "https://blog.naver.com/a/1"})
+            self.assertEqual(response.json(), {"info": {}, "url": "https://search.pstatic.net/b.jpg", "review": "산책하기 좋아요", "reviewLink": "https://blog.naver.com/a/1"})
         image.assert_called_once_with("민주공원", name="민주공원")
         review.assert_called_once_with("민주공원", name="민주공원")
 

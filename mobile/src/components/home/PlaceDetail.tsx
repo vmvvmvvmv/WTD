@@ -2,13 +2,14 @@ import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { tidyInfo } from '../../features/dashboard/hotPlaces';
 import { formatDistanceKm } from '../../features/region/regionPlaceSearch';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import type { HotPlace } from './useHotPlaces';
 
-// 홈 추천 가이드의 놀 곳을 누르면 뜨는 정보 창(일정 추천 행사 상세와 같은 모양): 사진·종류·거리·주소·블로그 한 줄,
+// 홈 추천 가이드의 놀 곳을 누르면 뜨는 정보 창(일정 추천 행사 상세와 같은 모양): 사진·종류·소개·거리·주소·이용 정보·블로그 한 줄,
 // 네이버 지도·사이트 링크, 맨 아래 '일정 만들러 가기'(시간은 정하지 않고 보통 새 일정처럼).
 export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onClose: () => void; place: HotPlace | null }) {
   const insets = useSafeAreaInsets();
@@ -17,6 +18,12 @@ export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onCl
   const rows = [
     ['거리', place.distanceKm !== undefined ? formatDistanceKm(place.distanceKm) : ''],
     ['주소', place.address ?? ''],
+    // 관광공사 이용 정보(있는 곳만)
+    ['운영', tidyInfo(place.info?.hours) ?? ''],
+    ['휴무', tidyInfo(place.info?.rest) ?? ''],
+    ['요금', tidyInfo(place.info?.fee) ?? ''],
+    ['대표 메뉴', tidyInfo(place.info?.menu) ?? ''],
+    ['문의', tidyInfo(place.info?.tel) ?? ''],
   ].filter((row): row is [string, string] => !!row[1]);
   const links = [
     ['네이버 지도에서 보기', `https://map.naver.com/p/search/${encodeURIComponent(`${place.label} ${place.address ?? ''}`.trim())}`],
@@ -44,6 +51,8 @@ export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onCl
           <View style={styles.festivalDetailBody}>
             {!!kind && <Text style={[styles.festivalDetailKind, { color: accentTone }]}>{kind}</Text>}
             <Text style={styles.festivalDetailTitle}>{place.label}</Text>
+            {/* 관광공사 소개 한두 문장 */}
+            {!!place.info?.overview && <Text style={styles.festivalDetailOverview}>{place.info.overview}</Text>}
             {rows.map(([label, value]) => (
               <View key={label} style={styles.festivalDetailRow}>
                 <Text style={styles.festivalDetailLabel}>{label}</Text>

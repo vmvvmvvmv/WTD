@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { getPlaceImage, searchNaverPlaces } from '../../api/dustEndpoints';
-import { cleanReview, hotPlaceBackupKind, hotPlaceKinds, hotPlaceLists, placeArea } from '../../features/dashboard/hotPlaces';
+import { type PlaceInfo, cleanReview, dailyThree, hotPlaceLists, hotThemes, interleave, placeArea } from '../../features/dashboard/hotPlaces';
 import { parseNaverPlaceItems, type NaverPlace } from '../../features/places/naverPlaces';
 import { haversineKm } from '../../utils/geo';
 
-export type HotPlace = NaverPlace & { distanceKm?: number; image?: string; review?: string };
+export type HotPlace = NaverPlace & { distanceKm?: number; image?: string; info?: PlaceInfo; review?: string };
 export type HotPlaceGroup = { kind: string; places: HotPlace[] };
-type Details = { image?: string; review?: string };
-// 홈과 추천 탭이 같은 검색·사진을 두 번 부르지 않게 앱이 켜져 있는 동안 기억함(실패는 기억하지 않음)
+export type HotTheme = HotPlaceGroup & { loaded: boolean };
+type Details = { image?: string; info?: PlaceInfo; review?: string };
+// 같은 검색·사진을 두 번 부르지 않게 앱이 켜져 있는 동안 기억함(실패는 기억하지 않음)
 const searchCache = new Map<string, Promise<NaverPlace[]>>();
 const detailCache = new Map<string, Promise<Details>>();
 const remember = <T,>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>) => {
@@ -20,42 +21,24 @@ const search = (areaName: string, kind: string) => remember(searchCache, `${area
   .then((data) => parseNaverPlaceItems(data?.items)))
   .catch(() => [] as NaverPlace[]);
 
-// 설정 지역이 있는 시 전체에서 놀 만한 곳을 오늘의 종류(칩)마다 리뷰 많은 순으로 찾음.
-// 사진·리뷰 한 줄은 지금 고른 종류(openKind)만 불러옴(네이버 하루 한도를 아끼려고). 사진을 못 찾은 곳은 목록에서 뺌.
-export function useHotPlaces(area: { city?: string; lat?: number; lng?: number; region?: string } | undefined, outdoor: boolean, enabled: boolean, today: string, openKind?: string) {
-  const [raw, setRaw] = useState<{ kinds: string[]; lists: NaverPlace[][] } | null>(null);
-  // 사진 있는 곳이 적은 칩에 더한 두 번째 검색 결과(칩 이름별)
-  const [extra, setExtra] = useState<Record<string, NaverPlace[]>>({});
+type Area = { city?: string; lat?: number; lng?: number; region?: string } | undefined;
+const nearOf = (lat?: number, lng?: number) => (typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : null);
+const withDistance = (places: NaverPlace[], near: { lat: number; lng: number } | null): HotPlace[] => (
+  places.map((place) => ({ ...place, distanceKm: near ? haversineKm(near.lat, near.lng, place.lat, place.lng) : undefined }))
+);
+// 사진을 못 찾은 곳은 빼고, 사진을 찾는 동안에도 안 보여 줌(떴다가 사라지지 않게)
+const withPhotos = (places: HotPlace[], details: Record<string, Details>) => (
+  places.filter((place) => details[place.label]?.image).map((place) => ({ ...place, ...details[place.label] }))
+);
+
+// 보이는 장소들의 사진·리뷰 한 줄을 불러옴
+function usePlaceDetails(areaName: string, places: NaverPlace[] | undefined) {
   const [details, setDetails] = useState<Record<string, Details>>({});
   // 앱을 켤 때 요청이 몰려 서버가 429로 막으면 사진 요청이 실패함: 3초 뒤 다시(3번까지)
   const [retry, setRetry] = useState(0);
-  const areaName = area?.city || area?.region || '';
-  const { lat, lng } = area ?? {};
   useEffect(() => {
-    if (!enabled || !areaName) return undefined;
-    let alive = true;
-    const kinds = hotPlaceKinds(outdoor, today);
-    Promise.all(kinds.map((kind) => search(areaName, kind))).then((lists) => {
-      if (alive) setRaw({ kinds, lists });
-    });
-    return () => { alive = false; };
-  }, [areaName, enabled, outdoor, today]);
-
-  const groups = useMemo<HotPlaceGroup[]>(() => {
-    if (!raw) return [];
-    const near = typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : null;
-    const lists = raw.lists.map((list, index) => [...list, ...(extra[raw.kinds[index]] ?? [])]);
-    return hotPlaceLists(lists, near, raw.kinds)
-      .map((list, index) => ({
-        kind: raw.kinds[index],
-        places: list.map((place) => ({ ...place, distanceKm: near ? haversineKm(near.lat, near.lng, place.lat, place.lng) : undefined })),
-      }))
-      .filter((group) => group.places.length > 0);
-  }, [extra, lat, lng, raw]);
-
-  const open = groups.find((group) => group.kind === openKind) ?? groups[0];
-  useEffect(() => {
-    const missing = open?.places.filter((place) => !(place.label in details)) ?? [];
+    // 한 번에 6곳까지만(앞쪽 = 지금 보는 테마부터). 한꺼번에 몰아 보내면 서버가 429로 막음
+    const missing = places?.filter((place) => !(place.label in details)).slice(0, 6) ?? [];
     if (missing.length === 0) return undefined;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,8 +47,9 @@ export function useHotPlaces(area: { city?: string; lat?: number; lng?: number; 
         .then(async (data): Promise<Details> => {
           // '부산 티티'처럼 흔한 이름은 사진을 못 찾아서, 사진이 없을 때만 구 이름으로 한 번 더(검색은 그곳만 1번 늘어남)
           const region = placeArea(place.address)?.region;
-          const retry = !data?.url && region ? await getPlaceImage(`${region} ${place.label}`, place.label).catch(() => null) : null;
-          return { image: data?.url || retry?.url || undefined, review: cleanReview(data?.review) ?? cleanReview(retry?.review) };
+          const again = !data?.url && region ? await getPlaceImage(`${region} ${place.label}`, place.label).catch(() => null) : null;
+          const info = data?.info && Object.keys(data.info).length > 0 ? data.info : again?.info && Object.keys(again.info).length > 0 ? again.info : undefined;
+          return { image: data?.url || again?.url || undefined, info, review: cleanReview(data?.review) ?? cleanReview(again?.review) };
         }))
         .then((detail) => [place.label, detail] as const)
         // 요청 실패(서버 429 등)는 '사진 없음'으로 적지 않음: 그곳은 잠깐 안 보이고 다음에 다시 찾음
@@ -77,23 +61,59 @@ export function useHotPlaces(area: { city?: string; lat?: number; lng?: number; 
       if (found.length < pairs.length && retry < 3) timer = setTimeout(() => setRetry((count) => count + 1), 3000);
     });
     return () => { alive = false; clearTimeout(timer); };
-  }, [areaName, details, open, retry]);
-
-  // 지금 칩의 사진을 다 찾았는데 사진 있는 곳이 3곳이 안 되면, 같은 묶음 다음 검색어로 후보를 더함(칩마다 1번)
-  useEffect(() => {
-    if (!raw || !open || open.kind in extra || open.places.some((place) => !(place.label in details))) return undefined;
-    if (open.places.filter((place) => details[place.label]?.image).length >= 3) return undefined;
-    const backup = hotPlaceBackupKind(outdoor, today, raw.kinds.indexOf(open.kind));
-    if (!backup) return undefined;
-    let alive = true;
-    search(areaName, backup).then((list) => {
-      if (alive) setExtra((prev) => ({ ...prev, [open.kind]: list }));
-    });
-    return () => { alive = false; };
-  }, [areaName, details, extra, open, outdoor, raw, today]);
-
-  if (!enabled || !areaName) return [];
-  // 사진을 못 찾은 곳은 빼고, 사진을 찾는 동안에도 안 보여 줌(떴다가 사라지지 않게)
-  return groups.map((group) => ({ ...group, places: group.places.filter((place) => details[place.label]?.image).map((place) => ({ ...place, ...details[place.label] })) }));
+  }, [areaName, details, places, retry]);
+  return details;
 }
 
+// 추천 가이드의 테마 칩: 설정 지역이 있는 시 전체에서 테마마다 리뷰 많은 순으로 찾음.
+// 지금 보는 테마(page)부터 검색하고 사진·리뷰를 불러온 뒤, 넘길 때 바로 뜨게 나머지 테마도 하나씩 미리 찾아 둠. 사진을 못 찾은 곳은 목록에서 뺌.
+// 사진 있는 곳이 5곳이 안 되면 그 테마의 다음 검색어(backup)로 한 번 더 찾아 뒤에 붙임(날마다 다른 3곳을 고를 만큼).
+// 칩마다 3곳만 보여 주고, 찾은 곳이 더 있으면 날마다 다른 3곳(dailyThree).
+export function useHotThemes(area: Area, outdoor: boolean, raining: boolean, enabled: boolean, page: number, today?: string): HotTheme[] {
+  const [lists, setLists] = useState<Record<string, NaverPlace[]>>({});
+  const areaName = area?.city || area?.region || '';
+  const { lat, lng } = area ?? {};
+  const themes = hotThemes(outdoor, raining, today);
+  const current = themes[Math.min(page, themes.length - 1)];
+  const key = (query: string) => `${areaName} ${query}`;
+  const placesOf = (theme: (typeof themes)[number]) => {
+    const main = lists[key(theme.query)];
+    const near = nearOf(lat, lng);
+    const more = lists[key(theme.backup)] ?? [];
+    return main ? withDistance(hotPlaceLists([theme.mix ? interleave(main, more) : [...main, ...more]], near)[0], near) : undefined;
+  };
+  // 지금 보는 테마부터, 그다음 테마들 순서
+  const order = themes.map((_, index) => themes[(themes.indexOf(current) + index) % themes.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- placesOf는 lists·위치로만 바뀜
+  const allPlaces = useMemo(() => order.flatMap((theme) => placesOf(theme) ?? []), [current.title, outdoor, raining, today, lists, lat, lng, areaName]);
+  const details = usePlaceDetails(areaName, allPlaces);
+  useEffect(() => {
+    if (!enabled || !areaName) return undefined;
+    // 아직 할 일이 남은 첫 테마의 검색어 하나: 첫 검색, 또는 사진을 다 확인했는데 사진 있는 곳이 5곳이 안 되면 다음 검색어(테마마다 1번)
+    let query: string | undefined;
+    for (const theme of order) {
+      const places = placesOf(theme);
+      if (!places) query = theme.query;
+      // 섞는 테마(실내 놀거리)는 늘 두 번째 검색어도 찾음
+      else if (!(key(theme.backup) in lists) && (theme.mix || (places.every((place) => place.label in details)
+        && places.filter((place) => details[place.label]?.image).length < 5))) query = theme.backup;
+      if (query) break;
+    }
+    if (!query) return undefined;
+    let alive = true;
+    const found = query;
+    search(areaName, found).then((list) => {
+      if (alive) setLists((prev) => ({ ...prev, [key(found)]: list }));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key는 areaName으로만 바뀜
+  }, [areaName, allPlaces, details, enabled, lists]);
+  if (!enabled || !areaName) return [];
+  return themes.map((theme) => {
+    const places = placesOf(theme);
+    // 사진을 다 확인하고 다음 검색어까지 찾을지 정해져야 '다 찾음'. 그 전엔 3곳을 고르지 않음(고르는 도중 목록이 바뀌어 튀지 않게)
+    const withPhoto = withPhotos(places ?? [], details);
+    const loaded = !!places && places.every((place) => place.label in details) && (key(theme.backup) in lists || (!theme.mix && withPhoto.length >= 5));
+    return { kind: theme.title, loaded, places: loaded ? dailyThree(withPhoto, today) : [] };
+  });
+}
