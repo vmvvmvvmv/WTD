@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { getPlaceImage, searchNaverPlaces } from '../../api/dustEndpoints';
-import { hotPlaceKinds, hotPlaceLists } from '../../features/dashboard/hotPlaces';
+import { cleanReview, hotPlaceKinds, hotPlaceLists, placeArea } from '../../features/dashboard/hotPlaces';
 import { parseNaverPlaceItems, type NaverPlace } from '../../features/places/naverPlaces';
 import { haversineKm } from '../../utils/geo';
 
@@ -50,7 +50,12 @@ export function useHotPlaces(area: { city?: string; lat?: number; lng?: number; 
     let alive = true;
     Promise.all(missing.map((place) => (
       remember(detailCache, `${areaName} ${place.label}`, () => getPlaceImage(`${areaName} ${place.label}`, place.label)
-        .then((data): Details => ({ image: data?.url || undefined, review: data?.review || undefined })))
+        .then(async (data): Promise<Details> => {
+          // '부산 티티'처럼 흔한 이름은 사진을 못 찾아서, 사진이 없을 때만 구 이름으로 한 번 더(검색은 그곳만 1번 늘어남)
+          const region = placeArea(place.address)?.region;
+          const retry = !data?.url && region ? await getPlaceImage(`${region} ${place.label}`, place.label).catch(() => null) : null;
+          return { image: data?.url || retry?.url || undefined, review: cleanReview(data?.review) ?? cleanReview(retry?.review) };
+        }))
         .then((detail) => [place.label, detail] as const)
         .catch(() => [place.label, {}] as const)
     ))).then((pairs) => {

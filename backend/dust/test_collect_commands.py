@@ -80,6 +80,21 @@ class CollectRealtimeWeatherFailureTests(TestCase):
     def test_all_grids_stored_succeeds(self, _collect):
         self.run_command()
 
+    @patch(f"{WEATHER_CMD}.FAILED_GRID_RETRY_DELAY", 0)
+    @patch(f"{WEATHER_CMD}.KMA_API_KEY", "test-key")
+    def test_grid_that_fails_once_is_retried(self):
+        AirQualityStation.objects.create(sido="부산", name="광복동", addr="부산 중구 광복로 1", lat=35.099, lng=129.032)
+        seen = []
+
+        def flaky(grid, **_kwargs):
+            seen.append((grid["nx"], grid["ny"]))
+            # 처음 받은 격자만 첫 요청에서 실패하고, 다시 받으면 저장된다.
+            return (0, "ReadTimeout") if seen.count(seen[0]) == 1 and seen[-1] == seen[0] else (72, "")
+
+        with patch(f"{WEATHER_CMD}._collect_grid_weather", side_effect=flaky):
+            self.run_command()
+        self.assertEqual(seen.count(seen[0]), 2)
+
 
 class FarStationGridTests(SimpleTestCase):
     """대표 격자에서 3칸(15km)보다 먼 측정소 격자만 더 모은다."""

@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { hotPlaceEvent, hotPlaceKinds, hotPlaceLists, isOutsidePlace, placeArea } = await import('./hotPlaces.ts');
+const { cleanReview, hotPlaceEvent, hotPlaceKinds, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
@@ -41,6 +41,30 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   const meal = { ...at('진양호횟집'), category: '음식점>생선회' };
   const cafe = { ...at('바다카페'), category: '음식점>카페,디저트' };
   assert.deepEqual(labels(hotPlaceLists([[], [meal], [{ ...meal, label: '횟집2' }, cafe, at('송도공원')]], near)), [[], ['진양호횟집'], ['바다카페', '송도공원']]);
+});
+
+test('이름 앞부분이 같고 가까운 곳은 하나만(멀면 다른 곳)', () => {
+  const labels = (lists) => lists.map((list) => list.map((p) => p.label));
+  assert.deepEqual(labels(hotPlaceLists([[at('해운대', 1), at('광안리'), at('해운대해수욕장', 1.5)]], near)), [['해운대', '광안리']]);
+  assert.deepEqual(labels(hotPlaceLists([[at('해운대'), at('해운대해수욕장', 5)]], near)), [['해운대', '해운대해수욕장']]);
+});
+
+test('장소 소개가 아닌 블로그 요약은 숨긴다', () => {
+  assert.equal(cleanReview('애도의 마음을 전하는 해운대 장례식장 근조화환'), undefined);
+  assert.equal(cleanReview('장소: 부산 광안리해수욕장 해변 일원 일정 구분: 부대행사'), undefined);
+  assert.equal(cleanReview('광안대교 야경이 멋진 해변'), '광안대교 야경이 멋진 해변');
+  assert.equal(cleanReview('#감천문화마을 #부산가볼만한곳 #부산여행'), undefined);
+  assert.equal(cleanReview(undefined), undefined);
+});
+
+test('비 오면 실내가 먼저, 같은 쪽끼리는 순위 그대로', () => {
+  const beach = { category: '여행,명소>해수욕장,해변', label: '광안리' };
+  const aqua = { category: '여행,명소>아쿠아리움', label: '씨라이프' };
+  const tower = { category: '여행,명소>타워', label: '부산타워' };
+  assert.equal(isOutsidePlace({ category: '여행,명소>지역명소', label: '해운대' }), true);
+  assert.equal(isOutsidePlace({ category: '여행,명소>체험마을', label: '감천문화마을' }), true);
+  assert.deepEqual(rainFirstOrder([beach, aqua, tower], true).map((p) => p.label), ['씨라이프', '부산타워', '광안리']);
+  assert.deepEqual(rainFirstOrder([beach, aqua], false).map((p) => p.label), ['광안리', '씨라이프']);
 });
 
 test('바깥 명소만 바깥 일정(음식점·실내는 아님)', () => {

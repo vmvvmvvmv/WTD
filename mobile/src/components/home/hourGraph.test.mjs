@@ -56,3 +56,34 @@ test('요약: 끝까지 오면 "부터", 지금 오면 "지금"', () => {
 test('요약: 비 없고 기온 없으면 빈 범위', () => {
   assert.deepEqual(hourGraphSummary([{ hour: '09:00', isRainy: false, label: '맑음' }]), { headline: '', kind: null, range: '', rainy: false });
 });
+
+const { dateAtScroll, dayChangeMark, dayStartIndex } = await import('./hourGraph.ts');
+// 오늘 22·23시 + 다음 날 0~5시.
+const days = [['2026-12-20', 22], ['2026-12-20', 23], ...[0, 1, 2, 3, 4, 5].map((hour) => ['2026-12-21', hour])].map(([date]) => ({ date }));
+
+test('여러 날 줄: 날을 고르면 그날 첫 칸으로, 없는 날은 맨 앞', () => {
+  assert.equal(dayStartIndex(days, '2026-12-20'), 0);
+  assert.equal(dayStartIndex(days, '2026-12-21'), 2);
+  assert.equal(dayStartIndex(days, '2026-12-25'), 0);
+});
+
+test('여러 날 줄: 오늘 칸이 조금이라도 보이면 오늘, 다 넘어가면 다음 날', () => {
+  // 칸 폭 60: 오늘은 0·1번 칸(22·23시), 다음 날 0시는 2번 칸(120부터).
+  assert.equal(dateAtScroll(days, 0, 60), '2026-12-20');
+  assert.equal(dateAtScroll(days, 119, 60), '2026-12-20'); // 23시 칸이 1px 남음
+  assert.equal(dateAtScroll(days, 120, 60), '2026-12-21');
+  assert.equal(dateAtScroll(days, 9999, 60), '2026-12-21');
+  assert.equal(dateAtScroll([], 0, 60), undefined);
+});
+
+test('여러 날 줄: 날짜가 바뀌는 칸에만 날짜 글자', () => {
+  assert.deepEqual(days.map((_, position) => dayChangeMark(days, position)), [null, null, '21일(월)', null, null, null, null, null]);
+});
+
+test('요약: 비가 그날 끝까지 오면 다음 날 그치는 시각까지', () => {
+  const today = [{ ...at(22, true), isCurrent: true }, at(23, true)];
+  const next = [0, 1, 2].map((hour) => ({ ...at(hour, true), dayPrefix: '내일 ' })).concat({ ...at(3), dayPrefix: '내일 ' });
+  assert.equal(hourGraphSummary(today, next).headline, '지금~내일 3시 비');
+  assert.equal(hourGraphSummary(today, next.slice(0, 3)).headline, '지금부터 비'); // 끝까지 안 그침
+  assert.equal(hourGraphSummary(today).headline, '지금부터 비');
+});

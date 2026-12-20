@@ -3,6 +3,8 @@ import html
 import logging
 import re
 
+import requests
+
 from dust.config import (NAVER_API_HUB_CLIENT_ID, NAVER_API_HUB_CLIENT_SECRET,
                          NAVER_API_HUB_LOCAL_SEARCH_URL, NAVER_GEOCODE_URL, NAVER_LOCAL_SEARCH_URL,
                          NAVER_MAP_CLIENT_ID, NAVER_MAP_CLIENT_SECRET,
@@ -164,6 +166,25 @@ def search_place_image(query, timeout=5, name=""):
     return ""
 
 
+# 이미지 검색에 이름이 맞는 사진이 없을 때(작은 가게는 같은 이름의 장난감·호텔만 나옴), 리뷰로 고른 블로그 글의 대표 사진을 씀.
+# 글은 이미 이름을 확인하고 고른 것이라 그 장소 사진일 가능성이 큼. gif는 수 MB라 뺌. 실패하면 빈 값.
+_OG_IMAGE = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+
+
+def blog_cover_image(link, timeout=5):
+    if not link.startswith("https://blog.naver.com/"):
+        return ""
+    try:
+        response = requests.get(link.replace("https://blog.naver.com/", "https://m.blog.naver.com/", 1), headers={"User-Agent": "Mozilla/5.0"}, timeout=timeout)
+        page = response.text if response.status_code < 400 else ""
+    except Exception:
+        logger.exception("Naver blog cover request failed")
+        return ""
+    match = _OG_IMAGE.search(page)
+    url = html.unescape(match.group(1)) if match else ""
+    return url if url.startswith("https://") and not url.split("?")[0].lower().endswith(".gif") else ""
+
+
 NAVER_BLOG_SEARCH_URL = "https://openapi.naver.com/v1/search/blog.json"
 # 협찬·광고 글은 빼려고(요약에 그런 말이 보일 때만 걸러짐)
 _SPONSORED = re.compile(r"협찬|제공받|원고료|소정의|광고|체험단")
@@ -188,8 +209,11 @@ def search_place_review(query, timeout=5, name=""):
         return empty
     key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
     items = data.get("items") if isinstance(data, dict) else None
+    found = None
+    # links: 이름이 든 글 3개까지(대표 사진 찾기용, 앞 글 사진이 gif이거나 없을 때 다음 글)
+    links = []
     for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or len(links) >= 3:
             continue
         text = " ".join(_CHAT_NOISE.sub(" ", _strip_html(item.get("description"))).split())
         title = _strip_html(item.get("title"))
@@ -197,5 +221,6 @@ def search_place_review(query, timeout=5, name=""):
         if len(text) < 10 or not link.startswith("https://") or _SPONSORED.search(text + title) or _ADDRESS_LIKE.search(text[:40]):
             continue
         if not key or key in re.sub(r"\s", "", title + text).lower():
-            return {"text": text[:90], "link": link}
-    return empty
+            found = found or {"text": text[:90], "link": link}
+            links.append(link)
+    return {**found, "links": links} if found else empty

@@ -1,6 +1,7 @@
 // 홈 '오늘 이따가' 그래프의 하늘 띠 색과 위쪽 한 줄 요약. 화면 코드와 떼어 두어 테스트할 수 있게 했다.
 
-export type HourGraphPoint = { hour: string; isCurrent?: boolean; isRainy: boolean; label: string; temperature?: number };
+// dayPrefix: 다른 날 시간일 때 앞에 붙일 말(예: '내일 '). 요약 문구에서 비가 다음 날 그칠 때 쓴다.
+export type HourGraphPoint = { dayPrefix?: string; hour: string; isCurrent?: boolean; isRainy: boolean; label: string; temperature?: number };
 
 // 시간대별 하늘 띠: 비·눈 오는 시간은 회청색, 해 뜰·질 녘은 살구, 밤은 남색 빛, 나머지는 낮 하늘색.
 export type SkyBand = 'day' | 'dusk' | 'night' | 'rain';
@@ -35,10 +36,11 @@ export function skyBand(point: Pick<HourGraphPoint, 'hour' | 'isRainy'>, sun: Su
   return 'day';
 }
 
-const hourText = (point: HourGraphPoint) => `${Number(point.hour.slice(0, 2))}시`;
+const hourText = (point: HourGraphPoint) => `${point.dayPrefix ?? ''}${Number(point.hour.slice(0, 2))}시`;
 
-// 예: { headline: '15시~19시 비', kind: 'rain', range: '최저 5° · 최고 9°' }. 비가 끝까지 이어지면 '15시부터 비'. 앞에 비·눈 아이콘을 붙여 짧게 보여 준다.
-export function hourGraphSummary(points: HourGraphPoint[]) {
+// 예: { headline: '15시~19시 비', kind: 'rain', range: '최저 5° · 최고 9°' }. 앞에 비·눈 아이콘을 붙여 짧게 보여 준다.
+// 비가 그날 끝까지 이어지면 다음 시간들(after)에서 그치는 시각을 찾아 '지금~내일 8시 비', 거기서도 안 그치면 '15시부터 비'.
+export function hourGraphSummary(points: HourGraphPoint[], after: HourGraphPoint[] = []) {
   const temperatures = points.map((point) => point.temperature).filter((value): value is number => value !== undefined);
   const range = temperatures.length
     ? `최저 ${Math.round(Math.min(...temperatures))}° · 최고 ${Math.round(Math.max(...temperatures))}°`
@@ -48,6 +50,27 @@ export function hourGraphSummary(points: HourGraphPoint[]) {
   const last = points.length - 1 - [...points].reverse().findIndex((point) => point.isRainy);
   const kind = points.slice(first, last + 1).some((point) => point.isRainy && point.label.includes('눈')) ? '눈' : '비';
   const start = points[first].isCurrent ? '지금' : hourText(points[first]);
-  const rain = last === points.length - 1 ? `${start}부터 ${kind}` : `${start}~${hourText(points[last + 1])} ${kind}`;
+  const stop = last === points.length - 1 ? after.find((point) => !point.isRainy) : points[last + 1];
+  const rain = stop ? `${start}~${hourText(stop)} ${kind}` : `${start}부터 ${kind}`;
   return { headline: rain, kind: kind === '눈' ? 'snow' as const : 'rain' as const, range, rainy: true };
+}
+
+// 시간별 줄은 여러 날이 이어져 있다. 날짜 줄에서 고른 날로 넘길 칸(그날 첫 칸, 없으면 0).
+export function dayStartIndex(items: { date: string }[], date: string) {
+  return Math.max(0, items.findIndex((item) => item.date === date));
+}
+
+// 넘기는 중 날짜 줄 밑줄을 옮길 날: 화면 맨 왼쪽 칸(조금이라도 보이는 칸)의 날짜.
+// 전날 칸이 한 칸이라도 보이면 전날을 유지하고, 다 넘어가야 다음 날로 바뀐다(12-20 사용자 결정).
+export function dateAtScroll(items: { date: string }[], offsetX: number, cellWidth: number) {
+  if (!items.length || cellWidth <= 0) return undefined;
+  const index = Math.min(items.length - 1, Math.max(0, Math.floor(offsetX / cellWidth + 0.001)));
+  return items[index].date;
+}
+
+// 날짜가 바뀌는 칸(앞 칸과 날짜가 다른 칸)에 붙일 짧은 날짜 글자. 예: '21일(월)'.
+export function dayChangeMark(items: { date: string }[], position: number) {
+  if (position === 0 || items[position].date === items[position - 1].date) return null;
+  const date = items[position].date;
+  return `${Number(date.slice(8, 10))}일(${'일월화수목금토'[new Date(`${date}T12:00:00`).getDay()]})`;
 }
