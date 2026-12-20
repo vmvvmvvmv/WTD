@@ -414,7 +414,9 @@ export function AppContent() {
       if (!currentItem || homeLoadedRegionRef.current !== selectedRegion) loadDashboard();
       homeLoadedRegionRef.current = selectedRegion;
     }
-    if (activeTab === 'map' && stationItems.length === 0) loadStations();
+    if (activeTab === 'map' && stationItems.length === 0) {
+      void loadStations().then((ok) => { if (!ok) setNotificationMessage('측정소 정보를 불러오지 못했어요. 잠시 뒤 지도 탭을 다시 열어 주세요.'); });
+    }
     if (activeTab === 'calendar' && (!currentItem || !prediction || pastItems.length === 0)) loadDashboard();
     // 탭과 지역이 바뀔 때만 불러옵니다(데이터가 바뀔 때마다 다시 부르지 않게).
     // eslint-disable-next-line react-hooks/exhaustive-deps
