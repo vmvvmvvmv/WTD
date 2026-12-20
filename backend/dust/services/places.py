@@ -145,7 +145,7 @@ NAVER_IMAGE_SEARCH_URL = "https://openapi.naver.com/v1/search/image"
 
 # 홈 추천 가이드의 장소 사진: 네이버 이미지 검색에서 https 썸네일을 준다. 없거나 실패하면 빈 문자열.
 # name을 주면 사진 제목에 그 이름(첫 낱말, 띄어쓰기 무시)이 든 것만 쓴다 — 첫 결과가 다른 가게 사진인 일이 잦아서.
-# 가게가 올린 로고 그림('_로고_갈.jpeg')은 가게 사진이 아니라서 건너뜀. 파일 이름은 utf-8 또는 euc-kr로 인코딩돼 있음.
+# 가게가 올린 로고 그림('_로고_갈.jpeg')은 가게 사진이 아님. 그 뒤 사진은 다른 것(가수 사진 등)이 걸려서, 로고가 나오면 사진 없음으로 봄. 파일 이름은 utf-8 또는 euc-kr로 인코딩돼 있음.
 _LOGO = re.compile(r"로고|logo", re.IGNORECASE)
 
 
@@ -169,8 +169,8 @@ def search_place_image(query, timeout=5, name=""):
     for item in items if isinstance(items, list) else []:
         url = item.get("thumbnail") if isinstance(item, dict) else None
         title = re.sub(r"\s", "", _strip_html(item.get("title"))).lower() if isinstance(item, dict) else ""
-        if isinstance(url, str) and url.startswith("https://") and (not key or key in title) and not _is_logo(item.get("link")):
-            return url
+        if isinstance(url, str) and url.startswith("https://") and (not key or key in title):
+            return "" if _is_logo(item.get("link")) else url
     return ""
 
 
@@ -182,26 +182,68 @@ _SIDO_PREFIX = ("", "서울", "부산", "대구", "인천", "광주", "대전", 
 
 
 def tour_place_image(name, timeout=5):
+    return tour_place(name, timeout=timeout, with_info=False)["image"]
+
+
+TOUR_DETAIL_URL = "https://apis.data.go.kr/B551011/KorService2/detailCommon2"
+TOUR_INTRO_URL = "https://apis.data.go.kr/B551011/KorService2/detailIntro2"
+# 이용 정보 항목은 관광지·문화시설·레포츠·음식점마다 이름이 달라서 앞부분으로 고름(usetimeculture, opentimefood …)
+_TOUR_INFO_KEYS = (("hours", ("usetime", "opentime")), ("rest", ("restdate",)), ("fee", ("usefee",)), ("menu", ("firstmenu",)), ("tel", ("infocenter",)))
+
+
+def _tour_text(value):
+    text = re.sub(r"<[^>]+>", " ", html.unescape(str(value or "")))
+    return " ".join(text.split())
+
+
+def _tour_items(response):
+    items = ((response.json().get("response") or {}).get("body") or {}).get("items") if response.status_code < 400 else None
+    raw = items.get("item") or [] if isinstance(items, dict) else []
+    return [item for item in (raw if isinstance(raw, list) else [raw]) if isinstance(item, dict)]
+
+
+# 홈 추천 가이드의 장소 소개·이용 정보(관광공사에 같은 이름이 있을 때만): 소개 한두 문장, 운영 시간·휴무·요금·대표 메뉴·문의.
+# 사진과 같은 검색 결과를 써서 요청은 같은 곳일 때만 2번 늘어남. 실패하면 빈 값.
+def _tour_info(key, item, timeout):
+    params = {"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json", "contentId": item.get("contentid")}
+    info = {}
+    try:
+        common = _tour_items(public_api_get(TOUR_DETAIL_URL, params=params, timeout=timeout))
+        overview = _tour_text(common[0].get("overview")) if common else ""
+        if overview:
+            info["overview"] = overview if len(overview) <= 160 else overview[:160].rsplit(" ", 1)[0] + "…"
+        intro = _tour_items(public_api_get(TOUR_INTRO_URL, params={**params, "contentTypeId": item.get("contenttypeid")}, timeout=timeout))
+        for field, prefixes in _TOUR_INFO_KEYS:
+            value = next((_tour_text(v) for k, v in (intro[0] if intro else {}).items() if k.startswith(prefixes) and _tour_text(v) not in ("", "0")), "")
+            if value:
+                info[field] = value[:80]
+    except Exception:
+        logger.exception("Tour place info request failed")
+    return info
+
+
+def tour_place(name, timeout=5, with_info=True):
     from dust.services.festivals import _service_key  # festivals가 places를 부르지 않게 여기서
 
     key = _service_key()
     want = re.sub(r"\s", "", name).lower()
+    empty = {"image": "", "info": {}}
     if not key or not want:
-        return ""
+        return empty
     try:
         response = public_api_get(TOUR_KEYWORD_URL, params={"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json",
                                                             "numOfRows": 10, "pageNo": 1, "keyword": name}, timeout=timeout)
-        items = ((response.json().get("response") or {}).get("body") or {}).get("items") if response.status_code < 400 else None
+        raw = _tour_items(response)
     except Exception:
         logger.exception("Tour place image request failed")
-        return ""
-    raw = items.get("item") or [] if isinstance(items, dict) else []
-    for item in raw if isinstance(raw, list) else [raw]:
-        title = re.sub(r"\s", "", item.get("title") or "").lower() if isinstance(item, dict) else ""
-        url = (item.get("firstimage") or item.get("firstimage2") or "").strip().replace("http://", "https://", 1) if title else ""
-        if url.startswith("https://") and title.endswith(want) and title[:len(title) - len(want)] in _SIDO_PREFIX:
-            return url
-    return ""
+        return empty
+    for item in raw:
+        title = re.sub(r"\s", "", item.get("title") or "").lower()
+        if not title.endswith(want) or title[:len(title) - len(want)] not in _SIDO_PREFIX:
+            continue
+        url = (item.get("firstimage") or item.get("firstimage2") or "").strip().replace("http://", "https://", 1)
+        return {"image": url if url.startswith("https://") else "", "info": _tour_info(key, item, timeout) if with_info else {}}
+    return empty
 
 
 NAVER_BLOG_SEARCH_URL = "https://openapi.naver.com/v1/search/blog.json"

@@ -28,7 +28,7 @@ import { hotPlaceEvent, isOutsidePlace } from '../../features/dashboard/hotPlace
 import { rainOutlookText } from '../../features/dashboard/homeMetricPresenter';
 import { toNumber } from '../../utils/format';
 import { getWeatherVisualKind } from '../../utils/weather';
-import { useHotPlaces } from './useHotPlaces';
+import { useHotThemes } from './useHotPlaces';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
   { icon: 'schedule', key: 'guide', label: '일정 가이드' },
@@ -219,8 +219,6 @@ export function HomePanel({
     [activityGuideRows.length, bestOutingWindow, currentPm10, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems, whoDust],
   );
   // 일정이 없으면 추천 가이드: 동네 핫플(리뷰 많은 순). 산책 좋은 시간이 있으면 바깥 명소, 없으면 실내.
-  // 칩으로 고른 종류(처음엔 첫 종류)
-  const [hotKind, setHotKind] = useState<string>();
   // 오늘 일정이 있으면 추천 가이드는 접힌 한 줄로, 펼쳤을 때만 검색함
   const [hotExpanded, setHotExpanded] = useState(false);
   // 지금 비·눈이 오면 추천 가이드 위에 '비는 아침 8시쯤 그쳐요' 한 줄을 두고 실내를 먼저 보여 줌(배너 비 효과와 같은 기준)
@@ -237,7 +235,9 @@ export function HomePanel({
     }), now, weather ?? undefined)
     : undefined;
   // 지금 비가 오면 산책 좋은 시간이 있어도 실내 종류로 찾음('야경 명소'에 카페만 실내로 걸리던 문제)
-  const hotRows = useHotPlaces(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow && !rainNote, activityGuideRows.length === 0 || hotExpanded, todayDateLabel, hotKind);
+  // 테마 칩(지금 보는 테마만 검색). 칩을 누르거나 목록을 옆으로 넘기면 바뀜
+  const [themePage, setThemePage] = useState(0);
+  const hotRows = useHotThemes(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow && !rainNote, !!rainNote, activityGuideRows.length === 0 || hotExpanded, themePage, todayDateLabel);
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -323,9 +323,9 @@ export function HomePanel({
           onDeleteFollowingCalendarEvents={onDeleteFollowingCalendarEvents}
           onAddToday={onAddToday}
           hotGroups={hotRows}
-          hotKind={hotKind}
+          hotPage={themePage}
+          onChangeHotPage={setThemePage}
           rainNote={rainNote}
-          onChangeHotKind={setHotKind}
           hotExpanded={hotExpanded}
           onToggleHot={() => setHotExpanded((value) => !value)}
           onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, defaultPlaceSlot(todayDateLabel), isOutsidePlace(place), makeCalendarId(), outfitFallbackLocation)) : undefined}
