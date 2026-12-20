@@ -25,6 +25,9 @@ import { HomeSectionTabBar, type HomeSectionKey } from './HomeSectionTabBar';
 import { HomeNewsList } from './HomeNewsList';
 import { setToduPlans } from '../../features/todu/toduSay';
 import { hotPlaceEvent, isOutsidePlace } from '../../features/dashboard/hotPlaces';
+import { rainOutlookText } from '../../features/dashboard/homeMetricPresenter';
+import { toNumber } from '../../utils/format';
+import { getWeatherVisualKind } from '../../utils/weather';
 import { useHotPlaces } from './useHotPlaces';
 
 const HOME_SECTION_TABS: { icon: AppActionIconName; key: HomeSectionKey; label: string }[] = [
@@ -220,7 +223,21 @@ export function HomePanel({
   const [hotKind, setHotKind] = useState<string>();
   // 오늘 일정이 있으면 추천 가이드는 접힌 한 줄로, 펼쳤을 때만 검색함
   const [hotExpanded, setHotExpanded] = useState(false);
-  const hotRows = useHotPlaces(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow, activityGuideRows.length === 0 || hotExpanded, todayDateLabel, hotKind);
+  // 지금 비·눈이 오면 추천 가이드 위에 '비는 아침 8시쯤 그쳐요' 한 줄을 두고 실내를 먼저 보여 줌(배너 비 효과와 같은 기준)
+  const nowKind = getWeatherVisualKind(weather?.label);
+  const rainNote = nowKind === 'rain' || nowKind === 'snow' || (weather?.rainMm ?? 0) >= 0.1
+    ? rainOutlookText(weatherHourlyItems.map((item) => {
+      const kind = getWeatherVisualKind(item.label);
+      return {
+        date: item.date || item.measuredAt?.slice(0, 10) || '',
+        hour: item.hour?.slice(0, 5) || item.measuredAt?.slice(11, 16) || '--:--',
+        isRainy: kind === 'rain' || kind === 'snow' || (toNumber(item.rain_probability) ?? 0) >= 60 || (toNumber(item.rain_mm) ?? 0) > 0,
+        label: item.label,
+      };
+    }), now, weather ?? undefined)
+    : undefined;
+  // 지금 비가 오면 산책 좋은 시간이 있어도 실내 종류로 찾음('야경 명소'에 카페만 실내로 걸리던 문제)
+  const hotRows = useHotPlaces(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow && !rainNote, activityGuideRows.length === 0 || hotExpanded, todayDateLabel, hotKind);
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -307,6 +324,7 @@ export function HomePanel({
           onAddToday={onAddToday}
           hotGroups={hotRows}
           hotKind={hotKind}
+          rainNote={rainNote}
           onChangeHotKind={setHotKind}
           hotExpanded={hotExpanded}
           onToggleHot={() => setHotExpanded((value) => !value)}

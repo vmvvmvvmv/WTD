@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import re
+import time
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
@@ -78,6 +79,7 @@ def _station_address_region_key(station):
 # 대표 격자만 모으면 대표 측정소에서 먼 곳(섬, 넓은 군의 끝)은 날씨가 없거나 너무 먼 격자 값을 빌려 쓴다.
 # 모으는 격자에서 이 칸 수(1칸 = 5km)보다 먼 측정소는 그 측정소 격자도 같이 모은다.
 FAR_STATION_GRID_CELLS = 3
+FAILED_GRID_RETRY_DELAY = 5  # 초
 
 
 def _add_far_station_grids(grids, stations, max_cells=FAR_STATION_GRID_CELLS):
@@ -255,9 +257,6 @@ class Command(BaseCommand):
         if limit > 0:
             grid_values = grid_values[:limit]
 
-        saved = 0
-        skipped = 0
-        skipped_reasons = []
         worker_count = max(1, min(options.get("workers") or DEFAULT_WORKERS, len(grid_values) or 1))
         forecast_hours = max(1, min(options.get("forecast_hours") or DEFAULT_FORECAST_HOURS, DEFAULT_FORECAST_HOURS))
         ultra_short_candidate_limit = max(1, min(options.get("ultra_short_candidates") or DEFAULT_ULTRA_SHORT_CANDIDATES, 4))
@@ -284,25 +283,35 @@ class Command(BaseCommand):
             finally:
                 close_old_connections()
 
-        with ThreadPoolExecutor(max_workers=worker_count) as executor:
-            futures = {executor.submit(collect_grid, grid): grid for grid in grid_values}
-            for index, future in enumerate(as_completed(futures), start=1):
-                grid = futures[future]
-                try:
-                    stored_count, reason = future.result()
-                except Exception as exc:
-                    stored_count = 0
-                    reason = exc.__class__.__name__
+        def collect_grids(grids):
+            stored_total = 0
+            failed = []
+            with ThreadPoolExecutor(max_workers=worker_count) as executor:
+                futures = {executor.submit(collect_grid, grid): grid for grid in grids}
+                for index, future in enumerate(as_completed(futures), start=1):
+                    grid = futures[future]
+                    try:
+                        stored_count, reason = future.result()
+                    except Exception as exc:
+                        stored_count = 0
+                        reason = exc.__class__.__name__
+                    if stored_count:
+                        stored_total += stored_count
+                    else:
+                        failed.append((grid, reason))
+                    if index % 50 == 0 or index == len(grids):
+                        self.stdout.write(f"Weather progress: {index}/{len(grids)}")
+            return stored_total, failed
 
-                if stored_count:
-                    saved += stored_count
-                else:
-                    skipped += 1
-                    if reason and len(skipped_reasons) < 5:
-                        skipped_reasons.append(f"{grid['nx']},{grid['ny']}: {reason}")
-
-                if index % 50 == 0 or index == len(grid_values):
-                    self.stdout.write(f"Weather progress: {index}/{len(grid_values)}")
+        saved, failed = collect_grids(grid_values)
+        # 기상청이 가끔 몇 개 격자만 늦게 답한다. 전부 실패(키·장애)가 아니면 실패한 격자만 한 번 더 받는다.
+        if failed and len(failed) < len(grid_values):
+            self.stdout.write(self.style.WARNING(f"Retrying {len(failed)} weather grids with nothing stored"))
+            time.sleep(FAILED_GRID_RETRY_DELAY)
+            retry_saved, failed = collect_grids([grid for grid, _reason in failed])
+            saved += retry_saved
+        skipped = len(failed)
+        skipped_reasons = [f"{grid['nx']},{grid['ny']}: {reason}" for grid, reason in failed if reason][:5]
 
         self.stdout.write(self.style.SUCCESS(f"Weather DB rows stored/updated: {saved}"))
         if skipped:

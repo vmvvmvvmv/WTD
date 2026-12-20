@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 import { styles } from '../../styles/appStyles';
@@ -17,6 +17,7 @@ import { COPY } from '../../constants/copy';
 import type { NaverPlace } from '../../features/places/naverPlaces';
 import type { HotPlace, HotPlaceGroup } from './useHotPlaces';
 import { formatDistanceKm } from '../../features/region/regionPlaceSearch';
+import { isOutsidePlace, rainFirstOrder } from '../../features/dashboard/hotPlaces';
 import { PlaceDetail } from './PlaceDetail';
 
 // 홈 '활동 가이드' 탭: 오늘 일정마다 날씨 판단을 보여 주고, 일정이 없으면 추천 가이드(동네 핫플, 못 찾으면 오늘 날씨 안내)를 보여 줍니다.
@@ -35,6 +36,7 @@ export function HomeActivityGuideList({
   onMoveCalendarEvent,
   onAddToday,
   onOpenCalendar,
+  rainNote,
   todayCalendarEvents,
 }: {
   activityGuideRows: ReturnType<typeof buildHomeActivityGuideItems>;
@@ -55,20 +57,32 @@ export function HomeActivityGuideList({
   // 오늘 일정 입력 창을 바로 엶(없으면 캘린더로 이동)
   onAddToday?: () => void;
   onOpenCalendar?: () => void;
+  // 지금 비가 오면 '비는 아침 8시쯤 그쳐요'. 있으면 실내를 먼저 보여 주고 바깥 곳에 표시를 붙임
+  rainNote?: string;
   todayCalendarEvents: CalendarEvent[];
 }) {
   const hasSchedule = activityGuideRows.length > 0;
   const hotReady = hotGroups.length > 0 && !!onAddHotPlace;
   const showHotPlaces = !hasSchedule && hotReady;
   const openGroup = hotGroups.find((group) => group.kind === hotKind) ?? hotGroups[0];
-  // 한 묶음 3곳, 옆으로 넘김. 몇 번째 묶음인지는 목록 아래 점으로 보여 줌.
-  const [listWidth, setListWidth] = useState(0);
-  const [page, setPage] = useState(0);
+  // 처음엔 3곳, '4~N위 더 보기'를 누르면 나머지도 아래로
+  const [showAll, setShowAll] = useState(false);
   // 놀 곳을 누르면 바로 일정이 아니라 정보 창부터(거기서 '일정 만들러 가기')
   const [openedPlace, setOpenedPlace] = useState<HotPlace | null>(null);
-  const pages = chunk(openGroup?.places ?? [], 3);
+  const places = rainFirstOrder(openGroup?.places ?? [], !!rainNote);
+  const shown = showAll ? places : places.slice(0, 3);
+  // 바깥 곳 표시: 그칠 시각이 있으면 '비 그친 뒤', 하루 종일 오면 '비 와요'
+  const outsideTag = rainNote?.endsWith('그쳐요') ? '비 그친 뒤' : '비 와요';
+  // '추천 가이드' 오른쪽 짧은 안내: '비는 아침 8시쯤 그쳐요' → '아침 8시 비 그침 · 실내 우선'
+  const rainInfo = rainNote && `${rainNote.replace(/^(\S+?)[은는] (.+?)쯤 그쳐요$/, '$2 $1 그침').replace(/^(.+?) (\S+?)[이가] 계속 와요$/, '$1 $2')} · 실내 우선`;
+  const rainHint = (
+    <View accessibilityLabel={`${rainNote}. 실내를 먼저 보여 드려요`} accessible style={styles.hotPlaceRainNote}>
+      <WeatherIcon kind="rain" size={15} />
+      <Text numberOfLines={1} style={[styles.hotPlaceRainNoteText, { color: accentTone }]}>{rainInfo}</Text>
+    </View>
+  );
   const hotList = (
-        <View onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}>
+        <View>
           {/* 오늘의 종류 칩: 누르면 그 종류의 리뷰 많은 순으로 */}
           <View style={styles.hotPlaceChipRow}>
             {hotGroups.map((group) => {
@@ -79,7 +93,7 @@ export function HomeActivityGuideList({
                   accessibilityState={{ selected }}
                   hitSlop={4}
                   key={group.kind}
-                  onPress={() => { setPage(0); onChangeHotKind?.(group.kind); }}
+                  onPress={() => { setShowAll(false); onChangeHotKind?.(group.kind); }}
                   style={[styles.hotPlaceChip, selected && { borderColor: accentTone }]}
                 >
                   <Text style={[styles.hotPlaceChipText, selected && { color: accentTone }]}>{group.kind}</Text>
@@ -87,21 +101,13 @@ export function HomeActivityGuideList({
               );
             })}
           </View>
-          {listWidth > 0 && (
-            <ScrollView
-              horizontal
-              key={openGroup?.kind}
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / listWidth))}
-              pagingEnabled
-            >
-              {pages.map((pagePlaces, pageIndex) => (
-                <View key={pageIndex} style={[styles.activityGuideList, { width: listWidth }]}>
-                  {pagePlaces.map((place, index) => {
-                    const rank = pageIndex * 3 + index + 1;
+                <View style={styles.activityGuideList}>
+                  {shown.map((place, index) => {
+                    const rank = index + 1;
+                    const tag = rainNote ? (isOutsidePlace(place) ? outsideTag : '실내') : '';
                     return (
                       <Pressable
-                        accessibilityLabel={`${rank}위 ${place.label}, ${placeKind(place)}. 누르면 자세히 봐요`}
+                        accessibilityLabel={`${rank}위 ${place.label}, ${placeKind(place)}${tag ? `, ${tag}` : ''}. 누르면 자세히 봐요`}
                         accessibilityRole="button"
                         key={`${place.label}|${place.lat}`}
                         onPress={() => setOpenedPlace(place)}
@@ -114,6 +120,7 @@ export function HomeActivityGuideList({
                         <View style={styles.activityGuideTextGroup}>
                           <Text numberOfLines={1} style={styles.activityGuideRowTitle}>
                             <Text style={[styles.hotPlaceRank, { color: accentTone }]}>{rank}  </Text>{place.label}
+                            {!!tag && <Text style={[styles.hotPlaceTag, { color: accentTone }]}>{`  ${tag}`}</Text>}
                           </Text>
                           <Text numberOfLines={1} style={styles.hotPlaceMeta}>
                             {[placeKind(place), place.distanceKm !== undefined ? formatDistanceKm(place.distanceKm) : ''].filter(Boolean).join(' · ')}
@@ -126,14 +133,10 @@ export function HomeActivityGuideList({
                     );
                   })}
                 </View>
-              ))}
-            </ScrollView>
-          )}
-          {/* 묶음 점: 지금 묶음만 강조색 */}
-          {pages.length > 1 && (
-            <View accessibilityLabel={`${pages.length}묶음 중 ${page + 1}번째`} style={styles.hotPlaceDots}>
-              {pages.map((_, index) => <View key={index} style={[styles.hotPlaceDot, index === page && { backgroundColor: accentTone }]} />)}
-            </View>
+          {places.length > 3 && (
+            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setShowAll((value) => !value)} style={({ pressed }) => [styles.hotPlaceMore, pressed && styles.pressedFeedback]}>
+              <Text style={[styles.hotPlaceMoreText, { color: accentTone }]}>{showAll ? '접기' : `${places.length > 4 ? `4~${places.length}` : 4}위 더 보기`}</Text>
+            </Pressable>
           )}
         </View>
   );
@@ -144,7 +147,7 @@ export function HomeActivityGuideList({
         <View accessibilityLabel={`추천 가이드. 오늘 등록된 일정이 없어서 ${showHotPlaces ? '요즘 인기 있는 놀 곳을 추천해요. 누르면 일정에 넣어요' : '오늘 날씨로 만든 가이드를 보여 드려요'}`} accessible style={styles.defaultGuideSourceRow}>
           <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>추천 가이드</Text>
-          <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>{showHotPlaces ? '리뷰 많은 순' : '일정을 넣으면 맞춤 가이드로 바뀌어요'}</Text>
+          {showHotPlaces && rainNote ? rainHint : <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>{showHotPlaces ? '리뷰 많은 순' : '일정을 넣으면 맞춤 가이드로 바뀌어요'}</Text>}
         </View>
       )}
       {showHotPlaces && hotList}
@@ -264,7 +267,7 @@ export function HomeActivityGuideList({
           >
             <DoodleIcon name="compass-outline" size={17} />
             <Text style={styles.defaultGuideSourceTitle}>추천 가이드</Text>
-            <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>{hotExpanded ? '리뷰 많은 순' : '리뷰 많은 놀 곳 보기'}</Text>
+            {hotExpanded && rainNote ? rainHint : <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>{hotExpanded ? '리뷰 많은 순' : '리뷰 많은 놀 곳 보기'}</Text>}
             <DoodleIcon name={hotExpanded ? 'chevron-up' : 'chevron-down'} size={16} />
           </Pressable>
           {hotExpanded && hotReady && hotList}
@@ -279,11 +282,8 @@ export function HomeActivityGuideList({
         <View style={styles.activityGuideAddScheduleIcon}>
           <AppActionIcon name="schedule" size={27} />
         </View>
+        {/* 아이콘 바로 옆에 글자(왼쪽 정렬) */}
         <Text style={[styles.activityGuideAddScheduleText, { color: accentTone }]}>{COPY.addEvent}</Text>
-        {/* 화살표도 아이콘과 같은 폭 칸에 넣어 글자가 줄 가운데에 오게 */}
-        <View style={[styles.activityGuideAddScheduleIcon, { alignItems: 'flex-end' }]}>
-          <DoodleIcon name="chevron-forward" size={16} />
-        </View>
       </Pressable>
       <PlaceDetail
         onAdd={() => {
@@ -297,6 +297,5 @@ export function HomeActivityGuideList({
   );
 }
 
-// 네이버 업종 '음식점>카페,디저트'의 마지막 칸만
-const placeKind = (place: NaverPlace) => place.category?.split('>').pop()?.trim() ?? '';
-const chunk = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
+// 네이버 업종 '여행,명소>해수욕장,해변'의 마지막 칸만, 쉼표는 ' · '로
+const placeKind = (place: NaverPlace) => place.category?.split('>').pop()?.trim().replace(/\s*,\s*/g, ' · ') ?? '';

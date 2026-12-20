@@ -23,22 +23,35 @@ const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|�
 const FOOD_GROUP = 1;
 const isMeal = (place: NaverPlace) => isFoodPlace(place) && !/카페|디저트|베이커리|제과/.test(place.category ?? '');
 export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null) {
-  const seen = new Set<string>();
+  const kept: T[] = [];
+  // '해운대'와 '해운대해수욕장'처럼 이름이 앞부분 같고 가까우면 같은 곳으로 봄
+  const same = (a: T, b: T) => a.label === b.label || ((a.label.startsWith(b.label) || b.label.startsWith(a.label)) && haversineKm(a.lat, a.lng, b.lat, b.lng) < 2);
   return rawLists.map((list, listIndex) => list.filter((place) => {
-    if (seen.has(place.label) || NOT_HOT.test(place.category ?? '')) return false;
+    if (kept.some((other) => same(other, place)) || NOT_HOT.test(place.category ?? '')) return false;
     if (listIndex !== FOOD_GROUP && isMeal(place)) return false;
     if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) return false;
-    seen.add(place.label);
+    kept.push(place);
     return true;
   }));
 }
 
+// 블로그 요약 한 줄 중 장소 소개가 아닌 것(장례식장 광고, '장소: … 일정 구분:' 같은 행사 안내문)은 안 보여 줌
+const NOT_REVIEW = /장례|근조|부고|조문|분양|대출|협찬|광고|[가-힣]{1,6}\s*:/;
+// 해시태그 나열('#부산여행 #감천문화마을 …')도 소개가 아니라서 뺌
+export const cleanReview = (review?: string) => (review && !NOT_REVIEW.test(review) && (review.match(/#/g)?.length ?? 0) < 2 ? review : undefined);
+
+// 지금 비가 오면 실내를 먼저(같은 쪽끼리는 리뷰 순위 그대로)
+export const rainFirstOrder = <T extends NaverPlace>(places: T[], raining: boolean) => (
+  raining ? [...places].sort((a, b) => Number(isOutsidePlace(a)) - Number(isOutsidePlace(b))) : places
+);
+
 export type HotPlaceSlot = { date: string; endTime: string; time: string };
 
 const FOOD = /음식|식당|한식|양식|중식|일식|요리|고기|구이|분식|레스토랑|뷔페|주점|술집|국밥|횟집|초밥|국수|냉면|생선회|장어|피자|김밥|닭갈비|밀면|백반|가정식/;
-const OUTSIDE = /공원|해수욕장|해변|등산|테마파크|놀이공원|유원지|수목원|둘레길|해안|전망대/;
+// 업종 마지막 칸만 봄('여행,명소>아쿠아리움'의 '명소'에 걸리지 않게)
+const OUTSIDE = /공원|해수욕장|해변|등산|테마파크|놀이공원|유원지|수목원|둘레길|해안|전망대|명소|마을|거리|관광지|광장|등대|대교|폭포|계곡|섬/;
 export const isFoodPlace = (place: NaverPlace) => FOOD.test(place.category ?? '');
-export const isOutsidePlace = (place: NaverPlace) => !isFoodPlace(place) && OUTSIDE.test(place.category ?? '');
+export const isOutsidePlace = (place: NaverPlace) => !isFoodPlace(place) && OUTSIDE.test(place.category?.split('>').pop() ?? '');
 // 주소 '부산광역시 중구 민주공원길 19' → { city: '부산', region: '중구' } (일정의 'OO 기준' 지역). 주소가 없으면 undefined.
 export function placeArea(address?: string) {
   const [city, region] = (address ?? '').split(/\s+/);

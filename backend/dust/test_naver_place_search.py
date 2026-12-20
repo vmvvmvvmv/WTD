@@ -149,6 +149,27 @@ class NaverPlaceSearchTests(TestCase):
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_image("민주공원"), "")
 
+    @patch.object(places.requests, "get")
+    def test_blog_cover_image_reads_og_image_but_skips_gif(self, get):
+        get.return_value = Mock(status_code=200, text='<meta property="og:image" content="https://blogthumb.pstatic.net/a.jpg?type=w2&amp;x=1"/>')
+        self.assertEqual(places.blog_cover_image("https://blog.naver.com/a/1"), "https://blogthumb.pstatic.net/a.jpg?type=w2&x=1")
+        self.assertEqual(get.call_args.args[0], "https://m.blog.naver.com/a/1")
+        get.return_value = Mock(status_code=200, text='<meta property="og:image" content="https://blogthumb.pstatic.net/a.GIF?type=w2"/>')
+        self.assertEqual(places.blog_cover_image("https://blog.naver.com/a/1"), "")
+        self.assertEqual(places.blog_cover_image("https://tistory.com/a/1"), "")
+        get.side_effect = RuntimeError("down")
+        self.assertEqual(places.blog_cover_image("https://blog.naver.com/a/1"), "")
+
+    @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+    @patch("dust.views.blog_cover_image", side_effect=["", "https://blogthumb.pstatic.net/c.jpg"])
+    @patch("dust.views.search_place_review", return_value={"text": "아이랑 놀기 좋아요", "link": "https://blog.naver.com/a/2", "links": ["https://blog.naver.com/a/2", "https://blog.naver.com/a/3", "https://blog.naver.com/a/4"]})
+    @patch("dust.views.search_place_image", return_value="")
+    def test_place_image_falls_back_to_blog_cover(self, image, review, cover):
+        response = self.client.get("/dust/places/naver-image/", {"name": "아쿠아플레이하우스", "query": "부산 아쿠아플레이하우스"})
+        self.assertEqual(response.json()["url"], "https://blogthumb.pstatic.net/c.jpg")
+        self.assertEqual(response.json()["reviewLink"], "https://blog.naver.com/a/2")
+        self.assertEqual(cover.call_count, 2)
+
     @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
     @patch("dust.views.search_place_review", return_value={"text": "산책하기 좋아요", "link": "https://blog.naver.com/a/1"})
     @patch("dust.views.search_place_image", return_value="https://search.pstatic.net/b.jpg")
@@ -170,7 +191,7 @@ class NaverPlaceSearchTests(TestCase):
             {"title": "조개대표", "description": "출처: 조개대표 공식 홈페이지 사진 모음입니다", "link": "https://blog.naver.com/a/5"},
             {"title": "조개 대표 다녀옴", "description": "ㅎㅎㅎ 조개구이가 &amp; 신선하고 사장님이 친절해요 ^^", "link": "https://blog.naver.com/a/3"},
         ]}))
-        self.assertEqual(places.search_place_review("부산 조개대표", name="조개대표 광안본점"), {"text": "조개구이가 & 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"})
+        self.assertEqual(places.search_place_review("부산 조개대표", name="조개대표 광안본점"), {"text": "조개구이가 & 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3", "links": ["https://blog.naver.com/a/3"]})
         self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})

@@ -24,7 +24,7 @@ import { toduLine, toduMood, toduTapLines } from '../../features/todu/toduLine';
 import { setToduSay } from '../../features/todu/toduSay';
 import { pickProps, type ToduPropName } from '../../features/todu/toduProps';
 import { COPY } from '../../constants/copy';
-import { accentTone } from '../../theme/appTheme';
+import { accentSoftTone, accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
 
 // 홈 맨 위 배너: 지표 슬라이드(미세먼지·기온 등), 시간별 예보 줄, 산책하기 좋은 시간.
@@ -121,6 +121,8 @@ export function HomeHeroBanner({
   // 날짜를 저장하지 않고 todayDateLabel을 따라가서 자정이 지나도 새 오늘이 펼쳐진다.
   const [chosenForecastDate, setSelectedForecastDate] = useState<string | null | undefined>(undefined);
   const selectedForecastDate = chosenForecastDate === undefined ? todayDateLabel : chosenForecastDate;
+  // 날짜 줄을 눌렀을 때만 시간별 줄을 그날로 넘긴다(넘기다 밑줄이 옮겨 갈 땐 줄을 다시 움직이지 않음).
+  const [hourStripJump, setHourStripJump] = useState({ date: todayDateLabel, nonce: 0 });
   const forecastDays = Array.from({ length: 4 }, (_, index) => {
     const day = addDays(new Date(`${todayDateLabel}T12:00:00`), index);
     const date = toIsoDate(day);
@@ -139,10 +141,11 @@ export function HomeHeroBanner({
   useEffect(() => {
     const open = () => {
       setSelectedForecastDate(undefined);
+      setHourStripJump((current) => ({ date: todayDateLabel, nonce: current.nonce + 1 }));
     };
     todayForecastListeners.add(open);
     return () => { todayForecastListeners.delete(open); };
-  }, []);
+  }, [todayDateLabel]);
   // 강수량 칸 한 줄: 지금부터 24시간 안에 비·눈이 언제 오거나 그치는지.
   const rainOutlook = rainOutlookText(bannerForecastItems.filter((item) => !item.isPast), now, weather ?? undefined);
   const firstDayTemperatures = forecastDays[0]?.temperatures.join(',');
@@ -184,6 +187,7 @@ export function HomeHeroBanner({
     if (loading) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 로딩 시작 때 고른 값을 비우면서 배너 투명도도 함께 맞춘다(애니메이션과 같은 때)
       setSelectedForecastDate(undefined);
+      setHourStripJump((current) => ({ date: todayDateLabel, nonce: current.nonce + 1 }));
       setRevealedSlides(new Set());
       // 배너가 다시 나타날 때 한 프레임이라도 그대로 보이지 않게 미리 투명하게 둡니다.
       if (!reduceMotion) bannerOpacity.setValue(0);
@@ -193,7 +197,7 @@ export function HomeHeroBanner({
       else Animated.timing(bannerOpacity, { duration: 300, easing: Easing.out(Easing.quad), toValue: 1, useNativeDriver: true }).start();
     }
     wasLoading.current = loading;
-  }, [bannerOpacity, loading, reduceMotion]);
+  }, [bannerOpacity, loading, reduceMotion, todayDateLabel]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (infoSlideCount < 2 || Date.now() < pauseCarouselUntil.current) return;
@@ -330,12 +334,14 @@ export function HomeHeroBanner({
                         key={day.date}
                         onPress={() => {
                           setSelectedForecastDate(expanded ? null : day.date);
+                          if (!expanded) setHourStripJump((current) => ({ date: day.date, nonce: current.nonce + 1 }));
                         }}
-                        style={[styles.homeForecastDay, expanded && styles.homeForecastDaySelected]}
+                        // 고른 날은 테마 강조색 옅은 바탕만(밑줄은 강조가 겹쳐서 뺌, 12-20 사용자 결정). 날씨 테마를 바꾸면 같이 바뀜.
+                        style={[styles.homeForecastDay, expanded && { backgroundColor: accentSoftTone }]}
                       >
                         <Text numberOfLines={1} style={[styles.homeForecastDayTitle, expanded && styles.homeHeroBannerForecastTimeCurrent]}>{day.label}</Text>
                         {day.summary
-                          ? <DayWeatherIcon main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
+                          ? <DayWeatherIcon background={expanded ? accentSoftTone : '#FFFFFF'} main={weatherIconKind(day.summary.label)} precipitation={day.precipitation} size={23} />
                           : <DoodleIcon name="time-outline" size={23} />}
                         {minimum === null || maximum === null
                           ? <Text numberOfLines={1} style={styles.homeForecastDayTemp}>{COPY.noForecastLabel}</Text>
@@ -351,16 +357,21 @@ export function HomeHeroBanner({
                   })}
                 </View>
                 {selectedForecastDate && (() => {
-                  const dayItems = bannerForecastItems
+                  // 날짜 줄에 있는 날들을 한 줄로 이어 붙인다(23시 뒤로 다음 날 0시…).
+                  // 지난 시간은 시간별 줄에서 뺍니다(오늘 최저·최고 기온 계산에는 그대로 씀).
+                  const shownDates = new Set(forecastDays.map((day) => day.date));
+                  const stripItems = bannerForecastItems
                     .map((item, index) => ({ ...item, index }))
-                    // 지난 시간은 시간별 줄에서 뺍니다(오늘 최저·최고 기온 계산에는 그대로 씀).
-                    .filter((item) => item.date === selectedForecastDate && !item.isPast);
-                  if (!dayItems.length) return <Text style={styles.homeHeroBannerForecastEmptyText}>이 날짜의 시간별 예보가 아직 없어요.</Text>;
+                    .filter((item) => shownDates.has(item.date) && !item.isPast);
+                  const dayTemperatures = forecastDays.find((day) => day.date === selectedForecastDate)?.temperatures ?? [];
+                  if (!stripItems.some((item) => item.date === selectedForecastDate)) return <Text style={styles.homeHeroBannerForecastEmptyText}>이 날짜의 시간별 예보가 아직 없어요.</Text>;
                   return (
                     <HomeForecastHourStrip
                       dayKey={selectedForecastDate}
-                      items={dayItems}
-                      startIndex={Math.max(0, dayItems.findIndex((item) => item.isCurrent))}
+                      dayRange={dayTemperatures.length ? { max: Math.round(Math.max(...dayTemperatures)), min: Math.round(Math.min(...dayTemperatures)) } : undefined}
+                      items={stripItems}
+                      jump={hourStripJump}
+                      onVisibleDateChange={setSelectedForecastDate}
                     />
                   );
                 })()}
@@ -412,13 +423,14 @@ export function HomeHeroBanner({
 
 // 날짜 칸 대표 아이콘. 대표 날씨(낮 12시 무렵)가 맑거나 흐린데 그날 비·눈이 오는 시간이 있으면
 // 대표 날씨 아이콘 오른쪽 아래에 작은 비·눈 아이콘을 겹쳐 그립니다(맑다가 잠깐 비 오는 날).
-function DayWeatherIcon({ main, precipitation, size }: { main: WeatherIconKind; precipitation: WeatherIconKind | null; size: number }) {
+// background: 작은 아이콘 뒤 동그라미 색. 칸 바탕과 같아야 동그라미가 튀지 않는다(고른 날은 강조색 바탕).
+function DayWeatherIcon({ background, main, precipitation, size }: { background: string; main: WeatherIconKind; precipitation: WeatherIconKind | null; size: number }) {
   if (!precipitation || main === 'rain' || main === 'snow' || main === 'thunder') return <WeatherIcon kind={main} size={size} />;
   const badge = Math.round(size * 0.62);
   return (
     <View style={{ height: size, width: size + badge * 0.35 }}>
       <WeatherIcon kind={main} size={size} />
-      <View style={{ alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: badge, bottom: -badge * 0.18, height: badge + 2, justifyContent: 'center', position: 'absolute', right: 0, width: badge + 2 }}>
+      <View style={{ alignItems: 'center', backgroundColor: background, borderRadius: badge, bottom: -badge * 0.18, height: badge + 2, justifyContent: 'center', position: 'absolute', right: 0, width: badge + 2 }}>
         <WeatherIcon kind={precipitation} size={badge} />
       </View>
     </View>
