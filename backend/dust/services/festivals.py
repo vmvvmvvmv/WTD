@@ -20,6 +20,7 @@ FESTIVAL_URL = "https://apis.data.go.kr/B551011/KorService2/searchFestival2"
 FESTIVAL_CACHE_SECONDS = 6 * 60 * 60
 # 바깥 API가 느리거나 멈췄을 때 추천 탭을 여는 사람마다 다시 기다리지 않게, 실패도 잠깐 기억한다.
 FAILURE_CACHE_SECONDS = 5 * 60
+FAILED = "failed"  # 캐시에 둔 실패 표시. 목록 함수는 None을 돌려줘 앱이 "행사 없음"과 "못 받음"을 가린다.
 # 전국 행사는 한 달에 100건 안팎이라 한 번에 다 받아 시·도로 거름(호출은 6시간에 한 번, 모든 사용자가 함께 씀)
 FESTIVAL_ROWS = 500
 FESTIVAL_AHEAD_DAYS = 14
@@ -104,14 +105,14 @@ def _parse_culture_xml(text, area):
 
 
 def fetch_culture_events(area, today, ahead_days=FESTIVAL_AHEAD_DAYS):
-    """그 시·도에서 오늘부터 ahead_days 안에 열려 있는 공연·전시·축제(문화정보원). 실패하면 빈 목록(실패는 5분 기억)."""
+    """그 시·도에서 오늘부터 ahead_days 안에 열려 있는 공연·전시·축제(문화정보원). 실패하면 None(실패는 5분 기억)."""
     key = _service_key()
     if not (key and area):
         return []
     cache_key = f"culture_events_v1_{area}_{today.isoformat()}"
     cached = cache.get(cache_key)
     if cached is not None:
-        return cached
+        return None if cached == FAILED else cached
     params = {"serviceKey": key, "from": today.strftime("%Y%m%d"), "to": (today + timedelta(days=ahead_days)).strftime("%Y%m%d"),
               "sido": area, "numOfrows": CULTURE_ROWS, "PageNo": 1}
     try:
@@ -120,8 +121,8 @@ def fetch_culture_events(area, today, ahead_days=FESTIVAL_AHEAD_DAYS):
         events = _parse_culture_xml(response.text, area)
     except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
         logger.warning("culture fetch failed: %s", type(exc).__name__)
-        cache.set(cache_key, [], FAILURE_CACHE_SECONDS)
-        return []
+        cache.set(cache_key, FAILED, FAILURE_CACHE_SECONDS)
+        return None
     cache.set(cache_key, events, FESTIVAL_CACHE_SECONDS)
     return events
 
@@ -149,14 +150,14 @@ def merge_events(*lists):
 
 
 def fetch_national_festivals(today):
-    """오늘 이후로 열리는(이미 시작해 진행 중인 것 포함) 전국 행사. 실패하면 빈 목록(실패는 5분 기억)."""
+    """오늘 이후로 열리는(이미 시작해 진행 중인 것 포함) 전국 행사. 실패하면 None(실패는 5분 기억)."""
     key = _service_key()
     if not key:
         return []
     cache_key = f"festivals_v2_{today.isoformat()}"
     cached = cache.get(cache_key)
     if cached is not None:
-        return cached
+        return None if cached == FAILED else cached
     params = {"serviceKey": key, "MobileOS": "ETC", "MobileApp": "WeatherTodo", "_type": "json",
               "numOfRows": FESTIVAL_ROWS, "pageNo": 1, "arrange": "C", "eventStartDate": today.strftime("%Y%m%d")}
     try:
@@ -165,8 +166,8 @@ def fetch_national_festivals(today):
         events = _parse_items(response.json())
     except Exception as exc:  # noqa: BLE001 - 바깥 API 실패는 빈 목록으로
         logger.warning("festival fetch failed: %s", type(exc).__name__)
-        cache.set(cache_key, [], FAILURE_CACHE_SECONDS)
-        return []
+        cache.set(cache_key, FAILED, FAILURE_CACHE_SECONDS)
+        return None
     cache.set(cache_key, events, FESTIVAL_CACHE_SECONDS)
     return events
 

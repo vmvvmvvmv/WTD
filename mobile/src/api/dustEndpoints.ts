@@ -151,7 +151,8 @@ export function getFestivalDetail(id: string) {
 }
 export function getFestivals(city: string) {
   // spots: 겨울(11~2월)에만 전국 스키장·눈썰매장(날짜 없는 장소라 start·end가 빈 글자)
-  return fetchOptionalJson<{ items?: FestivalItem[]; spots?: FestivalItem[] }>('/dust/festivals/', { city });
+  // unavailable: 바깥 API 실패로 비었음("행사 없음"과 구별)
+  return fetchOptionalJson<{ items?: FestivalItem[]; spots?: FestivalItem[]; unavailable?: boolean }>('/dust/festivals/', { city });
 }
 
 export type MemoEventPlace = { address?: string; label: string; lat: number; lng: number; source: string };

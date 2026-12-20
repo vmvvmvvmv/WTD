@@ -639,7 +639,7 @@ export function AppContent() {
         style={styles.screenTransitionScroll}
         contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, toduShown && activeTab !== 'recommend' && { paddingBottom: 30 + TODU_ROOM }]}
         keyboardShouldPersistTaps="handled"
-       refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={() => { emitTodu({ kind: 'refresh' }); loadCurrentDust(); }} />}
+       refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={() => { emitTodu({ kind: 'refresh' }); void loadCurrentDust().then((ok) => { if (ok === false && currentItem) setNotificationMessage('새로 불러오지 못했어요. 이전 값을 보여 주고 있어요.'); }); }} />}
       >
         {activeTab === 'home' ? (
           <View>

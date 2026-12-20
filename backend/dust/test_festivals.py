@@ -122,8 +122,8 @@ class SlowApiTests(SimpleTestCase):
         from dust.services.festivals import fetch_national_festivals
         with patch("dust.services.festivals._service_key", return_value="key"), \
                 patch("dust.services.festivals.public_api_get", side_effect=TimeoutError("slow")) as api:
-            self.assertEqual(fetch_national_festivals(date(2026, 12, 20)), [])
-            self.assertEqual(fetch_national_festivals(date(2026, 12, 20)), [])
+            self.assertIsNone(fetch_national_festivals(date(2026, 12, 20)))
+            self.assertIsNone(fetch_national_festivals(date(2026, 12, 20)))
         self.assertEqual(api.call_count, 1)
         self.assertEqual(api.call_args.kwargs["timeout"], REQUEST_TIMEOUT)
 
@@ -133,3 +133,13 @@ class SlowApiTests(SimpleTestCase):
             self.assertIsNone(fetch_event_detail("123"))
             self.assertIsNone(fetch_event_detail("123"))
         self.assertEqual(api.call_count, 1)
+
+    @patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+    def test_view_marks_unavailable_only_when_failure_left_it_empty(self):
+        with patch("dust.views.fetch_national_festivals", return_value=None), patch("dust.views.fetch_culture_events", return_value=[]), \
+                patch("dust.views.fetch_winter_spots", return_value=[]):
+            failed = self.client.get("/dust/festivals/", {"city": "부산"}).json()
+        with patch("dust.views.fetch_national_festivals", return_value=[]), patch("dust.views.fetch_culture_events", return_value=[]), \
+                patch("dust.views.fetch_winter_spots", return_value=[]):
+            empty = self.client.get("/dust/festivals/", {"city": "부산"}).json()
+        self.assertEqual((failed["unavailable"], empty["unavailable"]), (True, False))

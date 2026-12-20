@@ -356,8 +356,11 @@ def festivals(request):
     if area not in SIDO_ALIASES:
         return Response({"items": []})
     today = timezone.localdate()
-    events = merge_events(fetch_national_festivals(today), fetch_culture_events(area, today))
-    return Response({"items": attach_summaries(festivals_for_area(events, area, today)), "spots": spots_for_area(fetch_winter_spots(today), area)})
+    national, culture = fetch_national_festivals(today), fetch_culture_events(area, today)
+    items = attach_summaries(festivals_for_area(merge_events(national or [], culture or []), area, today))
+    # 바깥 API가 실패해 비었으면 앱이 "행사 없음" 대신 "못 불러왔어요·다시 시도"를 보이게 알린다.
+    unavailable = not items and (national is None or culture is None)
+    return Response({"items": items, "spots": spots_for_area(fetch_winter_spots(today), area), "unavailable": unavailable})
 
 
 @api_view(['GET'])

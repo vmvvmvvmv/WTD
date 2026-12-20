@@ -13,6 +13,9 @@ import { COPY } from '../../constants/copy';
 
 const AUTO_REFRESH_MS = 10 * 60 * 1000;
 
+// 응답이 왔지만 실패한 경우와 서버에 닿지 못한 경우를 구분해 안내합니다(개발용 오류 글을 그대로 보이지 않게).
+const loadErrorMessage = (caught: unknown) => (caught instanceof ApiHttpError ? `데이터를 불러오지 못했어요.\n${COPY.retryLater}` : `서버에 연결할 수 없어요.\n인터넷 연결을 확인해 주세요.`);
+
 // 홈·캘린더가 함께 쓰는 선택 지역의 미세먼지·날씨·예측 데이터를 불러오고 캐시합니다.
 export function useDashboardData({
   autoRefresh,
@@ -70,7 +73,7 @@ export function useDashboardData({
     setWeatherMidTermItems([]);
   };
 
-  // 당겨서 새로고침: 현재 미세먼지 값만 다시 받습니다.
+  // 당겨서 새로고침: 현재 미세먼지 값만 다시 받습니다. 실패하면 false(화면에 값이 있으면 부른 쪽이 짧게 알립니다).
   const loadCurrentDust = async () => {
     if (!selectedRegion) return;
     const region = selectedRegion;
@@ -81,8 +84,11 @@ export function useDashboardData({
       const currentData = await getCurrentDust(region);
       if (isStale()) return;
       setCurrentItem((currentData.item as CurrentDustItem | undefined) ?? null);
+      return true;
     } catch (caught) {
-      if (!isStale()) setError(caught instanceof Error ? caught.message : `날씨 정보를 불러오지 못했어요. ${COPY.retryLater}`);
+      if (isStale()) return;
+      setError(loadErrorMessage(caught));
+      return false;
     } finally {
       setIsRefreshingCurrent(false);
     }
@@ -182,8 +188,7 @@ export function useDashboardData({
       // 미세먼지가 실패해도 날씨가 왔으면 보여 줍니다.
       void weatherLoadPromise;
       if (!cachedDashboard && !isStale()) {
-        // 응답이 왔지만 실패한 경우와 서버에 닿지 못한 경우를 구분해 안내합니다.
-        setError(caught instanceof ApiHttpError ? `데이터를 불러오지 못했어요.\n${COPY.retryLater}` : `서버에 연결할 수 없어요.\n인터넷 연결을 확인해 주세요.`);
+        setError(loadErrorMessage(caught));
       }
     } finally {
       // 이전 지역 요청이 새 지역의 로딩 표시를 먼저 끄지 않도록 합니다.
