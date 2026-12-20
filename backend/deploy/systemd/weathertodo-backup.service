@@ -1,7 +1,8 @@
 [Unit]
+# 실행 권한(x)이 커밋에서 빠져도 돌게 bash로 직접 실행한다(Windows 커밋 도구가 권한을 안 남김).
 Description=Back up the WeatherToDo database
 
 [Service]
 Type=oneshot
 User=ubuntu
-ExecStart=/home/ubuntu/WTD/backend/deploy/backup_db.sh
+ExecStart=/bin/bash /home/ubuntu/WTD/backend/deploy/backup_db.sh
