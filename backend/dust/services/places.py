@@ -149,7 +149,7 @@ NAVER_IMAGE_SEARCH_URL = "https://openapi.naver.com/v1/search/image"
 # 장소가 아니라 개발·사건·행사·집회 뉴스 사진(호텔 조감도, 케이블카 반대 집회 등)이나 검색 모음 화면일 때 제목에 나오는 말. 장소 이름에 든 말이면 괜찮음.
 _NEWS_WORD = re.compile(r"호텔|리조트|아파트|분양|조감도|착공|들어선다|시신|숨진|사망|화재|사고|대회|선발|선거"
                         r"|집회|시위|기자회견|반대|반발|규탄|농성|촉구|백지화|싸움|목숨|논란|독점|환경부|고장|고립|테러|착취|혈세|엉망|검색결과")
-_GENERIC_WORD = re.compile(r"^(카페|커피|베이커리|식당)$|.점$")
+_GENERIC_WORD = re.compile(r"^(카페|커피|베이커리|식당|디저트|로스터스|로스터즈|로스터리|cafe|coffee|bakery|앤|&)+$|.점$", re.IGNORECASE)
 
 
 def _has_name(text, name, query):
@@ -158,6 +158,9 @@ def _has_name(text, name, query):
     words = name.split()
     area = query.replace(name, " ").split() if name in query else []
     core = [w for w in words if not _GENERIC_WORD.search(w) and not any(a.startswith(w) or w.startswith(a) for a in area)] or words
+    # 남은 이름이 두 글자 이하면 '덕미'에 '덕미생선구이'가 걸려서 따로 떨어진 낱말일 때만(조사는 괜찮음)
+    if len(core) == 1 and len(core[0]) <= 2:
+        return bool(re.search(rf"(?<![가-힣A-Za-z0-9]){re.escape(core[0])}(?:[은는이가을를에의도와과로]?)(?![가-힣A-Za-z0-9])", text, re.IGNORECASE))
     text = re.sub(r"\s", "", text).lower()
     return all(word.lower() in text for word in core)
 
