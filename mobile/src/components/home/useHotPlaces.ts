@@ -78,7 +78,7 @@ export function useHotThemes(area: Area, outdoor: boolean, enabled: boolean, pag
     ...theme,
     queries: theme.queries.map((query) => `${areaName} ${query}`),
     // 시·군 이름으로 찾는 곳은 모자랄 때 도 이름으로도('강원 고성군' → '강원')
-    wide: city && city !== areaName ? theme.queries.slice(0, 2).map((query) => `${city} ${query}`) : [],
+    wide: city && city !== areaName ? theme.queries.slice(0, 3).map((query) => `${city} ${query}`) : [],
   }));
   const near = nearOf(lat, lng);
   const candidatesOf = (theme: (typeof themes)[number]) => themeCandidates(theme, (query) => lists[query], near, photoOf(details, theme.night));

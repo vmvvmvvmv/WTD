@@ -31,6 +31,8 @@ if [ "$part" = weather ] || [ "$part" = all ]; then
   run send_event_weather_change_notifications
   run send_weekly_event_weather_summary
   run send_weather_warning_notifications
+  # 추천 가이드 장소(관광공사). 새벽 3시대에만 보고, 받은 지 25일이 안 됐으면 바로 끝난다. 받는 날은 몇 분 걸린다.
+  if [ "$(TZ=Asia/Seoul date +%H)" = 03 ]; then run collect_guide_places; fi
 fi
 # 바깥 API 한도 초과 오류나 평소보다 훨씬 많은 사용이 보이면 관리자에게 알림(ADMIN_EXPO_PUSH_TOKENS).
 run check_api_usage

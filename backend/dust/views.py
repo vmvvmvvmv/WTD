@@ -352,6 +352,34 @@ def naver_place_image(request):
 
 
 @api_view(['GET'])
+def guide_places(request):
+    # 홈 추천 가이드: 그 지역 20km 안의 갈 만한 곳(미리 모아 둔 표에서만 읽어 바깥 요청이 없음).
+    from dust.services.place_guide import places_near
+
+    try:
+        # 앱이 측정소 위치를 보내지만, 혹시 정확한 위치가 와도 1km 칸으로 뭉개서 쓴다.
+        lat, lng = round(float(request.GET["lat"]), 2), round(float(request.GET["lng"]), 2)
+    except (KeyError, ValueError, OverflowError):
+        return error_response(400, "지역 위치가 필요해요.")
+    if not (32 <= lat <= 40 and 123 <= lng <= 133):
+        return error_response(400, "우리나라 안의 위치만 볼 수 있어요.")
+    return Response({"places": places_near(lat, lng)})
+
+
+@api_view(['GET'])
+def guide_place_info(request):
+    from dust.services.place_guide import place_info
+
+    content_id = request.GET.get("id") or ""
+    if not re.fullmatch(r"[0-9]{1,20}", content_id):
+        return error_response(400, "장소 번호가 필요해요.")
+    info = place_info(content_id, may_fetch=lambda: _place_search_allowed(request))
+    if info is None:
+        return error_response(404, "없는 장소예요.")
+    return Response({"info": info})
+
+
+@api_view(['GET'])
 def festivals(request):
     # 추천 탭 '다가오는 행사': 관광공사 전국 행사 + 문화정보원 시·도별 공연·전시를 6시간에 한 번 받아 합침(같은 제목은 하나만).
     # 모르는 시·도는 빈 목록. kind는 축제·공연·전시.
