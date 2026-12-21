@@ -1,4 +1,5 @@
 import { API_URL, APP_TEST_TOKEN } from '../config/runtime';
+import type { GuidePlace, PlaceInfo } from '../features/dashboard/hotPlaces';
 import type { CalendarEvent } from '../types/calendar';
 import type { OutfitRecommendation, OutfitSensitivity } from '../types/outfit';
 import type { RegionState } from '../types/region';
@@ -126,13 +127,21 @@ export function getKoreaStations() {
   return fetchJson<{ items?: unknown[] }>('/dust/korea-stations/');
 }
 
-// sort: 'comment'면 리뷰 많은 순(홈 추천 가이드의 동네 핫플)
-export function searchNaverPlaces(params: { query: string; size?: number; sort?: 'comment' }) {
+export function searchNaverPlaces(params: { query: string; size?: number }) {
   return fetchOptionalJson<{ items?: unknown[] }>('/dust/places/naver-search/', {
     query: params.query,
     size: params.size,
-    sort: params.sort,
   });
+}
+
+// 홈 추천 가이드: 그 위치 20km 안의 갈 만한 곳(관광공사 사진 + 방문 순위). 측정소 위치를 보냄
+export function getGuidePlaces(lat: number, lng: number) {
+  return fetchOptionalJson<{ places?: GuidePlace[] }>('/dust/places/guide/', { lat, lng });
+}
+
+// 추천 장소의 소개·운영 시간(관광공사)
+export function getGuidePlaceInfo(id: string) {
+  return fetchOptionalJson<{ info?: PlaceInfo }>('/dust/places/guide/info/', { id });
 }
 
 // 장소 사진(네이버 이미지 검색 첫 썸네일). 없으면 url이 빈 문자열.

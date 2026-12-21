@@ -221,7 +221,6 @@ const appStyles = StyleSheet.create({
   hotPlaceRank: { fontSize: 15, fontWeight: '800' },
   hotPlaceMeta: { color: textColors.secondary, fontSize: 11, fontWeight: '500', marginTop: 4 },
   hotPlaceReview: { color: textColors.secondary, fontSize: 12, lineHeight: 17, marginTop: 4 },
-  hotPlaceTag: { fontSize: 11, fontWeight: '700' },
   hotPlaceRainNote: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 4, justifyContent: 'flex-end' },
   hotPlaceRainNoteText: { flexShrink: 1, fontSize: 11, fontWeight: '700' },
   hotPlaceMore: { alignItems: 'center', justifyContent: 'center', minHeight: 40 },
