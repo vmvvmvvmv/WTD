@@ -13,25 +13,30 @@ registerHooks({
   },
 });
 
-const { cleanReview, dailyThree, placeInfoLine, tidyInfo, hotPlaceEvent, hotThemes, interleave, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
+const { cleanReview, dailyThree, placeInfoLine, tidyInfo, hasSea, hotPlaceEvent, hotThemes, interleave, nextThemeQuery, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
 
-test('날씨에 맞는 테마: 바깥이 좋으면 바깥 테마, 비 오는 날만 비 테마', () => {
-  assert.deepEqual(hotThemes(false, true).map((theme) => theme.title), ['실내 놀거리', '레트로 감성', '전시·미술관', '야경']);
-  assert.equal(hotThemes(false, false)[0].title, '레트로 감성');
-  assert.equal(hotThemes(true, false)[0].title, '오션뷰');
-  assert.ok([...hotThemes(true, false), ...hotThemes(false, true)].every((theme) => theme.backup && theme.backup !== theme.query));
+test('날씨·지역에 맞는 테마: 실내 날은 늘 실내 놀거리부터, 바다 없는 곳엔 바다 테마 없음', () => {
+  const titles = (...args) => hotThemes(...args).map((theme) => theme.title);
+  assert.deepEqual(titles(false, true), ['실내 놀거리', '레트로 감성', '전시·미술관', '야경']);
+  assert.deepEqual(titles(true, true), ['오션뷰', '바닷가 산책', '전통·역사', '야경']);
+  assert.deepEqual(titles(true, false), ['루프탑·정원 카페', '공원 산책', '전통·역사', '야경']);
+  assert.ok([['부산', '서구'], ['인천광역시', '남동구'], ['강원', '강릉시'], ['경남', '창원시 성산구']].every((area) => hasSea(...area)));
+  assert.ok([['서울', '강남구'], ['대전', '서구'], ['경기', '수원시'], ['광주', '남구'], [undefined, undefined]].every((area) => !hasSea(...area)));
   // 날마다 검색어와 보여 줄 3곳이 바뀜
-  assert.notEqual(hotThemes(true, false, '2026-12-21')[0].query, hotThemes(true, false, '2026-12-22')[0].query);
+  assert.notEqual(hotThemes(true, true, '2026-12-21')[0].queries[0], hotThemes(true, true, '2026-12-22')[0].queries[0]);
   const five = ['a', 'b', 'c', 'd', 'e'];
   assert.equal(dailyThree(five, '2026-12-21').length, 3);
   assert.notDeepEqual(dailyThree(five, '2026-12-21'), dailyThree(five, '2026-12-22'));
   assert.deepEqual(dailyThree(['a', 'b'], '2026-12-21'), ['a', 'b']);
   // 실내 놀거리는 아이용·어른용 검색어를 같이 써서 번갈아 섞음
-  const indoorPlay = hotThemes(false, true, '2026-12-21')[0];
-  assert.ok(indoorPlay.mix && ['방탈출', '실내 클라이밍', '볼링장', '공방'].includes(indoorPlay.backup));
+  const indoorPlay = hotThemes(false, false, '2026-12-21')[0];
+  assert.ok(indoorPlay.mix && ['방탈출', '실내 클라이밍', '볼링장', '공방'].includes(indoorPlay.queries[1]));
+  // 다음 검색어: 첫 검색은 꼭, 사진 확인 중이면 기다림, 5곳 미만이면 두 번째, 3곳 미만이면 세 번째
+  const next = (done, photos, mix = false) => nextThemeQuery({ mix, queries: ['a', 'b', 'c'] }, (query) => done.includes(query), photos);
+  assert.deepEqual([next(''), next('a'), next('a', 4), next('a', 5), next('ab', 3), next('ab', 2), next('abc', 0), next('a', undefined, true)], ['a', undefined, 'b', undefined, undefined, 'c', undefined, 'b']);
   assert.deepEqual(interleave(['아1', '아2', '아3'], ['어1']), ['아1', '어1', '아2', '아3']);
 });
 
@@ -50,6 +55,13 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   assert.deepEqual(labels(hotPlaceLists([[meal, cafe, at('송도공원')]], near)), [['바다카페', '송도공원']]);
 });
 
+test('전시 테마엔 전시하는 곳만 남긴다', () => {
+  const { only } = hotThemes(false, false)[2];
+  const kind = (label, category) => ({ ...at(label), category });
+  const list = [kind('국립중앙박물관', '여행,명소>박물관'), kind('롯데월드', '여행,명소>테마파크'), kind('아이파크몰', '쇼핑,유통>쇼핑센터,할인매장'), kind('빛의 시어터', '여행,명소>관람,체험')];
+  assert.deepEqual(hotPlaceLists([list], near, only)[0].map((place) => place.label), ['국립중앙박물관', '빛의 시어터']);
+});
+
 test('이름 앞부분이 같고 가까운 곳은 하나만(멀면 다른 곳)', () => {
   const labels = (lists) => lists.map((list) => list.map((p) => p.label));
   assert.deepEqual(labels(hotPlaceLists([[at('해운대', 1), at('광안리'), at('해운대해수욕장', 1.5)]], near)), [['해운대', '광안리']]);
@@ -62,6 +74,7 @@ test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬
   assert.equal(placeInfoLine({ hours: '11:00~23:00 (마지막 주문 22:30)', menu: '달보드레 상자', rest: '연중무휴' }), '11:00~23:00 · 연중무휴 · 대표 메뉴 달보드레 상자');
   assert.equal(placeInfoLine({ hours: '상시 개방', rest: '연중무휴' }), '상시 개방 · 연중무휴');
   assert.equal(placeInfoLine({ overview: '소개만 있음' }), undefined);
+  assert.equal(placeInfoLine({ hours: '공연별로 상이함', rest: '연중무휴' }), '연중무휴');
   assert.equal(tidyInfo(aquarium.fee), '대인(14세 이상) 32,000원 · 소인(36개월~초등학생) 27,500원 ※ 무료 36개월 미만');
 });
 

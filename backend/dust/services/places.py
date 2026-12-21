@@ -167,6 +167,9 @@ def search_place_image(query, timeout=5, name=""):
     key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
     items = data.get("items") if isinstance(data, dict) else None
     for item in items if isinstance(items, list) else []:
+        # 핀터레스트 그림은 제목만 가게 이름이고 사진은 딴판일 때가 많아 건너뜀(가수·모델 사진이 나왔음)
+        if isinstance(item, dict) and "pinimg.com" in (item.get("link") or ""):
+            continue
         url = item.get("thumbnail") if isinstance(item, dict) else None
         title = re.sub(r"\s", "", _strip_html(item.get("title"))).lower() if isinstance(item, dict) else ""
         if isinstance(url, str) and url.startswith("https://") and (not key or key in title):
