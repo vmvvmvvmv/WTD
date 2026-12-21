@@ -22,7 +22,7 @@ export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onCl
     ['운영', tidyInfo(place.info?.hours) ?? ''],
     ['휴무', tidyInfo(place.info?.rest) ?? ''],
     ['요금', tidyInfo(place.info?.fee) ?? ''],
-    ['대표 메뉴', tidyInfo(place.info?.menu) ?? ''],
+    ['메뉴', tidyInfo(place.info?.menu) ?? ''],
     ['문의', tidyInfo(place.info?.tel) ?? ''],
   ].filter((row): row is [string, string] => !!row[1]);
   const links = [

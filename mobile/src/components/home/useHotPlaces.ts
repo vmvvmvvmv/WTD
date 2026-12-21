@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { getPlaceImage, searchNaverPlaces } from '../../api/dustEndpoints';
-import { type PlaceInfo, cleanReview, dailyThree, hotPlaceLists, hotThemes, interleave, placeArea } from '../../features/dashboard/hotPlaces';
+import { type PlaceInfo, cleanReview, dailyThree, hasSea, hotPlaceLists, hotThemes, interleave, nextThemeQuery, placeArea } from '../../features/dashboard/hotPlaces';
 import { parseNaverPlaceItems, type NaverPlace } from '../../features/places/naverPlaces';
 import { haversineKm } from '../../utils/geo';
 
@@ -67,38 +67,33 @@ function usePlaceDetails(areaName: string, places: NaverPlace[] | undefined) {
 
 // 추천 가이드의 테마 칩: 설정 지역이 있는 시 전체에서 테마마다 리뷰 많은 순으로 찾음.
 // 지금 보는 테마(page)부터 검색하고 사진·리뷰를 불러온 뒤, 넘길 때 바로 뜨게 나머지 테마도 하나씩 미리 찾아 둠. 사진을 못 찾은 곳은 목록에서 뺌.
-// 사진 있는 곳이 5곳이 안 되면 그 테마의 다음 검색어(backup)로 한 번 더 찾아 뒤에 붙임(날마다 다른 3곳을 고를 만큼).
+// 사진 있는 곳이 모자라면 그 테마의 다음 검색어로 더 찾아 뒤에 붙임(nextThemeQuery).
 // 칩마다 3곳만 보여 주고, 찾은 곳이 더 있으면 날마다 다른 3곳(dailyThree).
-export function useHotThemes(area: Area, outdoor: boolean, raining: boolean, enabled: boolean, page: number, today?: string): HotTheme[] {
+export function useHotThemes(area: Area, outdoor: boolean, enabled: boolean, page: number, today?: string): HotTheme[] {
   const [lists, setLists] = useState<Record<string, NaverPlace[]>>({});
   const areaName = area?.city || area?.region || '';
   const { lat, lng } = area ?? {};
-  const themes = hotThemes(outdoor, raining, today);
+  const themes = hotThemes(outdoor, hasSea(area?.city, area?.region), today);
   const current = themes[Math.min(page, themes.length - 1)];
   const key = (query: string) => `${areaName} ${query}`;
   const placesOf = (theme: (typeof themes)[number]) => {
-    const main = lists[key(theme.query)];
+    const found = theme.queries.map((query) => lists[key(query)] ?? []);
     const near = nearOf(lat, lng);
-    const more = lists[key(theme.backup)] ?? [];
-    return main ? withDistance(hotPlaceLists([theme.mix ? interleave(main, more) : [...main, ...more]], near)[0], near) : undefined;
+    return key(theme.queries[0]) in lists ? withDistance(hotPlaceLists([theme.mix ? interleave(found[0], found[1]) : found.flat()], near, theme.only)[0], near) : undefined;
   };
   // 지금 보는 테마부터, 그다음 테마들 순서
   const order = themes.map((_, index) => themes[(themes.indexOf(current) + index) % themes.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- placesOf는 lists·위치로만 바뀜
-  const allPlaces = useMemo(() => order.flatMap((theme) => placesOf(theme) ?? []), [current.title, outdoor, raining, today, lists, lat, lng, areaName]);
+  const allPlaces = useMemo(() => order.flatMap((theme) => placesOf(theme) ?? []), [current.title, outdoor, today, lists, lat, lng, areaName]);
   const details = usePlaceDetails(areaName, allPlaces);
+  const checked = (places?: HotPlace[]) => !!places && places.every((place) => place.label in details);
+  const nextQuery = (theme: (typeof themes)[number], places = placesOf(theme)) => (
+    nextThemeQuery(theme, (query) => key(query) in lists, places && checked(places) ? withPhotos(places, details).length : undefined)
+  );
   useEffect(() => {
     if (!enabled || !areaName) return undefined;
-    // 아직 할 일이 남은 첫 테마의 검색어 하나: 첫 검색, 또는 사진을 다 확인했는데 사진 있는 곳이 5곳이 안 되면 다음 검색어(테마마다 1번)
-    let query: string | undefined;
-    for (const theme of order) {
-      const places = placesOf(theme);
-      if (!places) query = theme.query;
-      // 섞는 테마(실내 놀거리)는 늘 두 번째 검색어도 찾음
-      else if (!(key(theme.backup) in lists) && (theme.mix || (places.every((place) => place.label in details)
-        && places.filter((place) => details[place.label]?.image).length < 5))) query = theme.backup;
-      if (query) break;
-    }
+    // 아직 찾을 검색어가 남은 첫 테마의 것 하나
+    const query = order.map((theme) => nextQuery(theme)).find(Boolean);
     if (!query) return undefined;
     let alive = true;
     const found = query;
@@ -106,14 +101,13 @@ export function useHotThemes(area: Area, outdoor: boolean, raining: boolean, ena
       if (alive) setLists((prev) => ({ ...prev, [key(found)]: list }));
     });
     return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- key는 areaName으로만 바뀜
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key·nextQuery는 이 값들로만 바뀜
   }, [areaName, allPlaces, details, enabled, lists]);
   if (!enabled || !areaName) return [];
   return themes.map((theme) => {
     const places = placesOf(theme);
     // 사진을 다 확인하고 다음 검색어까지 찾을지 정해져야 '다 찾음'. 그 전엔 3곳을 고르지 않음(고르는 도중 목록이 바뀌어 튀지 않게)
-    const withPhoto = withPhotos(places ?? [], details);
-    const loaded = !!places && places.every((place) => place.label in details) && (key(theme.backup) in lists || (!theme.mix && withPhoto.length >= 5));
-    return { kind: theme.title, loaded, places: loaded ? dailyThree(withPhoto, today) : [] };
+    const loaded = checked(places) && !nextQuery(theme, places);
+    return { kind: theme.title, loaded, places: loaded ? dailyThree(withPhotos(places ?? [], details), today) : [] };
   });
 }

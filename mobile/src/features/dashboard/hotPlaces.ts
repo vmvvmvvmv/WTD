@@ -5,31 +5,50 @@ import type { NaverPlace } from '../places/naverPlaces';
 
 // 일정이 없는 날 홈 '추천 가이드': 설정 동네만이 아니라 그 시 전체에서 놀 만한 곳(네이버 리뷰 많은 순)을 테마(칩)마다 보여 줍니다.
 // 바깥이 좋은 시간이 있으면 바깥 테마, 없으면(비·미세먼지) 실내 테마. title은 칩 이름, queries는 네이버 검색어들.
-// 날마다 다른 곳이 나오게 그날 검색어(query)를 돌려 쓰고, 사진 있는 곳이 모자라면 다음 검색어(backup)로 한 번 더 찾음.
-// 비가 안 오는 실내 날(미세먼지)엔 '실내 놀거리'는 뺌.
-// '오션뷰'만 찾으면 횟집, '포토존'은 사진관·광고 업체, '역사 명소'는 '부산역사점' 가게, '고택'은 펜션이 나와서 뺌(2026-12 부산 기준)
-const HOT_THEMES: Record<'indoor' | 'outdoor', { adult?: string[]; queries: string[]; title: string }[]> = {
-  indoor: [
-    // 실내 놀거리는 아이와 갈 곳(queries)과 어른끼리 갈 곳(adult)을 하루에 하나씩 같이 찾아 번갈아 섞음
-    { adult: ['방탈출', '실내 클라이밍', '볼링장', '공방'], queries: ['실내 테마파크', '키즈 체험', '아쿠아리움'], title: '실내 놀거리' },
-    { queries: ['레트로 카페', '빈티지 카페', '레트로 감성'], title: '레트로 감성' },
-    { queries: ['미술관', '박물관', '전시회'], title: '전시·미술관' },
-    { queries: ['야경 명소', '전망대', '야경 카페'], title: '야경' },
-  ],
-  outdoor: [
-    { queries: ['오션뷰 카페', '바다뷰 카페', '루프탑', '해변 카페'], title: '오션뷰' },
-    { queries: ['바다 산책', '해안 산책로', '해수욕장'], title: '바닷가 산책' },
-    { queries: ['유적지', '사찰', '문화재'], title: '전통·역사' },
-    { queries: ['야경 명소', '전망대', '야경 카페'], title: '야경' },
-  ],
-};
-export const hotThemes = (outdoor: boolean, raining: boolean, day?: string) => (outdoor ? HOT_THEMES.outdoor : HOT_THEMES.indoor.slice(raining ? 0 : 1))
-  .map(({ adult, queries, title }) => ({
-    backup: adult ? adult[dayNumber(day) % adult.length] : queries[(dayNumber(day) + 1) % queries.length],
+// 날마다 다른 곳이 나오게 검색어 순서를 돌려 쓰고, 사진 있는 곳이 모자라면 다음 검색어로 더 찾음.
+// only가 있으면 업종 끝칸이 맞는 곳만 둠('박물관' 검색에 롯데월드·쇼핑몰이 섞여 나와서).
+// '오션뷰'만 찾으면 횟집, '포토존'은 사진관·광고 업체, '역사 명소'는 '부산역사점' 가게, '고택'은 펜션이 나와서 뺌(2026-12 부산·서울·대전 기준)
+type ThemeSource = { adult?: string[]; only?: RegExp; queries: string[]; title: string };
+const INDOOR_THEMES: ThemeSource[] = [
+  // 실내 놀거리는 아이와 갈 곳(queries)과 어른끼리 갈 곳(adult)을 하루에 하나씩 같이 찾아 번갈아 섞음
+  { adult: ['방탈출', '실내 클라이밍', '볼링장', '공방'], queries: ['실내 테마파크', '키즈 체험', '아쿠아리움'], title: '실내 놀거리' },
+  { queries: ['레트로 카페', '빈티지 카페', '레트로 감성'], title: '레트로 감성' },
+  { only: /미술관|박물관|전시|갤러리|화랑|과학관|기념관|관람,체험|복합문화/, queries: ['미술관', '박물관', '전시회'], title: '전시·미술관' },
+  // 밖에 있기 안 좋은 날이라 고궁·한강 대신 안에서 보는 곳만
+  { only: /전망대|카페|디저트|베이커리/, queries: ['전망대', '야경 카페'], title: '야경' },
+];
+const SEA_THEMES: ThemeSource[] = [
+  { queries: ['오션뷰 카페', '바다뷰 카페', '루프탑', '해변 카페'], title: '오션뷰' },
+  { queries: ['바다 산책', '해안 산책로', '해수욕장'], title: '바닷가 산책' },
+];
+// 바다가 없는 지역은 오션뷰·바닷가 대신
+const INLAND_THEMES: ThemeSource[] = [
+  { only: /카페|디저트|베이커리/, queries: ['루프탑 카페', '정원 카페', '테라스 카페'], title: '루프탑·정원 카페' },
+  { only: /공원|숲|수목원|휴양림|산책|도보|광장|호수|문화거리/, queries: ['공원', '수목원', '산책로'], title: '공원 산책' },
+];
+const OUTDOOR_THEMES: ThemeSource[] = [
+  { queries: ['유적지', '사찰', '문화재'], title: '전통·역사' },
+  { queries: ['야경 명소', '전망대', '야경 카페'], title: '야경' },
+];
+// 바다가 있는 지역인지: 부산·인천·울산·제주는 전체, 도는 바다를 낀 시·군만
+const SEA_CITY = /^(부산|인천|울산|제주)/;
+const SEA_REGION = /^(안산|시흥|화성|평택|김포|고성|속초|양양|강릉|동해|삼척|당진|서산|태안|홍성|보령|서천|군산|김제|부안|고창|영광|함평|무안|목포|신안|해남|진도|완도|강진|장흥|보성|고흥|순천|여수|광양|영암|포항|경주|영덕|울진|울릉|창원|통영|사천|거제|남해|하동)(시|군|$|\s)/;
+export const hasSea = (city?: string, region?: string) => SEA_CITY.test(city ?? '') || SEA_REGION.test(region ?? '');
+const rotate = (list: string[], by: number) => list.map((_, index) => list[(by + index) % list.length]);
+export const hotThemes = (outdoor: boolean, sea: boolean, day?: string) => (outdoor ? [...(sea ? SEA_THEMES : INLAND_THEMES), ...OUTDOOR_THEMES] : INDOOR_THEMES)
+  .map(({ adult, only, queries, title }) => ({
     mix: !!adult,
-    query: queries[dayNumber(day) % queries.length],
+    only,
+    queries: adult ? [rotate(queries, dayNumber(day))[0], rotate(adult, dayNumber(day))[0]] : rotate(queries, dayNumber(day)),
     title,
   }));
+// 다음에 찾을 검색어. 첫 검색어(섞는 테마는 둘 다)는 꼭 찾고, 사진 있는 곳(photos)이 5곳이 안 되면 두 번째, 그래도 3곳이 안 되면 그다음 것까지.
+// photos가 undefined면 아직 사진 확인 중
+export const nextThemeQuery = (theme: { mix: boolean; queries: string[] }, isSearched: (query: string) => boolean, photos?: number) => {
+  const done = theme.queries.filter(isSearched).length;
+  const enough = done >= (theme.mix ? 2 : 1) && (photos === undefined || photos >= (done === 1 ? 5 : 3));
+  return enough ? undefined : theme.queries.find((query) => !isSearched(query));
+};
 // 두 목록을 하나씩 번갈아(아이·어른·아이…)
 export const interleave = <T,>(a: T[], b: T[]) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter((x): x is T => x !== undefined);
 // 칩마다 3곳만. 찾은 곳이 더 있으면 날마다 시작 자리를 밀어 다른 3곳이 나오게 함
@@ -46,13 +65,14 @@ const NOT_HOT = /아파트|주거|부동산|오피스텔|빌라|주택|마트|�
 // 받은 목록(리뷰 많은 순)을 순위 그대로 두고, 놀 곳이 아닌 곳·너무 먼 곳·앞 목록과 겹치는 곳만 뺌.
 // 식당은 뺌('공원' 검색에 횟집이 섞여 나와서). 카페·디저트는 둠. 기준 위치가 없으면 거리는 안 봄.
 const isMeal = (place: NaverPlace) => isFoodPlace(place) && !/카페|디저트|베이커리|제과/.test(place.category ?? '');
-export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null) {
+export function hotPlaceLists<T extends NaverPlace>(rawLists: T[][], near: { lat: number; lng: number } | null, only?: RegExp) {
   const kept: T[] = [];
   // '해운대'와 '해운대해수욕장'처럼 이름이 앞부분 같고 가까우면 같은 곳으로 봄
   const same = (a: T, b: T) => a.label === b.label || ((a.label.startsWith(b.label) || b.label.startsWith(a.label)) && haversineKm(a.lat, a.lng, b.lat, b.lng) < 2);
   return rawLists.map((list) => list.filter((place) => {
     if (kept.some((other) => same(other, place)) || NOT_HOT.test(place.category ?? '')) return false;
     if (isMeal(place)) return false;
+    if (only && !only.test(place.category?.split('>').pop() ?? '')) return false;
     if (near && haversineKm(near.lat, near.lng, place.lat, place.lng) > HOT_PLACE_NEAR_KM) return false;
     kept.push(place);
     return true;
@@ -69,7 +89,8 @@ export const tidyInfo = (value?: string) => value?.replace(/\]\s*-\s*/g, '] ').r
 // 목록 줄에 붙일 짧은 한 줄: 운영 시간 · 휴무 · 입장료(첫 금액) 또는 대표 메뉴. 쓸 게 없으면 undefined
 export const placeInfoLine = (info?: PlaceInfo) => {
   if (!info) return undefined;
-  const hours = info.hours?.match(/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/)?.[0].replace(/\s/g, '') ?? (info.hours && info.hours.length <= 8 ? info.hours : undefined);
+  // 시각이 없으면 '상시 개방'·'24시간'만('공연별로 상이함' 같은 글은 뺌)
+  const hours = info.hours?.match(/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/)?.[0].replace(/\s/g, '') ?? info.hours?.match(/상시\s?개방|24시간/)?.[0];
   const rest = info.rest && info.rest.length <= 8 ? info.rest : undefined;
   const fee = info.fee?.match(/[\d,]+\s*원/)?.[0].replace(/\s/g, '') ?? (/무료/.test(info.fee ?? '') ? '무료' : undefined);
   const parts = [hours, rest, info.menu ? `대표 메뉴 ${info.menu.split(/[,/]/)[0].trim()}` : fee && (fee === '무료' ? '입장 무료' : `입장료 ${fee}~`)].filter(Boolean);

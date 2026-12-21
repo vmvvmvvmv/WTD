@@ -155,6 +155,12 @@ class NaverPlaceSearchTests(TestCase):
             {"title": "무무 로고", "link": "https://ldb/Logo_main.png", "thumbnail": "https://x/logo2.jpg"},
         ]}))
         self.assertEqual(places.search_place_image("부산 무무", name="무무"), "")
+        # 핀터레스트 그림은 건너뛰고 다음 사진
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "프릳츠 커피", "link": "https://i.pinimg.com/474x/a.jpg", "thumbnail": "https://x/pin.jpg"},
+            {"title": "프릳츠 도화점", "link": "http://imgnews.naver.net/b.jpg", "thumbnail": "https://x/shop.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("서울 프릳츠 도화점", name="프릳츠 도화점"), "https://x/shop.jpg")
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_image("민주공원"), "")
 

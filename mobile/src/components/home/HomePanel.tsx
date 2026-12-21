@@ -237,7 +237,7 @@ export function HomePanel({
   // 지금 비가 오면 산책 좋은 시간이 있어도 실내 종류로 찾음('야경 명소'에 카페만 실내로 걸리던 문제)
   // 테마 칩(지금 보는 테마만 검색). 칩을 누르거나 목록을 옆으로 넘기면 바뀜
   const [themePage, setThemePage] = useState(0);
-  const hotRows = useHotThemes(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow && !rainNote, !!rainNote, activityGuideRows.length === 0 || hotExpanded, themePage, todayDateLabel);
+  const hotRows = useHotThemes(outfitFallbackLocation && { ...outfitFallbackLocation, ...hotPlaceCenter }, !!bestOutingWindow && !rainNote, activityGuideRows.length === 0 || hotExpanded, themePage, todayDateLabel);
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();

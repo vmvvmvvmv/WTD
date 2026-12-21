@@ -61,7 +61,7 @@ export function HomeRegionSearchPanel({
     <View style={{ backgroundColor: themeColor }}>
     <Animated.View style={[styles.homeRegionSearchPanel, { opacity: panelAnimation.opacity, transform: [{ translateY: panelAnimation.translateY }] }]}>
       <View style={[styles.homeRegionSearchTop, { backgroundColor: themeColor }]}>
-        <Text style={[styles.favoritePickerTitle, { color: ink.sub }]}>지역 검색</Text>
+        <Text style={[styles.favoritePickerTitle, { color: ink.sub, marginTop: 8 }]}>지역 검색</Text>
         <View style={styles.homeRegionSearchTopRow}>
           <View style={styles.homeRegionSearchInputRow}>
             <TextInput
