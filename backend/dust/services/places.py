@@ -144,8 +144,23 @@ NAVER_IMAGE_SEARCH_URL = "https://openapi.naver.com/v1/search/image"
 
 
 # 홈 추천 가이드의 장소 사진: 네이버 이미지 검색에서 https 썸네일을 준다. 없거나 실패하면 빈 문자열.
-# name을 주면 사진 제목에 그 이름(첫 낱말, 띄어쓰기 무시)이 든 것만 쓴다 — 첫 결과가 다른 가게 사진인 일이 잦아서.
+# name을 주면 사진 제목에 그 이름이 든 것만 쓴다(_has_name) — 첫 결과가 다른 가게 사진인 일이 잦아서.
 # 가게가 올린 로고 그림('_로고_갈.jpeg')은 가게 사진이 아님. 그 뒤 사진은 다른 것(가수 사진 등)이 걸려서, 로고가 나오면 사진 없음으로 봄. 파일 이름은 utf-8 또는 euc-kr로 인코딩돼 있음.
+# 장소가 아니라 개발·사건·행사 뉴스 사진(호텔 조감도 등)일 때 제목에 나오는 말. 장소 이름에 든 말이면 괜찮음.
+_NEWS_WORD = re.compile(r"호텔|리조트|아파트|분양|조감도|착공|들어선다|시신|숨진|사망|화재|사고|대회|선발|선거")
+_GENERIC_WORD = re.compile(r"^(카페|커피|베이커리|식당)$|.점$")
+
+
+def _has_name(text, name, query):
+    """글에 장소 이름의 낱말이 모두 들어 있는지(띄어쓰기 무시). 첫 낱말만 보면 '스위밍 터틀'에 '오픈워터스위밍' 대회가 걸린다.
+    '카페'·'광안본점' 같은 말과 검색어에 이미 있는 지역 이름은 빼고 본다."""
+    words = name.split()
+    area = query.replace(name, " ").split() if name in query else []
+    core = [w for w in words if not _GENERIC_WORD.search(w) and not any(a.startswith(w) or w.startswith(a) for a in area)] or words
+    text = re.sub(r"\s", "", text).lower()
+    return all(word.lower() in text for word in core)
+
+
 _LOGO = re.compile(r"로고|logo", re.IGNORECASE)
 
 
@@ -164,15 +179,16 @@ def search_place_image(query, timeout=5, name=""):
     except Exception:
         logger.exception("Naver image search request failed")
         return ""
-    key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
     items = data.get("items") if isinstance(data, dict) else None
     for item in items if isinstance(items, list) else []:
         # 핀터레스트 그림은 제목만 가게 이름이고 사진은 딴판일 때가 많아 건너뜀(가수·모델 사진이 나왔음)
         if isinstance(item, dict) and "pinimg.com" in (item.get("link") or ""):
             continue
         url = item.get("thumbnail") if isinstance(item, dict) else None
-        title = re.sub(r"\s", "", _strip_html(item.get("title"))).lower() if isinstance(item, dict) else ""
-        if isinstance(url, str) and url.startswith("https://") and (not key or key in title):
+        title = _strip_html(item.get("title")) if isinstance(item, dict) else ""
+        if name and any(word not in name for word in _NEWS_WORD.findall(title)):
+            continue
+        if isinstance(url, str) and url.startswith("https://") and _has_name(title, name, query):
             return "" if _is_logo(item.get("link")) else url
     return ""
 
@@ -258,7 +274,7 @@ _ADDRESS_LIKE = re.compile(r"\d+\s*(번길|길|로)\s*\d|\d+\s*층|^(출처|주�
 _CHAT_NOISE = re.compile(r"[ㄱ-ㅎㅏ-ㅣ]{2,}|\^\^+|;;+")
 
 
-# 홈 추천 가이드의 리뷰 한 줄: 네이버 블로그 검색에서 그 장소 이름(첫 낱말)이 제목이나 요약에 든 첫 글의 요약.
+# 홈 추천 가이드의 리뷰 한 줄: 네이버 블로그 검색에서 화면에 보일 요약에 그 장소 이름이 든 첫 글의 요약(제목에만 있으면 근처 다른 가게 글일 때가 많음).
 # 실제 방문 후기라는 보장은 없음. 없거나 실패하면 빈 값.
 def search_place_review(query, timeout=5, name=""):
     empty = {"text": "", "link": ""}
@@ -271,7 +287,6 @@ def search_place_review(query, timeout=5, name=""):
     except Exception:
         logger.exception("Naver blog search request failed")
         return empty
-    key = re.sub(r"\s", "", (name.split() or [""])[0]).lower()
     items = data.get("items") if isinstance(data, dict) else None
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
@@ -281,6 +296,7 @@ def search_place_review(query, timeout=5, name=""):
         link = item.get("link") if isinstance(item.get("link"), str) else ""
         if len(text) < 10 or not link.startswith("https://") or _SPONSORED.search(text + title) or _ADDRESS_LIKE.search(text[:40]):
             continue
-        if not key or key in re.sub(r"\s", "", title + text).lower():
+        # 끝에 여행 코스로 이름만 스치는 글은 다른 곳 이야기라 앞부분에서만 찾음
+        if _has_name(text[:60], name, query):
             return {"text": text[:90], "link": link}
     return empty

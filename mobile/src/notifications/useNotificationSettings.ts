@@ -7,6 +7,7 @@ import { askExactAlarmIfNeeded } from './exactAlarm';
 import { requestDustPushToken, requestNotificationPermission } from './expoPush';
 import { saveNotificationSettings, saveNotificationToken } from '../storage/appStorage';
 import type { CalendarEvent } from '../types/calendar';
+import { regionName } from '../features/region/regionUtils';
 import type { RegionState } from '../types/region';
 import type { NotificationSettings } from '../types/settings';
 
@@ -42,7 +43,7 @@ export function useNotificationSettings(
 
   const setFixedRegion = (region: RegionState | null) => {
     setSettings((current) => ({ ...current, fixedRegion: region }));
-    notify(region ? `알림 지역을 ${region.city} ${region.region}(으)로 고정했어요.` : '알림 지역이 현재 위치를 따라가요.');
+    notify(region ? `알림 지역을 ${region.city} ${regionName(region)}(으)로 고정했어요.` : '알림 지역이 현재 위치를 따라가요.');
   };
 
   const hydrate = (storedSettings: NotificationSettings, storedToken: string | null) => {

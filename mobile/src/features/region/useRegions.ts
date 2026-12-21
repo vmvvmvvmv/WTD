@@ -5,8 +5,9 @@ import { DEFAULT_CITY, DEFAULT_REGION, DEFAULT_REGION_STATE } from '../../consta
 import { saveFavoriteRegions, saveGpsRegion, saveSelectedRegion } from '../../storage/appStorage';
 import type { StationDustItem } from '../../types/dust';
 import type { RegionState } from '../../types/region';
-import { isSameRegion } from './regionUtils';
+import { isSameRegion, regionName } from './regionUtils';
 import { normalizeLatLng } from '../../utils/geo';
+import { stationRegionName } from './regionPlaceSearch';
 import { nearestStation } from '../stations/stationUtils';
 
 const MAX_FAVORITES = 15;
@@ -41,7 +42,7 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
   const removeFavorite = (region: RegionState) => {
     if (!favoriteRegions.some((item) => isSameRegion(item, region))) return;
     setFavoriteRegions(favoriteRegions.filter((item) => !isSameRegion(item, region)));
-    notify(`${region.city} ${region.region} 즐겨찾기에서 삭제했어요.`);
+    notify(`${region.city} ${regionName(region)} 즐겨찾기에서 삭제했어요.`);
   };
 
   const toggleFavorite = (region: RegionState) => {
@@ -50,7 +51,7 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       return;
     }
     setFavoriteRegions([region, ...favoriteRegions].slice(0, MAX_FAVORITES));
-    notify(`${region.city} ${region.region} 즐겨찾기에 추가했어요.`);
+    notify(`${region.city} ${regionName(region)} 즐겨찾기에 추가했어요.`);
   };
 
   // 현재 GPS 좌표와 가장 가까운 측정소의 지역을 찾습니다. 찾으면 GPS 지역으로 저장하고 돌려줍니다.
@@ -114,10 +115,11 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       const region = {
         city: nearest.station.sido || DEFAULT_CITY,
         label: nearest.station.name,
+        name: stationRegionName(nearest.station),
         region: nearest.station.city || nearest.station.name || DEFAULT_REGION,
       };
       // 같은 지역이면 그대로 둬서 알림 기기 등록이 다시 돌지 않게 한다.
-      setGpsRegion((previous) => (previous && isSameRegion(previous, region) ? previous : region));
+      setGpsRegion((previous) => (previous && isSameRegion(previous, region) && previous.name === region.name ? previous : region));
       return region;
     } catch (caught) {
       setLocationMessage(caught instanceof Error ? caught.message : '현재 위치를 못 찾았어요.\n위치 권한과 위치 서비스를 확인해 주세요.');

@@ -12,7 +12,7 @@ import type { RegionState } from '../../types/region';
 import type { RegionSearchResult } from '../../features/region/regionPlaceSearch';
 import type { StationDustItem } from '../../types/dust';
 import type { NotificationSettings } from '../../types/settings';
-import { isSameRegion } from '../../features/region/regionUtils';
+import { isSameRegion, regionName } from '../../features/region/regionUtils';
 import { CALENDAR_DEFAULT_LEAD_OPTIONS, calendarDefaultLead, setCalendarDefaultLead } from '../../features/calendar/calendarDefaultLead';
 import { NotificationToggleRow } from '../shared/DustWidgets';
 import { AppActionIcon } from '../shared/AppActionIcon';
@@ -56,7 +56,7 @@ export function RegionPanel({
     isSearching: boolean;
     keywords: string[];
     onChangeText: (text: string) => void;
-    regionOf: (station: StationDustItem) => RegionState | null;
+    regionOf: (station: StationDustItem, name?: string) => RegionState | null;
     results: RegionSearchResult[];
     text: string;
   };
@@ -104,7 +104,7 @@ export function RegionPanel({
       <View style={styles.settingsHero}>
         <View style={styles.settingsHeroTextGroup}>
           <Text style={styles.settingsHeroMeta}>현재 기준 지역</Text>
-          <Text style={styles.settingsHeroTitle}>{selectedRegion.city} {selectedRegion.region}</Text>
+          <Text style={styles.settingsHeroTitle}>{selectedRegion.city} {regionName(selectedRegion)}</Text>
         </View>
         <Pressable disabled={isLocating} onPress={onUseCurrentLocation} style={({ pressed }) => [styles.locationButton, pressed && styles.pressedFeedback]}>
           {isLocating ? (
@@ -219,7 +219,7 @@ export function RegionPanel({
         </View>
         {/* 다른 설정 줄과 같은 모양으로 두어 누를 수 있는 곳임을 보이게 한다. 누르면 아래에 고르는 줄이 펼쳐진다. */}
         <Pressable
-          accessibilityLabel={`알림 지역 ${notificationRegion.city} ${notificationRegion.region}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
+          accessibilityLabel={`알림 지역 ${notificationRegion.city} ${regionName(notificationRegion)}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
           accessibilityRole="button"
           accessibilityState={{ expanded: isPickingNotificationRegion }}
           onPress={() => setIsPickingNotificationRegion((open) => !open)}
@@ -231,7 +231,7 @@ export function RegionPanel({
               {fixedNotificationRegion ? '이 지역으로 고정했어요' : '앱을 켠 곳(현재 위치)을 따라가요'}
             </Text>
           </View>
-          <Text numberOfLines={1} style={[styles.notificationLabel, { color: accentTone, flexShrink: 1 }]}>{notificationRegion.city} {notificationRegion.region}</Text>
+          <Text numberOfLines={1} style={[styles.notificationLabel, { color: accentTone, flexShrink: 1 }]}>{notificationRegion.city} {regionName(notificationRegion)}</Text>
           <View style={{ transform: [{ rotate: isPickingNotificationRegion ? '90deg' : '0deg' }] }}>
             <DoodleIcon name="chevron-forward" size={17} />
           </View>
@@ -267,7 +267,7 @@ export function RegionPanel({
                 )
               ) : (
                 notificationRegionSearch.results.map((result) => {
-                  const region = notificationRegionSearch.regionOf(result.station);
+                  const region = notificationRegionSearch.regionOf(result.station, result.regionName);
                   if (!region) return null;
                   return (
                     <Pressable
@@ -277,7 +277,7 @@ export function RegionPanel({
                       style={({ pressed }) => [styles.notificationRegionChoice, pressed && styles.pressedFeedback]}
                     >
                       <View style={styles.notificationRegionChoiceText}>
-                        <Text style={styles.notificationRegionChoiceLabel}>{region.city} {region.region}</Text>
+                        <Text style={styles.notificationRegionChoiceLabel}>{region.city} {regionName(region)}</Text>
                         <Text numberOfLines={1} style={styles.notificationRegionChoiceHint}>
                           <HighlightedText query={notificationRegionSearch.text} text={result.title} /> 근처 · 이 지역으로 고정해요
                         </Text>
@@ -298,12 +298,12 @@ export function RegionPanel({
                 >
                   <View style={styles.notificationRegionChoiceText}>
                     <Text style={[styles.notificationRegionChoiceLabel, isChosen && { color: accentTone }]}>
-                      {region ? `${region.city} ${region.region}` : '현재 위치 따라가기'}
+                      {region ? `${region.city} ${regionName(region)}` : '현재 위치 따라가기'}
                     </Text>
                     <Text style={styles.notificationRegionChoiceHint}>
                       {region
                         ? '이 지역으로 고정해요.\n다른 곳에서 앱을 켜도 바뀌지 않아요.'
-                        : `앱을 켠 곳을 알림 지역으로 써요${followRegion ? ` (지금 ${followRegion.region})` : ''}.`}
+                        : `앱을 켠 곳을 알림 지역으로 써요${followRegion ? ` (지금 ${regionName(followRegion)})` : ''}.`}
                     </Text>
                   </View>
                   {isChosen && <DoodleIcon name="checkmark" size={20} />}
@@ -395,11 +395,11 @@ export function RegionPanel({
                     <View style={styles.favoriteSelectArea}>
                       <View style={styles.settingsFavoriteTitleRow}>
                         {selected && <View style={[styles.settingsFavoriteActiveDot, { backgroundColor: accentTone }]} />}
-                        <Text style={[styles.favoriteTitle, selected && { color: accentTone }]}>{region.city} {region.region}</Text>
+                        <Text style={[styles.favoriteTitle, selected && { color: accentTone }]}>{region.city} {regionName(region)}</Text>
                       </View>
                       <Text style={styles.favoriteMeta}>{region.label ? `${region.label} ${'측정소 기준'}` : '저장된 지역'}</Text>
                     </View>
-                    <Pressable accessibilityLabel={`${region.city} ${region.region} 즐겨찾기 삭제`} onPress={() => onRemoveFavorite(region)} style={({ pressed }) => [styles.settingsFavoriteRemoveButton, pressed && styles.pressedFeedback]}>
+                    <Pressable accessibilityLabel={`${region.city} ${regionName(region)} 즐겨찾기 삭제`} onPress={() => onRemoveFavorite(region)} style={({ pressed }) => [styles.settingsFavoriteRemoveButton, pressed && styles.pressedFeedback]}>
                       <AppActionIcon name="delete" size={21} />
                     </Pressable>
                   </View>

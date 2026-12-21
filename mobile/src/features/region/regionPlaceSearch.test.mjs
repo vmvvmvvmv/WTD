@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { addrDistricts, formatDistanceKm, placesWithNearestStation, regionKeywordSuggestions, regionPhraseStation, stationResults } = await import('./regionPlaceSearch.ts');
+const { addrDistricts, districtResults, formatDistanceKm, placesWithNearestStation, regionKeywordSuggestions, regionPhraseStation, stationRegionName, stationResults } = await import('./regionPlaceSearch.ts');
 const { nearestStation, stationForRegion } = await import('../stations/stationUtils.ts');
 const { localAreaNames, mergePlaces, needsLocalSearch, sortByDistanceFrom } = await import('../places/naverPlaces.ts');
 
@@ -152,4 +152,48 @@ test('추천 검색어 모양의 검색어는 그 지역 측정소를 찾는다'
   assert.equal(regionPhraseStation([jeonpo, daesin], '대신동'), undefined);
   const jwa = { addr: '부산광역시 해운대구 좌동순환로 46', name: '좌동', sido: '부산' };
   assert.equal(regionPhraseStation([daesin, jwa], '부산 해운대구'), jwa);
+});
+
+test('시·군 이름을 치면 군청이 아니라 그 지역이 나오고, 같은 이름은 시·도마다 나온다', () => {
+  const dmz = { addr: '강원특별자치도 고성군 수동면 신탄리', lat: 38.39, lng: 128.25, name: '인제(DMZ)', sido: '강원' };
+  const ganseong = { addr: '강원특별자치도 고성군 간성읍 흘리', lat: 38.285, lng: 128.39, name: '간성읍', sido: '강원' };
+  const sangri = { addr: '강원특별자치도 고성군 간성읍 수성로 160', lat: 38.3807, lng: 128.4635, name: '상리', sido: '강원' };
+  const goseong = { addr: '경남 고성군 고성읍 중앙로 35', lat: 34.97, lng: 128.32, name: '고성읍', sido: '경남' };
+  const all = [dmz, ganseong, sangri, goseong];
+  const office = { address: '강원특별자치도 고성군 간성읍 고성중앙길 9', label: '고성군청', lat: 38.38, lng: 128.468 };
+  const show = (query, places, near) => districtResults(all, query, places, near).map((item) => [item.title, item.regionName, item.station.name]);
+  assert.deepEqual(show('고성군', [office]), [['강원 고성군', '고성군 상리', '상리'], ['경남 고성군', '고성군 고성읍', '고성읍']]);
+  assert.deepEqual(show('고성', [office], { lat: 35.1, lng: 129 }).map(([title]) => title), ['경남 고성군', '강원 고성군']); // 부산에서는 경남 먼저
+  assert.deepEqual(show('강원도 고성군', [office]), [['강원 고성군', '고성군 상리', '상리']]);
+  assert.deepEqual(show('경상남도 고성', []), [['경남 고성군', '고성군 고성읍', '고성읍']]);
+  assert.notEqual(show('강원 고성군', [])[0][2], '인제(DMZ)'); // 검색이 안 돼도 휴전선 측정소는 피함
+  assert.deepEqual(show('상리', []), []);
+  // 군청을 고르면 군청 주소의 읍까지
+  assert.equal(placesWithNearestStation([office], all)[0].regionName, '고성군 간성읍');
+  assert.equal(placesWithNearestStation([{ address: '부산 서구 대신동', label: '구덕운동장', lat: 35.1157, lng: 129.0176 }], [daesin])[0].regionName, undefined);
+});
+
+test('시·도 칸이 주소와 다른 측정소는 지역 이름 결과에서 뺀다', () => {
+  const port = { addr: '부산광역시 강서구 성북동', lat: 35.07, lng: 128.8, name: '부산항', sido: '경남' };
+  const boseong = (sido) => ({ addr: '전남광주통합특별시 보성군 보성읍', lat: 34.77, lng: 127.08, name: '보성읍', sido });
+  const gwangju = { addr: '경기도 광주시 경안동', lat: 37.41, lng: 127.26, name: '경안동', sido: '경기' };
+  assert.deepEqual(districtResults([port], '강서구'), []);
+  assert.deepEqual(districtResults([boseong('광주'), boseong('전남')], '보성군').map((item) => item.title), ['전남 보성군']);
+  assert.deepEqual(districtResults([gwangju, boseong('광주')], '광주'), []); // '광주'는 광주광역시
+  assert.deepEqual(districtResults([gwangju, boseong('광주')], '경기 광주시').map((item) => item.title), ['경기 광주시']);
+});
+
+test('위쪽 지역 이름은 시·군·구와 동·읍·면·리까지', () => {
+  const name = (sido, station, addr, placeAddr) => stationRegionName({ addr, name: station, sido, city: sido === '서울' ? station : undefined }, placeAddr);
+  assert.equal(name('강원', '상리', '강원특별자치도 고성군 간성읍 수성로 160'), '고성군 상리');
+  assert.equal(name('강원', '동해항', '강원특별자치도 동해시 대동로 210 (송정동)'), '동해시 송정동');
+  assert.equal(name('강원', '남양동1', '강원특별자치도 삼척시 남양길 11(남양동 331-9) 남양동주민센터'), '삼척시 남양동');
+  assert.equal(name('충남', '외연도', '충남 보령시 오천면 외연도리 산64'), '보령시 외연도리');
+  assert.equal(name('경기', '가평', '경기도 가평군 가평읍 석봉로 181 가평군청 의회동'), '가평군 가평읍');
+  assert.equal(name('서울', '강남구', '서울특별시 강남구 학동로 426 (삼성동) 강남구청 별관 1동'), '강남구 삼성동');
+  assert.equal(name('강원', '중앙로', '강원특별자치도 춘천시 중앙로길 135(중앙로 3가 67-1)'), '춘천시 중앙로3가'); // 주소에 동이 없는 측정소
+  assert.equal(name('서울', '성동구', '서울 성동구 뚝섬로3길 18 성수1가1동주민센터'), '성동구 성수1가1동');
+  assert.equal(name('부산', '대신동', '부산 서구 대신로 150'), undefined); // '부산 대신동' 그대로
+  assert.equal(name('강원', '옥천동', '강원특별자치도 강릉시 옥천로 1', '강원특별자치도 강릉시 강문동 산1'), '강릉시 강문동'); // 고른 장소의 동
+  assert.equal(name('경남', '내일동', '경남 밀양시 내일로 1', '경상북도 청도군 청도읍 1'), '밀양시 내일동'); // 다른 시·도 장소
 });

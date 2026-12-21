@@ -9,7 +9,7 @@ import type { CurrentDustItem } from '../../types/dust';
 import type { RegionState } from '../../types/region';
 import type { WeatherState } from '../../types/weather';
 import { formatCurrentBasis } from '../../features/dashboard/currentBasis';
-import { isSameRegion } from '../../features/region/regionUtils';
+import { isSameRegion, regionName } from '../../features/region/regionUtils';
 import { openTodayForecast } from './HomeHeroBanner';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
@@ -87,7 +87,7 @@ export function HomeHeader({
       const step = gesture.dx < 0 ? 1 : -1;
       const next = regions[((index < 0 ? 0 : index + step) + regions.length) % regions.length];
       Haptics.selectionAsync().catch(() => {});
-      apply(next, `${next.city} ${next.region} 기준으로 바꿨어요.`);
+      apply(next, `${next.city} ${regionName(next)} 기준으로 바꿨어요.`);
     },
   }))[0];
   return (
@@ -104,7 +104,7 @@ export function HomeHeader({
           style={({ pressed }) => [styles.homeTitleButton, pressed && styles.pressedFeedback]}
         >
           <View style={styles.homeTitleInline}>
-            <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact, ON_THEME.text]}>{selectedRegion.city} {selectedRegion.region}</Text>
+            <Text numberOfLines={1} style={[styles.title, styles.homeRegionTitle, isCompactHeader && styles.homeRegionTitleCompact, ON_THEME.text]}>{selectedRegion.city} {regionName(selectedRegion)}</Text>
             {/* 누르면 지역 검색·지역 바꾸기라서 + */}
             <DoodleIcon color={ink.main} name="add" noSpark size={22} style={styles.homeTitleChevron} />
           </View>
@@ -167,16 +167,16 @@ export function HomeHeader({
               const selected = isSameRegion(gpsRegion, selectedRegion);
               return (
                 <Pressable
-                  accessibilityLabel={`현재 지역 ${gpsRegion.city} ${gpsRegion.region}${selected ? ', 보는 중' : ''}`}
+                  accessibilityLabel={`현재 지역 ${gpsRegion.city} ${regionName(gpsRegion)}${selected ? ', 보는 중' : ''}`}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   disabled={selected}
-                  onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${gpsRegion.region} 기준으로 돌아왔어요.`)}
+                  onPress={() => onApplyRegion(gpsRegion, `${gpsRegion.city} ${regionName(gpsRegion)} 기준으로 돌아왔어요.`)}
                   style={({ pressed }) => [styles.favoritePickerRow, pressed && styles.pressedFeedback]}
                 >
                   <View style={styles.favoritePickerIconBox}><AppActionIcon name="location" size={22} /></View>
                   <Text numberOfLines={1} style={styles.favoritePickerName}>
-                    <Text style={selected && { color: accentTone }}>{gpsRegion.region}</Text>
+                    <Text style={selected && { color: accentTone }}>{regionName(gpsRegion)}</Text>
                     <Text style={styles.favoritePickerCity}>{`  ${gpsRegion.city}`}</Text>
                   </Text>
                   {selected ? (
@@ -192,21 +192,21 @@ export function HomeHeader({
               return (
                 <View key={`${region.city}-${region.region}`} style={styles.favoritePickerRow}>
                   <Pressable
-                    accessibilityLabel={`${region.city} ${region.region}${selected ? ', 보는 중' : ''}`}
+                    accessibilityLabel={`${region.city} ${regionName(region)}${selected ? ', 보는 중' : ''}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => onApplyRegion(region, `${region.city} ${region.region} 기준으로 바꿨어요.`)}
+                    onPress={() => onApplyRegion(region, `${region.city} ${regionName(region)} 기준으로 바꿨어요.`)}
                     style={({ pressed }) => [styles.favoritePickerSelectArea, pressed && styles.pressedFeedback]}
                   >
                     <DoodleIcon name="star" size={17} style={styles.favoritePickerIcon} />
                     <Text numberOfLines={1} style={styles.favoritePickerName}>
-                      <Text style={selected && { color: accentTone }}>{region.region}</Text>
+                      <Text style={selected && { color: accentTone }}>{regionName(region)}</Text>
                       <Text style={styles.favoritePickerCity}>{`  ${region.city}`}</Text>
                     </Text>
                     {selected && <Text style={[styles.favoritePickerStatus, { color: accentTone }]}>✓ 보는 중</Text>}
                   </Pressable>
                   <Pressable
-                    accessibilityLabel={`${region.city} ${region.region} 즐겨찾기 삭제`}
+                    accessibilityLabel={`${region.city} ${regionName(region)} 즐겨찾기 삭제`}
                     hitSlop={8}
                     onPress={() => onRemoveFavorite(region)}
                     style={({ pressed }) => [styles.favoritePickerRemoveButton, pressed && styles.pressedFeedback]}

@@ -11,7 +11,7 @@ import { useRegionTransition } from '../components/home/useRegionTransition';
 import { FullMapScreen } from '../components/map/FullMapScreen';
 import { useMapSearch } from '../components/map/useMapSearch';
 import { normalizeLatLng } from '../utils/geo';
-import { addrDistricts, type RegionSearchResult } from '../features/region/regionPlaceSearch';
+import { addrDistricts, stationRegionName, type RegionSearchResult } from '../features/region/regionPlaceSearch';
 import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
@@ -44,7 +44,7 @@ import type { StationDustItem } from '../types/dust';
 import type { TabKey } from '../types/navigation';
 import type { OutfitSettings } from '../types/outfit';
 import type { RegionState } from '../types/region';
-import { isSameRegion } from '../features/region/regionUtils';
+import { isSameRegion, regionName } from '../features/region/regionUtils';
 import { toNumber } from '../utils/format';
 import { useTodayLabel } from '../utils/useTodayLabel';
 import { toIsoDate } from '../utils/date';
@@ -276,6 +276,8 @@ export function AppContent() {
       regionNoticeTimer.current = setTimeout(() => setLocationMessage((current) => (current === message ? '' : current)), REGION_NOTICE_MS);
     }
     if (selectedRegion && isSameRegion(region, selectedRegion)) {
+      // 같은 측정소를 다른 이름으로 고름('상리' → '고성군'): 자료는 그대로, 보이는 이름만 바꾼다.
+      if (region.name !== selectedRegion.name) setSelectedRegion(region);
       if (!currentItem || !prediction || pastItems.length === 0) {
         regionTransition.start();
         void loadDashboard();
@@ -294,7 +296,7 @@ export function AppContent() {
   // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
   const applyNearestGpsRegion = async (fresh = false) => {
     const region = await locateNearestRegion({ ensureMapStations, fresh });
-    if (region) applyRegion(region, `${region.city} ${region.region} 기준으로 바꿨어요.`);
+    if (region) applyRegion(region, `${region.city} ${regionName(region)} 기준으로 바꿨어요.`);
   };
   // 시작 화면의 버튼: 첫 실행이면 미뤄 둔 위치 확인을 먼저 끝내고(권한 창이 다음 화면과 겹치지 않게) 다음으로 넘어간다.
   const afterDeferredLocation = async (next: () => void) => {
@@ -332,24 +334,24 @@ export function AppContent() {
     if (stationItems.length === 0) loadStations();
   };
 
-  const regionFromStation = (station: StationDustItem): RegionState | null => {
+  const regionFromStation = (station: StationDustItem, name = stationRegionName(station)): RegionState | null => {
     const city = station.sido;
     const region = station.city || station.name;
-    return city && region ? { city, region, label: station.name } : null;
+    return city && region ? { city, region, label: station.name, name } : null;
   };
 
   // 홈 지역 검색 결과를 눌렀을 때: 그 장소 근처 측정소의 지역을 홈 기준 지역으로 적용합니다.
   const selectHomeRegionSuggestion = (result: RegionSearchResult) => {
-    const region = regionFromStation(result.station);
+    const region = regionFromStation(result.station, result.regionName);
     if (!region) return;
     applyRegion(region, result.distanceKm === null
-      ? `${region.city} ${region.region} 기준으로 바꿨어요.`
-      : `${result.title} 근처 ${region.city} ${region.region} 측정소 기준으로 바꿨어요.`);
+      ? `${region.city} ${regionName(region)} 기준으로 바꿨어요.`
+      : `${result.title} 근처 ${region.city} ${regionName(region)} 기준으로 바꿨어요.`);
   };
 
   // 지도·홈 검색 결과의 별표로 즐겨찾기를 추가하거나 해제합니다.
-  const toggleStationFavorite = (station: StationDustItem) => {
-    const region = regionFromStation(station);
+  const toggleStationFavorite = (station: StationDustItem, name?: string) => {
+    const region = regionFromStation(station, name);
     if (region) toggleFavoriteRegion(region);
   };
 

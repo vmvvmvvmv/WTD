@@ -132,7 +132,7 @@ export function HomeActivityGuideList({
                   <View accessibilityLabel={`테마 ${group.kind}`} key={group.kind} onLayout={(event) => { const height = event.nativeEvent.layout.height; setPageHeights((prev) => (prev[index] === height ? prev : Object.assign([...prev], { [index]: height }))); }} style={{ width: pageWidth }}>
                     {shown.length > 0
                       ? <View style={styles.activityGuideList}>{shown.map((place, rank) => placeRow(place, rank + 1, rainNote ? (isOutsidePlace(place) ? outsideTag : allIndoor ? '' : '실내') : ''))}</View>
-                      : <Text style={styles.hotThemeEmpty}>{group.loaded ? '사진 있는 곳을 못 찾았어요' : '찾는 중…'}</Text>}
+                      : <Text style={styles.hotThemeEmpty}>찾는 중…</Text>}
                   </View>
                 );
               })}
