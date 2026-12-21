@@ -161,6 +161,16 @@ class NaverPlaceSearchTests(TestCase):
             {"title": "프릳츠 도화점", "link": "http://imgnews.naver.net/b.jpg", "thumbnail": "https://x/shop.jpg"},
         ]}))
         self.assertEqual(places.search_place_image("서울 프릳츠 도화점", name="프릳츠 도화점"), "https://x/shop.jpg")
+        # 이름 낱말이 다 있어야 하고(대회 뉴스 X), 호텔 조감도 같은 뉴스 사진은 건너뜀
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "고성군, 오픈워터스위밍 국가대표 선발", "link": "http://n/1.jpg", "thumbnail": "https://x/swim.jpg"},
+            {"title": "고성 송지호에 호텔 리조트 들어선다", "link": "http://n/2.jpg", "thumbnail": "https://x/hotel.jpg"},
+            {"title": "송지호 둘레길을 걸어요", "link": "http://n/3.jpg", "thumbnail": "https://x/lake.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("강원 고성군 스위밍 터틀", name="스위밍 터틀"), "")
+        self.assertEqual(places.search_place_image("강원 고성군 송지호", name="송지호"), "https://x/lake.jpg")
+        self.assertEqual(places.search_place_image("강원 고성군 카페 송지호", name="카페 송지호"), "https://x/lake.jpg")
+        self.assertEqual(places.search_place_image("강원 고성군 고성 송지호", name="고성 송지호"), "https://x/lake.jpg")
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_image("민주공원"), "")
 
@@ -225,9 +235,10 @@ class NaverPlaceSearchTests(TestCase):
             {"title": "<b>조개대표</b> 후기", "description": "업체로부터 제품을 제공받아 작성한 글입니다", "link": "https://blog.naver.com/a/2"},
             {"title": "조개대표", "description": "조개대표 광안본점 부산 수영구 광안해변로 21 2층 영업시간", "link": "https://blog.naver.com/a/4"},
             {"title": "조개대표", "description": "출처: 조개대표 공식 홈페이지 사진 모음입니다", "link": "https://blog.naver.com/a/5"},
-            {"title": "조개 대표 다녀옴", "description": "ㅎㅎㅎ 조개구이가 &amp; 신선하고 사장님이 친절해요 ^^", "link": "https://blog.naver.com/a/3"},
+            {"title": "조개대표 근처", "description": "제목에만 이름이 있는 근처 스튜 가게 이야기입니다", "link": "https://blog.naver.com/a/6"},
+            {"title": "다녀옴", "description": "ㅎㅎㅎ 조개 대표는 조개구이가 &amp; 신선하고 사장님이 친절해요 ^^", "link": "https://blog.naver.com/a/3"},
         ]}))
-        self.assertEqual(places.search_place_review("부산 조개대표", name="조개대표 광안본점"), {"text": "조개구이가 & 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"})
+        self.assertEqual(places.search_place_review("부산 조개대표", name="조개대표 광안본점"), {"text": "조개 대표는 조개구이가 & 신선하고 사장님이 친절해요", "link": "https://blog.naver.com/a/3"})
         self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})

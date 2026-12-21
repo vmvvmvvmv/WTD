@@ -25,7 +25,7 @@ type Props = {
   onUseCurrentLocation: () => void;
   onChangeText: (value: string) => void;
   onSelectResult: (result: RegionSearchResult) => void;
-  onToggleFavorite: (station: StationDustItem) => void;
+  onToggleFavorite: (station: StationDustItem, name?: string) => void;
   panelAnimation: { opacity: Animated.Value; translateY: Animated.Value };
   searchText: string;
   selectedRegion: RegionState;
@@ -133,7 +133,7 @@ export function HomeRegionSearchPanel({
                 </Pressable>
                 <Pressable
                   accessibilityLabel={alreadyFavorite ? `${regionName} 즐겨찾기 삭제` : `${regionName} 즐겨찾기 추가`}
-                  onPress={() => onToggleFavorite(station)}
+                  onPress={() => onToggleFavorite(station, result.regionName)}
                   style={({ pressed }) => [styles.homeRegionSuggestionStarButton, pressed && styles.pressedFeedback]}
                 >
                   <DoodleIcon color={alreadyFavorite ? undefined : textColors.disabled} name={alreadyFavorite ? 'star' : 'star-outline'} size={22} />

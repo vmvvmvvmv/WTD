@@ -1,5 +1,6 @@
 import type { NaverPlace } from '../places/naverPlaces';
 import { nearestStation, stationForRegion, stationIdentity } from '../stations/stationUtils';
+import { haversineKm, normalizeLatLng } from '../../utils/geo';
 import type { StationDustItem } from '../../types/dust';
 
 // 홈 지역 검색 결과 한 줄: 검색한 장소(또는 측정소 이름으로 찾은 지역)와 그 근처 측정소.
@@ -13,6 +14,8 @@ export type RegionSearchResult = {
   lng?: number;
   source?: string;
   meta: string;
+  // 고르면 위쪽에 보일 이름(예: 고성군 상리). 없으면 측정소로 정한다(stationRegionName).
+  regionName?: string;
   station: StationDustItem;
   title: string;
 };
@@ -45,6 +48,7 @@ export function placesWithNearestStation(places: NaverPlace[], stations: Station
   return places.filter(isLandmarkPlace).flatMap((place, index) => {
     const nearest = nearestStation(stations, place.lat, place.lng);
     if (!nearest) return [];
+    const regionName = stationRegionName(nearest.station, place.address, stations);
     return [{
       category: place.category?.split('>').pop() || undefined,
       distanceKm: nearest.distanceKm,
@@ -53,6 +57,7 @@ export function placesWithNearestStation(places: NaverPlace[], stations: Station
       lng: place.lng,
       source: place.source,
       meta: place.address || place.category || '',
+      regionName,
       station: nearest.station,
       title: place.label,
     }];
@@ -80,6 +85,89 @@ export function addrDistricts(addr?: string) {
     districts.push(word);
   }
   return districts;
+}
+
+// '강원특별자치도'·'강원도' → '강원', '경상남도' → '경남'
+const shortSido = (word: string) => word.replace(/(특별자치시|특별자치도|광역시|특별시|도)$/, '').replace(/^([충전경])[청라상]([남북])$/, '$1$2');
+
+// 측정소가 그 시·군·구에 있는지. 시·도 칸이 주소와 다른 측정소(경남으로 적힌 부산 강서구 등)는 뺀다.
+function inDistrict(station: StationDustItem, district: string) {
+  if (!addrDistricts(station.addr).includes(district)) return false;
+  const sido = shortSido((station.addr ?? '').trim().split(/\s+/)[0]);
+  // '전남광주통합특별시' 주소는 광주·전남 양쪽에 들어 있어서 구는 광주, 시·군은 전남으로 본다.
+  return station.sido === (sido.startsWith('전남광주') ? (district.endsWith('구') ? '광주' : '전남') : sido);
+}
+
+// 주소에서 가장 작은 행정구역: 읍·면이면 그 아래 리(없으면 읍·면), 아니면 동. '의회동' 같은 건물 이름은 뺀다.
+function addrDong(addr = '') {
+  const town = addr.match(/\s([가-힣]+[읍면])(?:\s+([가-힣]+리)(?=[\s(\d]|$))?(?=\s|$)/);
+  if (town) return town[2] ?? town[1];
+  const words = addr.match(/(?<![가-힣\d])[가-힣]+(?:\d가)?\d*동(?:\d가)?(?=주민|행정복지|[\s),]|$)/g) ?? [];
+  return words.find((word) => !/(실험|의회|관리|온실)동$/.test(word));
+}
+
+// 이름에도 주소에도 동이 없는 측정소의 동(2026-12-21 네이버 주소 검색으로 확인).
+// shortcut: 측정소가 새로 생기거나 옮기면 여기엔 없어서 시·군·구까지만 보임. 그때 한 줄 추가.
+const KNOWN_DONG: Record<string, string> = {
+  '서울 중구': '서소문동', '서울 종로구': '효제동', '경남 반송로': '중앙동', '서울 한강대로': '동자동', '서울 청계천로': '주교동', '서울 종로': '종로4가', '서울 광진구': '구의동',
+  '서울 강변북로': '성수동1가', '서울 중랑구': '면목동', '서울 동대문구': '용두동', '서울 홍릉로': '청량리동', '서울 도봉구': '쌍문동',
+  '서울 은평구': '불광동', '서울 구로구': '구로동', '서울 영등포로': '영등포동4가', '서울 도산대로': '논현동', '서울 천호대로': '길동',
+  '서울 화랑로': '공릉동', '부산 태종대': '동삼동', '인천 숭의': '숭의동', '인천 고잔': '논현동', '인천 송현': '송현동', '인천 청라': '청라동',
+  '인천 송도': '송도동', '울산 신정로': '신정2동', '울산 울산항': '매암동', '경기 운정': '와동동', '경기 기흥': '구갈동',
+  '경기 성남대로(모란역)': '수진동', '경기 시화산단': '정왕동', '강원 중앙로': '중앙로3가', '강원 묵호항': '발한동', '충남 공주': '봉황동',
+  '충남 당진시청사': '수청동', '전북 군산항': '소룡동', '전남 광양항': '황길동', '전남 여수항': '교동', '경북 영천시': '문외동', '경북 포항항': '청림동',
+};
+
+// 측정소가 있는 동·읍·면·리. 이름이 '중앙로'·'동해항'처럼 동이 아니면 주소에서 찾는다.
+function stationDong(station: StationDustItem) {
+  const name = (station.name ?? '').replace(/\(.*\)$/, '').replace(/(동)\d$/, '$1');
+  return /^[가-힣]+\d*([동읍면리]|동\d가)$/.test(name) ? name : KNOWN_DONG[`${station.sido} ${station.name}`] ?? addrDong(station.addr) ?? station.name?.match(/\(([가-힣]+\d*동)\)/)?.[1];
+}
+
+// 화면에 보여 줄 '시·군·구 + 동·읍·면·리'(예: '고성군 상리', '중구 정동'). 특별시·광역시에서 측정소 이름이 이미 동이면
+// '부산 대신동'으로 충분해서 undefined. placeAddr를 주면 측정소보다 그 장소의 주소를 먼저 쓴다.
+export function stationRegionName(station: StationDustItem, placeAddr?: string, stations: StationDustItem[] = [station]) {
+  const placeDistrict = addrDistricts(placeAddr)[0];
+  // 측정소가 다른 시·도에 있으면 '경남 청도군'처럼 틀리므로 그때는 측정소 주소를 쓴다.
+  const usePlace = !!placeDistrict && stations.some((item) => item.sido === station.sido && inDistrict(item, placeDistrict));
+  const district = usePlace ? placeDistrict : addrDistricts(station.addr).find((name) => inDistrict(station, name));
+  const dong = stationDong(station);
+  if (!district || (district.endsWith('구') && dong && dong === (station.city || station.name))) return undefined;
+  // 도로명주소라 장소의 동을 모르면, 같은 시·군·구에 있는 측정소의 동으로 대신한다.
+  return [district, (usePlace && addrDong(placeAddr)) || (inDistrict(station, district) ? dong : undefined)].filter(Boolean).join(' ');
+}
+
+// 검색어가 시·군·구 이름이면('고성군', '고성', '강원 고성군') 그 지역 자체. 같은 이름이 여러 시·도에 있으면 모두(강원·경남 고성군), 가까운 순.
+// 측정소는 시·군·구청에서 가까운 곳, 청사를 못 찾으면 지역 가운데 있는 곳(휴전선·항구 측정소와 동을 모르는 측정소는 되도록 피함).
+export function districtResults(stations: StationDustItem[], query: string, places: NaverPlace[] = [], near?: { lat: number; lng: number } | null): RegionSearchResult[] {
+  const words = query.trim().split(/\s+/);
+  const word = words[words.length - 1];
+  if (!word || words.length > 2) return [];
+  const sido = words.length === 2 ? shortSido(words[0]) : undefined;
+  const isSido = !sido && stations.some((station) => station.sido === word); // '광주'는 경기 광주시가 아니라 광주광역시
+  const groups = new Map<string, { district: string; stations: StationDustItem[] }>();
+  for (const station of stations) {
+    if (sido && station.sido !== sido) continue;
+    const district = addrDistricts(station.addr).find((name) => name === word || (!isSido && word.length >= 2 && /[시군]$/.test(name) && name.slice(0, -1) === word));
+    if (!district || !inDistrict(station, district)) continue;
+    const key = `${station.sido} ${district}`;
+    const group = groups.get(key);
+    if (group) group.stations.push(station);
+    else groups.set(key, { district, stations: [station] });
+  }
+  const distance = (station: StationDustItem, to?: { lat?: number; lng?: number } | null) => {
+    const a = normalizeLatLng(station.lat, station.lng);
+    const b = normalizeLatLng(to?.lat, to?.lng);
+    return a && b ? haversineKm(a.lat, a.lng, b.lat, b.lng) : Infinity;
+  };
+  return [...groups].map(([title, group]) => {
+    const office = places.find((place) => place.label === `${group.district}청` && shortSido((place.address ?? '').split(/\s+/)[0]).includes(group.stations[0].sido ?? ''));
+    const usual = group.stations.filter((station) => !/DMZ|항$/.test(station.name ?? ''));
+    const pool = [usual.filter(stationDong), usual, group.stations].find((list) => list.length > 0) ?? [];
+    const middle = [...pool].sort((a, b) => pool.reduce((sum, other) => sum + distance(a, other) - distance(b, other), 0))[0];
+    const station = (office && nearestStation(pool, office.lat, office.lng)?.station) ?? middle;
+    return { ...stationResults([station])[0], key: `district-${title}`, regionName: [group.district, stationDong(station)].filter(Boolean).join(' '), title };
+  }).sort((a, b) => (near ? distance(a.station, near) - distance(b.station, near) : 0)).slice(0, 6);
 }
 
 // 검색창 위쪽 '추천 검색어': 앱이 가진 지역 이름('서울 중구', '부산 대신동') 가운데 검색어로 시작하는 것.

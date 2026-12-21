@@ -10,7 +10,7 @@ export function parseStoredRegion(value: string | null) {
   try {
     const parsed = JSON.parse(value) as Partial<RegionState>;
     if (typeof parsed.city === 'string' && typeof parsed.region === 'string' && parsed.city && parsed.region) {
-      return { city: parsed.city, region: parsed.region, label: typeof parsed.label === 'string' ? parsed.label : undefined };
+      return { city: parsed.city, region: parsed.region, label: typeof parsed.label === 'string' ? parsed.label : undefined, name: typeof parsed.name === 'string' ? parsed.name : undefined };
     }
   } catch {
     return null;
@@ -26,7 +26,7 @@ export function parseStoredFavoriteRegions(value: string | null) {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((item) => !!item && typeof item.city === 'string' && typeof item.region === 'string' && item.city && item.region)
-      .map((item) => ({ city: item.city as string, region: item.region as string, label: typeof item.label === 'string' ? item.label : undefined }))
+      .map((item) => ({ city: item.city as string, region: item.region as string, label: typeof item.label === 'string' ? item.label : undefined, name: typeof item.name === 'string' ? item.name : undefined }))
       .slice(0, 15);
   } catch {
     return [];

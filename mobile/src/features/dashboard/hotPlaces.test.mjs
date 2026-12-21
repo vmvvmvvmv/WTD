@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { cleanReview, closesEarly, dailyThree, placeInfoLine, tidyInfo, hasSea, hotAreaName, hotPlaceEvent, hotThemes, interleave, nextThemeQuery, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
+const { cleanReview, closesEarly, dailyThree, placeInfoLine, tidyInfo, hasSea, hotAreaName, hotPlaceEvent, hotThemes, interleave, nextThemeQuery, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder, themeCandidates } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
@@ -57,6 +57,21 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   assert.deepEqual(labels(hotPlaceLists([[meal, cafe, at('송도공원')]], near)), [['바다카페', '송도공원']]);
 });
 
+test('칩마다 3곳: 모자라면 검색어를 더 쓰고, 60km까지 넓히고, 도 이름으로도 찾는다', () => {
+  const theme = { mix: false, queries: ['군1', '군2'], wide: ['도1'] };
+  const run = (lists, photo = () => true) => { const { next, places, ready } = themeCandidates(theme, (query) => lists[query], near, photo); return [next, places.map((place) => place.label).join(), ready]; };
+  assert.deepEqual(run({}), ['군1', '', false]);
+  assert.deepEqual(run({ 군1: [at('가', 1)] }, () => undefined), [undefined, '가', false]);
+  assert.deepEqual(run({ 군1: [at('가', 1)] }), ['군2', '가', false]);
+  // 이미 찾은 것 중 25~60km 곳으로 채워지면 더 안 찾음(가까운 순)
+  assert.deepEqual(run({ 군1: [at('라', 50), at('가', 1), at('바', 90)], 군2: [at('다', 40)] }), [undefined, '가,다,라', true]);
+  // 그래도 모자라면 도 이름으로, 다 써도 모자라면 끝(칩은 안 보임)
+  assert.deepEqual(run({ 군1: [at('가', 1)], 군2: [] }), ['도1', '가', false]);
+  assert.deepEqual(run({ 군1: [at('가', 1)], 군2: [], 도1: [at('나', 30)] }), [undefined, '가,나', true]);
+  // 가까운 곳만으로 3곳이면 먼 곳은 안 섞음
+  assert.deepEqual(run({ 군1: [at('가', 1), at('나', 2), at('다', 3), at('라', 50)], 군2: [] }), [undefined, '가,나,다', true]);
+});
+
 test('숙소·매표소·닫힌 곳은 뺀다', () => {
   const list = [{ ...at('오아시스휴양펜션'), category: '숙박>펜션' }, { ...at('대한다원매표소'), category: '시설물>관리,안내' }, { ...at('낙강물길공원(임시폐쇄)'), category: '여행,명소>근린공원' }, { ...at('탈춤공원'), category: '여행,명소>테마공원' }];
   assert.deepEqual(hotPlaceLists([list], near)[0].map((place) => place.label), ['탈춤공원']);
@@ -80,6 +95,8 @@ test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬
   assert.equal(placeInfoLine(aquarium), '10:00~19:00 · 연중무휴 · 입장료 32,000원~');
   assert.equal(placeInfoLine({ hours: '11:00~23:00 (마지막 주문 22:30)', menu: '달보드레 상자', rest: '연중무휴' }), '11:00~23:00 · 연중무휴 · 대표 메뉴 달보드레 상자');
   assert.equal(placeInfoLine({ hours: '상시 개방', rest: '연중무휴' }), '상시 개방 · 연중무휴');
+  assert.equal(placeInfoLine({ hours: '10:30~18:00', rest: '매주 수요일' }), '10:30~18:00 · 매주 수요일 휴무');
+  assert.equal(placeInfoLine({ rest: '월요일 휴관' }), '월요일 휴관');
   assert.equal(placeInfoLine({ overview: '소개만 있음' }), undefined);
   assert.equal(placeInfoLine({ hours: '공연별로 상이함', rest: '연중무휴' }), '연중무휴');
   assert.equal(tidyInfo(aquarium.fee), '대인(14세 이상) 32,000원 · 소인(36개월~초등학생) 27,500원 ※ 무료 36개월 미만');
@@ -98,10 +115,15 @@ test('장소 소개가 아닌 블로그 요약은 숨긴다', () => {
   assert.equal(cleanReview('부산 해운대 시장 맛집 다루동', '여행,명소>지역명소'), undefined);
   assert.equal(cleanReview('성수 브런치 맛집', '음식점>카페,디저트'), '성수 브런치 맛집');
   assert.equal(cleanReview(undefined), undefined);
+  // 그 장소 이름이 없는 글은 다른 곳 이야기
+  assert.equal(cleanReview('고성군 토성면 천진리에 자리 잡은 파파스튜의 다채로운 스튜', '호수', '송지호'), undefined);
+  assert.equal(cleanReview('바다 바로 앞에 있는 스위밍터틀에 다녀왔어요', '카페,디저트', '스위밍 터틀'), '바다 바로 앞에 있는 스위밍터틀에 다녀왔어요');
+  assert.equal(cleanReview('송지호관망타워는 강원도 고성군 죽왕면 동해대로에 위치하고 있으며 2007년 7월 5일 개관하였다.... 30) 청초호 피노디아 엑스포타워', '전망대', '피노디아 엑스포 타워'), undefined);
+  assert.equal(cleanReview('조용한 카페에 다녀왔어요', '카페,디저트', '카페 다솜'), undefined);
 });
 
 test('야경 테마는 저녁 6시 전에 닫는 곳을 뺀다', () => {
-  assert.deepEqual(['09:00~17:00', '10:00 ~ 22:00', '18:00~02:00', '09:00~18:00', '상시 개방', undefined].map((hours) => closesEarly({ hours })), [true, false, false, false, false, false]);
+  assert.deepEqual(['09:00~17:00', '10:00 ~ 22:00', '18:00~02:00', '09:00~18:00', '상시 개방', undefined].map((hours) => closesEarly({ hours })), [true, false, false, true, false, false]);
   assert.ok([true, false].every((outdoor) => hotThemes(outdoor, true).at(-1).night));
 });
 

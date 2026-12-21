@@ -108,7 +108,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
       time: event.time,
       title: event.title,
     } : undefined,
-    regionLabel: shortRegionLabel(region.label || region.region),
+    regionLabel: shortRegionLabel(region.name || region.label || region.region),
     temperature: weather?.temperature,
     weatherIcon: widgetWeatherIcon(kind, background),
     weatherLabel: weather?.label ?? '',

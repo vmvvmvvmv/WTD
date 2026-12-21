@@ -23,7 +23,7 @@ test('즐겨찾기·최근 검색은 깨진 항목만 건너뛰고 나머지는 
 });
 
 test('알림 지역 고정 값은 올바른 지역만 되살리고, 없거나 틀리면 현재 위치 따라가기(null)', () => {
-  assert.deepEqual(parseStoredNotificationSettings(JSON.stringify({ fixedRegion: { city: '부산', region: '대신동' } })).fixedRegion, { city: '부산', label: undefined, region: '대신동' });
+  assert.deepEqual(parseStoredNotificationSettings(JSON.stringify({ fixedRegion: { city: '부산', region: '대신동', name: '서구' } })).fixedRegion, { city: '부산', label: undefined, name: '서구', region: '대신동' });
   assert.equal(parseStoredNotificationSettings(JSON.stringify({ fixedRegion: { city: '', region: 1 } })).fixedRegion, null);
   assert.equal(parseStoredNotificationSettings(JSON.stringify({ enabled: false })).fixedRegion, null);
   assert.equal(parseStoredNotificationSettings(null).fixedRegion, null);
