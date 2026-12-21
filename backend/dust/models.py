@@ -281,3 +281,32 @@ class ExternalApiUsage(models.Model):
 
     def __str__(self):
         return f'{self.day} {self.api} {self.calls}'
+
+
+# 홈 추천 가이드에 나오는 장소(관광공사 사진 + 티맵 방문 순위). collect_guide_places가 한 달에 한 번 바꿔 넣는다.
+class GuidePlace(models.Model):
+    content_id = models.CharField(max_length=20, unique=True)
+    content_type = models.CharField(max_length=4)
+    district = models.CharField(max_length=5)
+    title = models.CharField(max_length=120)
+    address = models.CharField(max_length=200, blank=True)
+    lat = models.FloatField()
+    lng = models.FloatField()
+    image = models.CharField(max_length=300)
+    kind = models.CharField(max_length=40, blank=True)
+    theme = models.CharField(max_length=20)
+    indoor = models.BooleanField(default=False)
+    # 시·군·구 안의 방문 순위. 카페는 순위가 없어 비우고, 함께 간 곳으로 나온 횟수(visits)로 줄을 세운다.
+    rank = models.PositiveSmallIntegerField(null=True, blank=True)
+    visits = models.PositiveIntegerField(default=0)
+    # 소개·운영 시간은 누가 처음 볼 때 받아 둔다.
+    info = models.JSONField(default=dict, blank=True)
+    info_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        db_table = 'guide_place'
+        indexes = [models.Index(fields=['lat', 'lng'], name='guide_place_pos_idx')]
+
+    def __str__(self):
+        return f'{self.title} ({self.theme})'
