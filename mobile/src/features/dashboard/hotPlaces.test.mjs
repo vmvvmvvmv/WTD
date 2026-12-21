@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { guideThemes, hotPlaceEvent, placeArea, placeInfoLine, tidyInfo } = await import('./hotPlaces.ts');
+const { guideThemes, hotPlaceEvent, naverMoreUrl, placeArea, placeInfoLine, tidyInfo } = await import('./hotPlaces.ts');
 
 const day = '2026-12-21';
 const center = { lat: 35.11, lng: 129.02 };
@@ -56,6 +56,14 @@ test('비 오면 실내만, 비가 아닌데 실내가 없으면 바깥도', () 
   assert.deepEqual(themes(list, { outdoor: false }).map((theme) => theme.kind), ['전시·박물관']);
   assert.deepEqual(themes(many('바닷가', 1, 3), { outdoor: false, raining: true }), []);
   assert.deepEqual(themes(many('바닷가', 1, 3), { outdoor: false }).map((theme) => theme.kind), ['바닷가']);
+});
+
+test('네이버에서 더 보기는 지역과 테마로 지도 검색을 연다', () => {
+  const query = (...args) => decodeURIComponent(naverMoreUrl(...args).split('/search/')[1]);
+  assert.equal(query('카페', { city: '부산', name: '대신동', region: '서구' }), '부산 대신동 카페');
+  assert.equal(query('바닷가', { city: '부산', name: '대신동', region: '서구' }), '부산 해수욕장');
+  assert.equal(query('항구·시장', { city: '강원', name: '고성군 상리', region: '간성읍' }), '강원 고성군 시장');
+  assert.equal(query('놀거리', undefined), '놀거리');
 });
 
 test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬는다', () => {

@@ -39,14 +39,27 @@ export function useHotThemes({ center, day, enabled, home, outdoor, raining }: O
   const themes = useMemo(() => (all && lat !== undefined && lng !== undefined ? guideThemes(all, { center: { lat, lng }, day, home, outdoor, raining }) : []), [all, day, home, lat, lng, outdoor, raining]);
   useEffect(() => {
     let alive = true;
-    // 못 받으면 그 줄만 비워 두고, 앱을 다시 켜거나 지역을 바꿀 때 다시 받음
-    for (const { id } of themes.flatMap((theme) => theme.places)) {
-      remember(infoCache, id, () => getGuidePlaceInfo(id).then((data) => {
-        if (!data?.info || Object.keys(data.info).length === 0) throw new Error('no info');
-        return data.info;
-      })).then((info) => { if (alive) setInfos((prev) => (prev[id] ? prev : { ...prev, [id]: info })); }, () => {});
-    }
-    return () => { alive = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // 앱을 켤 때 날씨·뉴스와 한꺼번에 몰리면 서버가 429로 거절해서(한 IP 초당 10번) 하나씩 차례로 받고, 못 받은 곳은 쉬었다가 세 번까지 다시 받음
+    const loadInfos = async (ids: string[], round: number) => {
+      const missed: string[] = [];
+      for (const id of ids) {
+        if (!alive) return;
+        try {
+          const info = await remember(infoCache, id, () => getGuidePlaceInfo(id).then((data) => {
+            if (!data?.info || Object.keys(data.info).length === 0) throw new Error('no info');
+            // 서버가 문장 끝에서 자르면 '인상적이다.…'가 됨
+            return { ...data.info, overview: data.info.overview?.replace(/\.…$/, '.') };
+          }));
+          if (alive) setInfos((prev) => (prev[id] ? prev : { ...prev, [id]: info }));
+        } catch {
+          missed.push(id);
+        }
+      }
+      if (alive && missed.length > 0 && round < 3) timer = setTimeout(() => loadInfos(missed, round + 1), retryDelay(round));
+    };
+    loadInfos(themes.flatMap((theme) => theme.places.map((place) => place.id)), 0);
+    return () => { alive = false; clearTimeout(timer); };
   }, [themes]);
   return {
     loading: !!key && !all && attempt === 0,

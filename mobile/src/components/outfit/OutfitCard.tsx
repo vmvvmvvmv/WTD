@@ -31,6 +31,7 @@ export type OutfitFallbackLocation = {
   city?: string;
   lat?: number;
   lng?: number;
+  name?: string;
   region?: string;
 };
 

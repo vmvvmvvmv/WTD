@@ -239,10 +239,12 @@ export function HomePanel({
     : undefined;
   // 지금 비가 오면 산책 좋은 시간이 있어도 실내 종류로 찾음('야경 명소'에 카페만 실내로 걸리던 문제)
   // 테마 칩. 칩을 누르거나 목록을 옆으로 넘기면 바뀜
-  const [themePage, setThemePage] = useState(0);
+  const [themePage, setThemePage] = useState({ key: '', page: 0 });
   const { loading: hotLoading, themes: hotRows } = useHotThemes({
     center: hotPlaceCenter, day: todayDateLabel, enabled: activityGuideRows.length === 0 || hotExpanded, home: !!hotPlaceIsHome, outdoor: !!bestOutingWindow && !rainNote, raining: !!rainNote,
   });
+  // 지역이나 테마가 바뀌면 칩과 목록이 함께 첫 테마로(칩만 전에 고른 자리에 남아 목록과 어긋났음)
+  const hotKey = `${hotPlaceCenter?.lat},${hotPlaceCenter?.lng}|${hotRows.map((theme) => theme.kind).join()}`;
   // 오늘 옷차림은 일정과 관계없이 지금부터 저녁까지를 하나의 외출로 보고 하루 날씨로 추천합니다.
   // 일정별 날씨는 위의 활동 가이드가 보여줍니다.
   const currentHour = now.getHours();
@@ -329,11 +331,17 @@ export function HomePanel({
           onAddToday={onAddToday}
           hotGroups={hotRows}
           hotLoading={hotLoading}
-          hotPage={Math.min(themePage, Math.max(hotRows.length - 1, 0))}
-          onChangeHotPage={setThemePage}
+          hotRegion={outfitFallbackLocation}
+          hotKey={hotKey}
+          hotPage={themePage.key === hotKey ? themePage.page : 0}
+          onChangeHotPage={(page) => setThemePage({ key: hotKey, page })}
           rainNote={rainNote}
           hotExpanded={hotExpanded}
-          onToggleHot={() => setHotExpanded((value) => !value)}
+          onToggleHot={() => {
+            // 접으면 목록이 사라져 다시 펼 때 첫 장부터라 칩도 처음으로
+            setThemePage({ key: '', page: 0 });
+            setHotExpanded((value) => !value);
+          }}
           onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, defaultPlaceSlot(todayDateLabel), !place.indoor, makeCalendarId(), outfitFallbackLocation)) : undefined}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}
