@@ -13,81 +13,49 @@ registerHooks({
   },
 });
 
-const { cleanReview, closesEarly, dailyThree, placeInfoLine, tidyInfo, hasSea, hotAreaName, hotPlaceEvent, hotThemes, interleave, nextThemeQuery, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder, themeCandidates } = await import('./hotPlaces.ts');
+const { guideThemes, hotPlaceEvent, placeArea, placeInfoLine, tidyInfo } = await import('./hotPlaces.ts');
 
-const near = { lat: 35.11, lng: 129.02 };
-const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
+const day = '2026-12-21';
+const center = { lat: 35.11, lng: 129.02 };
+const place = (theme, rank, extra = {}) => ({ address: '부산 서구', id: `${theme}${rank}`, image: 'https://x/a.jpg', indoor: false, kind: theme, lat: center.lat + rank / 1000, lng: center.lng, rank, theme, title: `${theme}${rank}`, visits: 0, ...extra });
+const cafe = (visits) => place('카페', visits, { indoor: true, rank: null, visits });
+const many = (theme, from, count, extra) => Array.from({ length: count }, (_, index) => place(theme, from + index, extra));
+const themes = (list, options = {}) => guideThemes(list, { center, day, home: false, outdoor: true, raining: false, ...options });
+const shape = (list, options) => themes(list, options).map((theme) => `${theme.kind}:${theme.places.map((item) => item.label).join()}`);
 
-test('날씨·지역에 맞는 테마: 실내 날은 늘 실내 놀거리부터, 바다 없는 곳엔 바다 테마 없음', () => {
-  const titles = (...args) => hotThemes(...args).map((theme) => theme.title);
-  assert.deepEqual(titles(false, true), ['실내 놀거리', '레트로 감성', '전시·미술관', '야경']);
-  assert.deepEqual(titles(true, true), ['오션뷰', '바닷가 산책', '전통·역사', '야경']);
-  assert.deepEqual(titles(true, false), ['분위기 좋은 카페', '공원 산책', '전통·역사', '야경']);
-  assert.ok([['부산', '서구'], ['인천광역시', '남동구'], ['강원', '강릉시'], ['경남', '창원시']].every((area) => hasSea(...area)));
-  assert.ok([['서울', '강남구'], ['대전', '서구'], ['경기', '수원시'], ['광주', '남구'], [undefined, undefined]].every((area) => !hasSea(...area)));
-  // 구로 나뉜 도시는 시 전체, 도는 시·군까지 넣어 검색
-  assert.deepEqual([hotAreaName('서울', '강남구'), hotAreaName('강원', '강릉시'), hotAreaName('인천', '강화군'), hotAreaName('세종', undefined)], ['서울', '강원 강릉시', '인천 강화군', '세종']);
-  // 날마다 검색어와 보여 줄 3곳이 바뀜
-  assert.notEqual(hotThemes(true, true, '2026-12-21')[0].queries[0], hotThemes(true, true, '2026-12-22')[0].queries[0]);
-  const five = ['a', 'b', 'c', 'd', 'e'];
-  assert.equal(dailyThree(five, '2026-12-21').length, 3);
-  assert.notDeepEqual(dailyThree(five, '2026-12-21'), dailyThree(five, '2026-12-22'));
-  assert.deepEqual(dailyThree(['a', 'b'], '2026-12-21'), ['a', 'b']);
-  // 실내 놀거리는 아이용·어른용 검색어를 같이 써서 번갈아 섞음
-  const indoorPlay = hotThemes(false, false, '2026-12-21')[0];
-  assert.ok(indoorPlay.mix && ['방탈출', '실내 클라이밍', '볼링장', '공방'].includes(indoorPlay.queries[1]));
-  // 다음 검색어: 첫 검색은 꼭, 사진 확인 중이면 기다림, 5곳 미만이면 두 번째, 3곳 미만이면 세 번째
-  const next = (done, photos, mix = false) => nextThemeQuery({ mix, queries: ['a', 'b', 'c'] }, (query) => done.includes(query), photos);
-  assert.deepEqual([next(''), next('a'), next('a', 4), next('a', 5), next('ab', 3), next('ab', 2), next('abc', 0), next('a', undefined, true)], ['a', undefined, 'b', undefined, undefined, 'c', undefined, 'b']);
-  assert.deepEqual(interleave(['아1', '아2', '아3'], ['어1']), ['아1', '어1', '아2', '아3']);
+test('테마는 지역에 많은 것부터 넷까지, 1곳뿐인 테마는 숨긴다', () => {
+  const list = [...many('바닷가', 1, 3), ...many('산', 90, 2), place('전망 명소', 2), ...many('항구·시장', 20, 3), cafe(5), cafe(9), cafe(1)];
+  // 3곳 넘는 테마가 먼저, 모자란 자리만 2곳짜리. 카페는 함께 간 횟수 순
+  assert.deepEqual(shape(list), ['바닷가:바닷가1,바닷가2,바닷가3', '항구·시장:항구·시장20,항구·시장21,항구·시장22', '산:산90,산91', '카페:카페9,카페5,카페1']);
+  assert.deepEqual(themes([]), []);
 });
 
-test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀다', () => {
-  const cafes = [at('카페1'), at('카페2'), at('먼카페', 40)];
-  const shows = [at('카페1'), at('전시1'), at('전시2')];
-  const labels = (lists) => lists.map((list) => list.map((p) => p.label));
-  assert.deepEqual(labels(hotPlaceLists([cafes, shows], near)), [['카페1', '카페2'], ['전시1', '전시2']]);
-  assert.deepEqual(labels(hotPlaceLists([[at('해운대', 15)]], near)), [['해운대']]);
-  assert.deepEqual(labels(hotPlaceLists([[at('먼카페', 40)]], null)), [['먼카페']]);
-  assert.deepEqual(labels(hotPlaceLists([[{ ...at('대신공원한신휴플러스'), category: '부동산>주거시설>아파트' }, at('대신공원')]], near)), [['대신공원']]);
-  assert.deepEqual(labels(hotPlaceLists([[{ ...at('비비디자인'), category: '기업>옥외,전시광고' }, at('흰여울마을')]], near)), [['흰여울마을']]);
-  // 식당은 빼고 카페는 둠
-  const meal = { ...at('진양호횟집'), category: '음식점>생선회' };
-  const cafe = { ...at('바다카페'), category: '음식점>카페,디저트' };
-  assert.deepEqual(labels(hotPlaceLists([[meal, cafe, at('송도공원')]], near)), [['바다카페', '송도공원']]);
+test('테마가 많으면 순위 높은 둘은 그대로, 셋째는 날마다 바뀐다', () => {
+  const list = [...many('바닷가', 1, 3), ...many('산', 10, 3), ...many('숲·공원', 20, 3), ...many('놀거리', 30, 3), cafe(1), cafe(2), cafe(3)];
+  const kinds = (on) => themes(list, { day: on }).map((theme) => theme.kind);
+  const [today, tomorrow] = [kinds(day), kinds('2026-12-22')];
+  for (const found of [today, tomorrow]) assert.deepEqual([found[0], found[1], found[3], found.length], ['바닷가', '산', '카페', 4]);
+  assert.notEqual(today[2], tomorrow[2]);
 });
 
-test('칩마다 3곳: 모자라면 검색어를 더 쓰고, 60km까지 넓히고, 도 이름으로도 찾는다', () => {
-  const theme = { mix: false, queries: ['군1', '군2'], wide: ['도1'] };
-  const run = (lists, photo = () => true) => { const { next, places, ready } = themeCandidates(theme, (query) => lists[query], near, photo); return [next, places.map((place) => place.label).join(), ready]; };
-  assert.deepEqual(run({}), ['군1', '', false]);
-  assert.deepEqual(run({ 군1: [at('가', 1)] }, () => undefined), [undefined, '가', false]);
-  assert.deepEqual(run({ 군1: [at('가', 1)] }), ['군2', '가', false]);
-  // 이미 찾은 것 중 25~60km 곳으로 채워지면 더 안 찾음(가까운 순)
-  assert.deepEqual(run({ 군1: [at('라', 50), at('가', 1), at('바', 90)], 군2: [at('다', 40)] }), [undefined, '가,다,라', true]);
-  // 그래도 모자라면 도 이름으로, 다 써도 모자라면 끝(칩은 안 보임)
-  assert.deepEqual(run({ 군1: [at('가', 1)], 군2: [] }), ['도1', '가', false]);
-  assert.deepEqual(run({ 군1: [at('가', 1)], 군2: [], 도1: [at('나', 30)] }), [undefined, '가,나', true]);
-  // 가까운 곳만으로 3곳이면 먼 곳은 안 섞음
-  assert.deepEqual(run({ 군1: [at('가', 1), at('나', 2), at('다', 3), at('라', 50)], 군2: [] }), [undefined, '가,나,다', true]);
+test('내 지역은 가까운 곳, 검색한 지역은 방문 순위 먼저', () => {
+  const list = [place('바닷가', 1, { lat: center.lat + 0.1 }), place('바닷가', 50, { lat: center.lat }), place('바닷가', 30, { lat: center.lat + 0.05 })];
+  assert.deepEqual(shape(list), ['바닷가:바닷가1,바닷가30,바닷가50']);
+  assert.deepEqual(shape(list, { home: true }), ['바닷가:바닷가50,바닷가30,바닷가1']);
 });
 
-test('숙소·매표소·닫힌 곳은 뺀다', () => {
-  const list = [{ ...at('오아시스휴양펜션'), category: '숙박>펜션' }, { ...at('대한다원매표소'), category: '시설물>관리,안내' }, { ...at('낙강물길공원(임시폐쇄)'), category: '여행,명소>근린공원' }, { ...at('탈춤공원'), category: '여행,명소>테마공원' }];
-  assert.deepEqual(hotPlaceLists([list], near)[0].map((place) => place.label), ['탈춤공원']);
+test('날마다 앞순위 12곳 안에서 다른 3곳', () => {
+  const list = many('바닷가', 1, 30);
+  const days = Array.from({ length: 4 }, (_, index) => themes(list, { day: `2026-12-2${index}` })[0].places.map((item) => Number(item.label.slice(3))));
+  assert.ok(days.every((found) => found.length === 3 && Math.max(...found) <= 12));
+  assert.equal(new Set(days.flat()).size, 12);
 });
 
-test('전시 테마엔 전시하는 곳만 남긴다', () => {
-  const { only } = hotThemes(false, false)[2];
-  const kind = (label, category) => ({ ...at(label), category });
-  const list = [kind('국립중앙박물관', '여행,명소>박물관'), kind('롯데월드', '여행,명소>테마파크'), kind('아이파크몰', '쇼핑,유통>쇼핑센터,할인매장'), kind('빛의 시어터', '여행,명소>관람,체험')];
-  assert.deepEqual(hotPlaceLists([list], near, only)[0].map((place) => place.label), ['국립중앙박물관', '빛의 시어터']);
-});
-
-test('이름 앞부분이 같고 가까운 곳은 하나만(멀면 다른 곳)', () => {
-  const labels = (lists) => lists.map((list) => list.map((p) => p.label));
-  assert.deepEqual(labels(hotPlaceLists([[at('해운대', 1), at('광안리'), at('해운대해수욕장', 1.5)]], near)), [['해운대', '광안리']]);
-  assert.deepEqual(labels(hotPlaceLists([[at('해운대'), at('해운대해수욕장', 5)]], near)), [['해운대', '해운대해수욕장']]);
+test('비 오면 실내만, 비가 아닌데 실내가 없으면 바깥도', () => {
+  const list = [...many('바닷가', 1, 3), ...many('전시·박물관', 40, 3, { indoor: true })];
+  assert.deepEqual(themes(list, { outdoor: false }).map((theme) => theme.kind), ['전시·박물관']);
+  assert.deepEqual(themes(many('바닷가', 1, 3), { outdoor: false, raining: true }), []);
+  assert.deepEqual(themes(many('바닷가', 1, 3), { outdoor: false }).map((theme) => theme.kind), ['바닷가']);
 });
 
 test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬는다', () => {
@@ -100,50 +68,6 @@ test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬
   assert.equal(placeInfoLine({ overview: '소개만 있음' }), undefined);
   assert.equal(placeInfoLine({ hours: '공연별로 상이함', rest: '연중무휴' }), '연중무휴');
   assert.equal(tidyInfo(aquarium.fee), '대인(14세 이상) 32,000원 · 소인(36개월~초등학생) 27,500원 ※ 무료 36개월 미만');
-});
-
-test('장소 소개가 아닌 블로그 요약은 숨긴다', () => {
-  assert.equal(cleanReview('애도의 마음을 전하는 해운대 장례식장 근조화환'), undefined);
-  assert.equal(cleanReview('장소: 부산 광안리해수욕장 해변 일원 일정 구분: 부대행사'), undefined);
-  assert.equal(cleanReview('광안대교 야경이 멋진 해변'), '광안대교 야경이 멋진 해변');
-  assert.equal(cleanReview('장소| 부산 뮤지엄 원 온라인 결제| 할인 적용 불가'), undefined);
-  assert.equal(cleanReview('#감천문화마을 #부산가볼만한곳 #부산여행'), undefined);
-  assert.equal(cleanReview('① 뚝섬역 1번 출구 → ② 블루보틀 성수 카페'), undefined);
-  assert.equal(cleanReview('키리쉬 케이크 포장 서울특별시 중구 퇴계로49길 24'), undefined);
-  assert.equal(cleanReview('매일 08:00 오픈하는 카페'), undefined);
-  assert.equal(cleanReview('부산역에서 도보로 5분, 바로 앞이 바다예요'), '부산역에서 도보로 5분, 바로 앞이 바다예요');
-  assert.equal(cleanReview('부산 해운대 시장 맛집 다루동', '여행,명소>지역명소'), undefined);
-  assert.equal(cleanReview('성수 브런치 맛집', '음식점>카페,디저트'), '성수 브런치 맛집');
-  assert.equal(cleanReview(undefined), undefined);
-  // 그 장소 이름이 없는 글은 다른 곳 이야기
-  assert.equal(cleanReview('고성군 토성면 천진리에 자리 잡은 파파스튜의 다채로운 스튜', '호수', '송지호'), undefined);
-  assert.equal(cleanReview('바다 바로 앞에 있는 스위밍터틀에 다녀왔어요', '카페,디저트', '스위밍 터틀'), '바다 바로 앞에 있는 스위밍터틀에 다녀왔어요');
-  assert.equal(cleanReview('송지호관망타워는 강원도 고성군 죽왕면 동해대로에 위치하고 있으며 2007년 7월 5일 개관하였다.... 30) 청초호 피노디아 엑스포타워', '전망대', '피노디아 엑스포 타워'), undefined);
-  assert.equal(cleanReview('조용한 카페에 다녀왔어요', '카페,디저트', '카페 다솜'), undefined);
-});
-
-test('야경 테마는 저녁 6시 전에 닫는 곳을 뺀다', () => {
-  assert.deepEqual(['09:00~17:00', '10:00 ~ 22:00', '18:00~02:00', '09:00~18:00', '상시 개방', undefined].map((hours) => closesEarly({ hours })), [true, false, false, true, false, false]);
-  assert.ok([true, false].every((outdoor) => hotThemes(outdoor, true).at(-1).night));
-});
-
-test('비 오면 실내가 먼저, 같은 쪽끼리는 순위 그대로', () => {
-  const beach = { category: '여행,명소>해수욕장,해변', label: '광안리' };
-  const aqua = { category: '여행,명소>아쿠아리움', label: '씨라이프' };
-  const tower = { category: '여행,명소>타워', label: '부산타워' };
-  assert.equal(isOutsidePlace({ category: '여행,명소>지역명소', label: '해운대' }), true);
-  assert.equal(isOutsidePlace({ category: '여행,명소>체험마을', label: '감천문화마을' }), true);
-  assert.deepEqual(rainFirstOrder([beach, aqua, tower], true).map((p) => p.label), ['씨라이프', '부산타워', '광안리']);
-  assert.deepEqual(rainFirstOrder([beach, aqua], false).map((p) => p.label), ['광안리', '씨라이프']);
-});
-
-test('바깥 명소만 바깥 일정(음식점·실내는 아님)', () => {
-  const food = { category: '음식점>조개요리', label: '조개대표' };
-  const beach = { category: '여행,명소>해수욕장,해변', label: '광안리' };
-  const aqua = { category: '여행,명소>아쿠아리움', label: '씨라이프' };
-  assert.equal(isOutsidePlace(beach), true);
-  assert.equal(isOutsidePlace(aqua), false);
-  assert.equal(isOutsidePlace(food), false);
 });
 
 test('일정에는 장소 이름·좌표·실내외가 들어간다', () => {
