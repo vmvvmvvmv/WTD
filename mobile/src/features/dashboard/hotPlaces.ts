@@ -45,6 +45,15 @@ export function guideThemes(all: GuidePlace[], { center, day, home, outdoor, rai
   return indoor.length > 0 || raining ? indoor : pick(all);
 }
 
+// '네이버에서 더 보기': 네이버 지도 검색 화면만 엶(네이버 자료를 받거나 저장하지 않음). 두 낱말짜리 테마는 검색이 잘 되는 말 하나로
+const NAVER_WORDS: Record<string, string> = { '거리·마을': '가볼만한 거리', '바닷가': '해수욕장', '숲·공원': '공원', '자연 명소': '명소', '전망 명소': '전망대', '전시·박물관': '박물관', '전통·역사': '문화유적', '항구·시장': '시장', '호수·계곡': '계곡' };
+// 시·군이 있으면 거기까지('강원 고성군'), 광역시·특별시는 시 전체. 카페만 동 이름까지('부산 대신동 카페')
+export function naverMoreUrl(kind: string, region?: { city?: string; name?: string; region?: string }) {
+  const area = (region?.name ?? region?.region ?? '').split(' ')[0];
+  const query = [region?.city, (kind === CAFE || /[시군구]$/.test(area)) && area, NAVER_WORDS[kind] ?? kind].filter(Boolean).join(' ');
+  return `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
+}
+
 // 관광공사 이용 정보(서버 /dust/places/guide/info/)
 export type PlaceInfo = { fee?: string; hours?: string; menu?: string; overview?: string; rest?: string; tel?: string };
 // 관광공사 글의 '- 대인 32,000원- 소인 …' 같은 줄머리 기호를 ' · '로

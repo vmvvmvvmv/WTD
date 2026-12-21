@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, type ScrollViewInstance, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, type ScrollViewInstance, Text, View } from 'react-native';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 import { styles } from '../../styles/appStyles';
@@ -15,7 +15,7 @@ import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon } from '../shared/WeatherIcon';
 import { COPY } from '../../constants/copy';
 import { formatDistanceKm } from '../../features/region/regionPlaceSearch';
-import { type HotPlace, type HotTheme, placeInfoLine } from '../../features/dashboard/hotPlaces';
+import { type HotPlace, type HotTheme, naverMoreUrl, placeInfoLine } from '../../features/dashboard/hotPlaces';
 import { PlaceDetail } from './PlaceDetail';
 
 // 홈 '활동 가이드' 탭: 오늘 일정마다 날씨 판단을 보여 주고, 일정이 없으면 추천 가이드(동네 핫플, 못 찾으면 오늘 날씨 안내)를 보여 줍니다.
@@ -26,7 +26,9 @@ export function HomeActivityGuideList({
   hotGroups = [],
   hotExpanded,
   hotLoading,
+  hotKey,
   hotPage = 0,
+  hotRegion,
   onAddHotPlace,
   onChangeHotPage,
   onToggleHot,
@@ -44,8 +46,12 @@ export function HomeActivityGuideList({
   // 테마(칩)마다 그날의 3곳. hotPage는 지금 보는 테마
   hotGroups?: HotTheme[];
   hotPage?: number;
+  // 지역·테마 묶음. 바뀌면 옆으로 넘기는 목록을 첫 장부터 새로 그림
+  hotKey?: string;
   // 장소 목록을 처음 받는 중
   hotLoading?: boolean;
+  // '네이버에서 더 보기' 검색에 넣을 지역
+  hotRegion?: { city?: string; name?: string; region?: string };
   onChangeHotPage?: (page: number) => void;
   // 오늘 일정이 있는 날: 일정 아래 접힌 '추천 가이드' 한 줄을 펼침/접음
   hotExpanded?: boolean;
@@ -88,6 +94,20 @@ export function HomeActivityGuideList({
       <Text numberOfLines={1} style={[styles.hotPlaceRainNoteText, { color: accentTone }]}>{rainInfo}</Text>
     </View>
   );
+  // 제목 오른쪽 끝. 비 안내가 같이 뜨는 날은 자리가 좁아 짧게
+  const moreKind = hotGroups[hotPage]?.kind;
+  const moreLink = moreKind && (
+    <Pressable
+      accessibilityLabel={`${moreKind} 네이버 지도에서 더 보기`}
+      accessibilityRole="link"
+      hitSlop={12}
+      onPress={() => Linking.openURL(naverMoreUrl(moreKind, hotRegion)).catch(() => {})}
+      style={({ pressed }) => [styles.hotNaverLink, pressed && styles.pressedFeedback]}
+    >
+      <Text style={[styles.hotNaverLinkText, { color: accentTone }]}>{rainNote ? '네이버' : '네이버에서 더 보기'}</Text>
+      <DoodleIcon name="chevron-forward" size={13} />
+    </Pressable>
+  );
   const hotList = (
         <View onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}>
           {/* 테마 칩: 누르면 그 테마로(아래 목록을 옆으로 넘겨도 바뀜). 칩이 많아 칩 줄도 옆으로 밀어 봄 */}
@@ -118,6 +138,7 @@ export function HomeActivityGuideList({
                 if (page !== hotPage) onChangeHotPage?.(page);
               }}
               pagingEnabled
+              key={hotKey}
               ref={pager}
               showsHorizontalScrollIndicator={false}
               style={pageHeights[hotPage] ? { height: pageHeights[hotPage] } : undefined}
@@ -167,10 +188,13 @@ export function HomeActivityGuideList({
     <View style={hidden && styles.homeSectionHidden}>
       {/* 일정이 없을 때는 추천 가이드라는 것을 먼저 알립니다. 동네 핫플을 찾았으면 그걸, 못 찾았으면 오늘 날씨 안내를 보여 줌. */}
       {activityGuideRows.length === 0 && (
-        <View accessibilityLabel={`추천 가이드. 오늘 등록된 일정이 없어서 ${showHotPlaces ? '많이 찾는 놀 곳을 추천해요. 누르면 자세히 봐요' : '오늘 날씨로 만든 가이드를 보여 드려요'}`} accessible style={styles.defaultGuideSourceRow}>
+        <View style={styles.defaultGuideSourceRow}>
+        <View accessibilityLabel={`추천 가이드. 오늘 등록된 일정이 없어서 ${showHotPlaces ? '많이 찾는 놀 곳을 추천해요. 누르면 자세히 봐요' : '오늘 날씨로 만든 가이드를 보여 드려요'}`} accessible style={styles.hotPlaceTitle}>
           <DoodleIcon name="compass-outline" size={17} />
           <Text style={styles.defaultGuideSourceTitle}>추천 가이드</Text>
           {showHotPlaces && rainNote ? rainHint : (!showHotPlaces && <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>일정을 넣으면 맞춤 가이드로 바뀌어요</Text>)}
+        </View>
+        {showHotPlaces && moreLink}
         </View>
       )}
       {showHotPlaces && hotList}
@@ -282,18 +306,24 @@ export function HomeActivityGuideList({
       {/* 일정이 있는 날: 접힌 '추천 가이드' 한 줄, 누르면 칩·장소 목록이 펼쳐짐 */}
       {hasSchedule && !!onAddHotPlace && !!onToggleHot && (
         <>
+          <View style={[styles.defaultGuideSourceRow, styles.hotPlaceToggle]}>
           <Pressable
             accessibilityLabel={`추천 가이드, 많이 찾는 놀 곳. 누르면 ${hotExpanded ? '접어요' : '펼쳐요'}`}
             accessibilityRole="button"
             accessibilityState={{ expanded: !!hotExpanded }}
             onPress={onToggleHot}
-            style={({ pressed }) => [styles.defaultGuideSourceRow, styles.hotPlaceToggle, pressed && styles.pressedFeedback]}
+            style={({ pressed }) => [styles.hotPlaceTitle, pressed && styles.pressedFeedback]}
           >
             <DoodleIcon name="compass-outline" size={17} />
             <Text style={styles.defaultGuideSourceTitle}>추천 가이드</Text>
             {hotExpanded && rainNote ? rainHint : (!hotExpanded && <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>놀 곳 보기</Text>)}
+          </Pressable>
+          {hotExpanded && hotReady && moreLink}
+          {/* 화살표도 눌러 접고 폄(화면 읽기는 앞의 제목 버튼이 맡음) */}
+          <Pressable accessibilityElementsHidden hitSlop={12} importantForAccessibility="no-hide-descendants" onPress={onToggleHot}>
             <DoodleIcon name={hotExpanded ? 'chevron-up' : 'chevron-down'} size={16} />
           </Pressable>
+          </View>
           {hotExpanded && hotLoading && <Text style={styles.hotThemeEmpty}>찾는 중…</Text>}
           {hotExpanded && hotReady && hotList}
         </>

@@ -222,6 +222,10 @@ const appStyles = StyleSheet.create({
   hotPlaceMeta: { color: textColors.secondary, fontSize: 11, fontWeight: '500', marginTop: 4 },
   hotPlaceReview: { color: textColors.secondary, fontSize: 12, lineHeight: 17, marginTop: 4 },
   hotPlaceRainNote: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 4, justifyContent: 'flex-end' },
+  // 제목 줄에서 버튼을 뺀 나머지 자리
+  hotPlaceTitle: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 5 },
+  hotNaverLink: { alignItems: 'center', flexDirection: 'row', gap: 2 },
+  hotNaverLinkText: { fontSize: 12, fontWeight: '700' },
   hotPlaceRainNoteText: { flexShrink: 1, fontSize: 11, fontWeight: '700' },
   hotPlaceMore: { alignItems: 'center', justifyContent: 'center', minHeight: 40 },
   hotPlaceMoreText: { fontSize: 13, fontWeight: '700' },
