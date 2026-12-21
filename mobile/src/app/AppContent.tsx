@@ -11,7 +11,7 @@ import { useRegionTransition } from '../components/home/useRegionTransition';
 import { FullMapScreen } from '../components/map/FullMapScreen';
 import { useMapSearch } from '../components/map/useMapSearch';
 import { normalizeLatLng } from '../utils/geo';
-import type { RegionSearchResult } from '../features/region/regionPlaceSearch';
+import { addrDistricts, type RegionSearchResult } from '../features/region/regionPlaceSearch';
 import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
 import { useMapTabLifecycle } from '../components/map/useMapTabLifecycle';
 import { RegionPanel } from '../components/settings/RegionPanel';
@@ -730,6 +730,7 @@ export function AppContent() {
             outfitEnabled={outfitSettings.enabled}
             outfitFallbackLocation={selectedRegion}
             hotPlaceCenter={normalizeLatLng(findStationForRegion(selectedRegion)?.lat, findStationForRegion(selectedRegion)?.lng)}
+            hotPlaceDistrict={addrDistricts(findStationForRegion(selectedRegion)?.addr)[0]}
             outfitFigure={outfitSettings.figure}
             outfitSensitivity={outfitSettings.sensitivity}
             sensitiveMode={outfitSettings.sensitiveMode}

@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { cleanReview, dailyThree, placeInfoLine, tidyInfo, hasSea, hotPlaceEvent, hotThemes, interleave, nextThemeQuery, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
+const { cleanReview, closesEarly, dailyThree, placeInfoLine, tidyInfo, hasSea, hotAreaName, hotPlaceEvent, hotThemes, interleave, nextThemeQuery, hotPlaceLists, isOutsidePlace, placeArea, rainFirstOrder } = await import('./hotPlaces.ts');
 
 const near = { lat: 35.11, lng: 129.02 };
 const at = (label, km = 0) => ({ label, lat: near.lat + km / 111, lng: near.lng });
@@ -22,9 +22,11 @@ test('날씨·지역에 맞는 테마: 실내 날은 늘 실내 놀거리부터,
   const titles = (...args) => hotThemes(...args).map((theme) => theme.title);
   assert.deepEqual(titles(false, true), ['실내 놀거리', '레트로 감성', '전시·미술관', '야경']);
   assert.deepEqual(titles(true, true), ['오션뷰', '바닷가 산책', '전통·역사', '야경']);
-  assert.deepEqual(titles(true, false), ['루프탑·정원 카페', '공원 산책', '전통·역사', '야경']);
-  assert.ok([['부산', '서구'], ['인천광역시', '남동구'], ['강원', '강릉시'], ['경남', '창원시 성산구']].every((area) => hasSea(...area)));
+  assert.deepEqual(titles(true, false), ['분위기 좋은 카페', '공원 산책', '전통·역사', '야경']);
+  assert.ok([['부산', '서구'], ['인천광역시', '남동구'], ['강원', '강릉시'], ['경남', '창원시']].every((area) => hasSea(...area)));
   assert.ok([['서울', '강남구'], ['대전', '서구'], ['경기', '수원시'], ['광주', '남구'], [undefined, undefined]].every((area) => !hasSea(...area)));
+  // 구로 나뉜 도시는 시 전체, 도는 시·군까지 넣어 검색
+  assert.deepEqual([hotAreaName('서울', '강남구'), hotAreaName('강원', '강릉시'), hotAreaName('인천', '강화군'), hotAreaName('세종', undefined)], ['서울', '강원 강릉시', '인천 강화군', '세종']);
   // 날마다 검색어와 보여 줄 3곳이 바뀜
   assert.notEqual(hotThemes(true, true, '2026-12-21')[0].queries[0], hotThemes(true, true, '2026-12-22')[0].queries[0]);
   const five = ['a', 'b', 'c', 'd', 'e'];
@@ -53,6 +55,11 @@ test('종류마다 순위 그대로 두고, 겹치거나 먼 곳·주거는 뺀�
   const meal = { ...at('진양호횟집'), category: '음식점>생선회' };
   const cafe = { ...at('바다카페'), category: '음식점>카페,디저트' };
   assert.deepEqual(labels(hotPlaceLists([[meal, cafe, at('송도공원')]], near)), [['바다카페', '송도공원']]);
+});
+
+test('숙소·매표소·닫힌 곳은 뺀다', () => {
+  const list = [{ ...at('오아시스휴양펜션'), category: '숙박>펜션' }, { ...at('대한다원매표소'), category: '시설물>관리,안내' }, { ...at('낙강물길공원(임시폐쇄)'), category: '여행,명소>근린공원' }, { ...at('탈춤공원'), category: '여행,명소>테마공원' }];
+  assert.deepEqual(hotPlaceLists([list], near)[0].map((place) => place.label), ['탈춤공원']);
 });
 
 test('전시 테마엔 전시하는 곳만 남긴다', () => {
@@ -84,7 +91,18 @@ test('장소 소개가 아닌 블로그 요약은 숨긴다', () => {
   assert.equal(cleanReview('광안대교 야경이 멋진 해변'), '광안대교 야경이 멋진 해변');
   assert.equal(cleanReview('장소| 부산 뮤지엄 원 온라인 결제| 할인 적용 불가'), undefined);
   assert.equal(cleanReview('#감천문화마을 #부산가볼만한곳 #부산여행'), undefined);
+  assert.equal(cleanReview('① 뚝섬역 1번 출구 → ② 블루보틀 성수 카페'), undefined);
+  assert.equal(cleanReview('키리쉬 케이크 포장 서울특별시 중구 퇴계로49길 24'), undefined);
+  assert.equal(cleanReview('매일 08:00 오픈하는 카페'), undefined);
+  assert.equal(cleanReview('부산역에서 도보로 5분, 바로 앞이 바다예요'), '부산역에서 도보로 5분, 바로 앞이 바다예요');
+  assert.equal(cleanReview('부산 해운대 시장 맛집 다루동', '여행,명소>지역명소'), undefined);
+  assert.equal(cleanReview('성수 브런치 맛집', '음식점>카페,디저트'), '성수 브런치 맛집');
   assert.equal(cleanReview(undefined), undefined);
+});
+
+test('야경 테마는 저녁 6시 전에 닫는 곳을 뺀다', () => {
+  assert.deepEqual(['09:00~17:00', '10:00 ~ 22:00', '18:00~02:00', '09:00~18:00', '상시 개방', undefined].map((hours) => closesEarly({ hours })), [true, false, false, false, false, false]);
+  assert.ok([true, false].every((outdoor) => hotThemes(outdoor, true).at(-1).night));
 });
 
 test('비 오면 실내가 먼저, 같은 쪽끼리는 순위 그대로', () => {
