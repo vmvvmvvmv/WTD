@@ -256,5 +256,12 @@ class NaverPlaceSearchTests(TestCase):
         api_get.side_effect = RuntimeError("down")
         self.assertEqual(places.search_place_review("부산 해목", name="해목"), {"text": "", "link": ""})
 
+    def test_has_name_ignores_generic_words_and_guards_short_names(self):
+        self.assertTrue(places._has_name("지금 영도 복합문화공간 '피아크'에서는", "피아크 카페&베이커리", "부산 피아크 카페&베이커리"))
+        self.assertFalse(places._has_name("[부산/초량] 모듬생선구이, 덕미생선구이", "덕미 기장점", "부산 덕미 기장점"))
+        self.assertTrue(places._has_name("네이버 플레이스 덕미 : 네이버", "덕미 기장점", "부산 덕미 기장점"))
+        self.assertTrue(places._has_name("덕미는 바다가 보여요", "덕미 기장점", "부산 덕미 기장점"))
+        self.assertFalse(places._has_name("아무 글", "카페 베이커리", "부산 카페 베이커리"))
+
     def test_place_names_unescape_html(self):
         self.assertEqual(places._strip_html("<b>KT&amp;G</b> 상상마당 &lt;부산&gt;"), "KT&G 상상마당 <부산>")
