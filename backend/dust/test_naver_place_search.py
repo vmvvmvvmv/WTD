@@ -169,6 +169,19 @@ class NaverPlaceSearchTests(TestCase):
         ]}))
         self.assertEqual(places.search_place_image("강원 고성군 스위밍 터틀", name="스위밍 터틀"), "")
         self.assertEqual(places.search_place_image("강원 고성군 송지호", name="송지호"), "https://x/lake.jpg")
+        # 집회·사건 기사 사진도 건너뛰고, 그런 말이 장소 이름이면 그대로 씀
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "설악 케이블카 반대 기자회견 열려", "link": "http://n/1.jpg", "thumbnail": "https://x/press.jpg"},
+            {"title": "설악 케이블카, 자연과 반자연의 싸움...목숨 걸어야", "link": "http://n/2.jpg", "thumbnail": "https://x/protest.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("강원 고성군 설악케이블카", name="설악케이블카"), "")
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "제주 호텔난타 전경", "link": "http://n/1.jpg", "thumbnail": "https://x/nanta.jpg"},
+        ]}))
+        self.assertEqual(places.search_place_image("제주 호텔난타", name="호텔난타"), "https://x/nanta.jpg")
+        api_get.return_value = Mock(status_code=200, json=Mock(return_value={"items": [
+            {"title": "송지호 둘레길을 걸어요", "link": "http://n/3.jpg", "thumbnail": "https://x/lake.jpg"},
+        ]}))
         self.assertEqual(places.search_place_image("강원 고성군 카페 송지호", name="카페 송지호"), "https://x/lake.jpg")
         self.assertEqual(places.search_place_image("강원 고성군 고성 송지호", name="고성 송지호"), "https://x/lake.jpg")
         api_get.side_effect = RuntimeError("down")
