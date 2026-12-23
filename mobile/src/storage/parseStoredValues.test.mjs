@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { parseStoredFavoriteRegions, parseStoredMapRecentSearches, parseStoredNotificationSettings } = await import('./parseStoredValues.ts');
+const { parseDayFrame, parseStoredFavoriteRegions, parseStoredMapRecentSearches, parseStoredNotificationSettings } = await import('./parseStoredValues.ts');
 
 test('즐겨찾기·최근 검색은 깨진 항목만 건너뛰고 나머지는 남긴다', () => {
   const favorites = parseStoredFavoriteRegions(JSON.stringify([null, 1, 'x', { city: '부산', region: '대신동' }]));
@@ -34,4 +34,10 @@ test('알림창 날씨는 켠 적이 없으면 꺼져 있다', () => {
   assert.equal(parseStoredNotificationSettings(JSON.stringify({ enabled: true })).statusBarWeather, false);
   assert.equal(parseStoredNotificationSettings(null).statusBarWeather, false);
   assert.equal(parseStoredNotificationSettings(JSON.stringify({ statusBarWeather: true })).statusBarWeather, true);
+});
+
+test('기상·수면 시각은 바꾼 것만 되살리고, 없거나 틀리면 07:00·23:00', () => {
+  const fallback = { sleep: '23:00', wake: '07:00' };
+  assert.deepEqual(['', null, '{', 'null', '{"sleep":"25:00","wake":7}'].map(parseDayFrame), Array(5).fill(fallback));
+  assert.deepEqual(parseDayFrame('{"sleep":"01:30"}'), { sleep: '01:30', wake: '07:00' });
 });

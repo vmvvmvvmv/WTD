@@ -31,19 +31,24 @@ export function toduLine({ day, hour, mood, rainOutlook }: { day: number; hour: 
   return lines[day % lines.length];
 }
 
-// 토두를 누를 때마다 돌아가며 하는 날씨 한마디: 지금 기온(어제와 비교)·내일 기온·비 소식, 그다음 기분 문장들.
-export function toduTapLines({ mood, now, rainOutlook, tomorrow = [], yesterday }: { mood: ToduMood; now?: number; rainOutlook?: string; tomorrow?: readonly number[]; yesterday?: number }) {
-  const lines: string[] = [];
+export type ToduFacts = { now?: string; rain?: string; tomorrow?: string };
+// 날씨 사실 한 줄씩: 지금 기온(어제와 비교)·내일 기온·비 소식
+export function toduFacts({ now, rainOutlook, tomorrow = [], yesterday }: { now?: number; rainOutlook?: string; tomorrow?: readonly number[]; yesterday?: number }): ToduFacts {
+  const facts: ToduFacts = {};
   if (now !== undefined) {
     const diff = yesterday === undefined ? null : Math.round(now - yesterday);
     const compare = diff === null ? '' : diff === 0 ? '. 어제랑 비슷해요' : `. 어제보다 ${Math.abs(diff)}° ${diff > 0 ? '따뜻해요' : '추워요'}`;
-    lines.push(`지금 ${Math.round(now)}°예요${compare}`);
+    facts.now = `지금 ${Math.round(now)}°예요${compare}`;
   }
   if (tomorrow.length) {
     const low = Math.round(Math.min(...tomorrow));
     const high = Math.round(Math.max(...tomorrow));
-    lines.push(`내일은 ${low}~${high}°래요${high <= 5 ? '. 목도리 챙겨요' : ''}`);
+    facts.tomorrow = `내일은 ${low}~${high}°래요${high <= 5 ? '. 목도리 챙겨요' : ''}`;
   }
-  if (rainOutlook) lines.push(rainOutlook);
-  return [...lines, ...LINES[mood]];
+  if (rainOutlook) facts.rain = rainOutlook;
+  return facts;
 }
+
+// 토두가 돌아가며 하는 날씨 한마디: 날씨 사실, 그다음 기분 문장들.
+export const toduTapLines = (mood: ToduMood, { now, rain, tomorrow }: ToduFacts) =>
+  [...[now, tomorrow, rain].filter((line) => line !== undefined), ...LINES[mood]];

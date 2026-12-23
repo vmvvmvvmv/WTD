@@ -457,17 +457,22 @@ function HomeMotionLayer({ children }: { children: ReactNode }) {
 // 미세먼지는 배너에 먼지 막을 덮지 않고 글자와 토두 마스크로만 알린다(먼지 막이 밤 배경을 탁한 회색으로 만들어서 뺌, 12-19).
 type HomeBannerSceneKind = { background: WeatherScene; motion: HomeWeatherMotionKind };
 
-function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: boolean; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
+function HomeBannerSceneLayer({ animate, groundHeight, precipitation, scene }: { animate: boolean; groundHeight?: number; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
   return (
     <>
-      <Image resizeMode="cover" source={HOME_BANNER_BACKGROUNDS[scene.background]} style={styles.homeGaugeFeatureImage} />
+      {/* 그림 비율은 2:1. 오른쪽에 맞춰야 밤 그림의 달이 잘리지 않고, 비 그림 맨 위에 남은 짙은 조각은 살짝 키워 잘라 낸다. */}
+      <View style={groundHeight ? { bottom: 0, height: groundHeight, overflow: 'hidden', position: 'absolute', right: 0, width: groundHeight * 2 } : StyleSheet.absoluteFill}>
+        <Image resizeMode="cover" source={HOME_BANNER_BACKGROUNDS[scene.background]} style={[styles.homeGaugeFeatureImage, !!groundHeight && { height: '105%', top: undefined }]} />
+      </View>
       {animate && (
         <HomeMotionLayer>
           {(scene.motion === 'rain' || scene.motion === 'snow') && <HomePrecipitationOverlay conditions={precipitation} kind={scene.motion} />}
           {scene.motion === 'thunder' && <><HomePrecipitationOverlay conditions={precipitation} kind="rain" /><HomeLightningFlash /></>}
-          {scene.motion === 'wind' && <HomeWindOverlay />}
-          {scene.motion === 'clear' && (scene.background === 'night' ? <HomeNightSkyOverlay /> : <HomeClearSkyOverlay />)}
-          {scene.motion === 'cloudy' && <HomeCloudDriftOverlay />}
+          <View style={groundHeight ? { bottom: 0, height: groundHeight, left: 0, position: 'absolute', right: 0 } : StyleSheet.absoluteFill}>
+            {scene.motion === 'wind' && <HomeWindOverlay />}
+            {scene.motion === 'clear' && (scene.background === 'night' ? <HomeNightSkyOverlay /> : <HomeClearSkyOverlay />)}
+            {scene.motion === 'cloudy' && <HomeCloudDriftOverlay />}
+          </View>
         </HomeMotionLayer>
       )}
     </>
@@ -476,7 +481,8 @@ function HomeBannerSceneLayer({ animate, precipitation, scene }: { animate: bool
 
 // 배너 배경 이미지와 비·눈·구름 효과를 한 장면으로 보고, 장면이 바뀌면
 // 이전 장면은 서서히 사라지고(페이드 아웃) 새 장면은 서서히 나타납니다(페이드 인).
-export function HomeBannerScene({ animate, precipitation, scene }: { animate: boolean; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
+// groundHeight: 구름·달·해를 아래 이 높이 안에만 그리고 위는 하늘색만 둔다(위에 글자를 얹는 첫 실행 배너용). 폭은 이 값의 두 배까지.
+export function HomeBannerScene({ animate, groundHeight, precipitation, scene }: { animate: boolean; groundHeight?: number; precipitation?: HomePrecipitationConditions; scene: HomeBannerSceneKind }) {
   const sceneKey = `${scene.background}-${scene.motion}`;
   const [shown, setShown] = useState<{ current: HomeBannerSceneKind; key: string; previous?: HomeBannerSceneKind & { key: string } }>(
     { current: scene, key: sceneKey },
@@ -507,7 +513,7 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: WEATHER_SCENE_COLORS[shown.previous.background], opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
         >
-          <HomeBannerSceneLayer animate={animate} precipitation={precipitation} scene={shown.previous} />
+          <HomeBannerSceneLayer animate={animate} groundHeight={groundHeight} precipitation={precipitation} scene={shown.previous} />
         </Animated.View>
       )}
       <Animated.View
@@ -515,7 +521,7 @@ export function HomeBannerScene({ animate, precipitation, scene }: { animate: bo
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: WEATHER_SCENE_COLORS[shown.current.background] }, shown.previous && { opacity: progress }]}
       >
-        <HomeBannerSceneLayer animate={animate} precipitation={precipitation} scene={shown.current} />
+        <HomeBannerSceneLayer animate={animate} groundHeight={groundHeight} precipitation={precipitation} scene={shown.current} />
       </Animated.View>
     </>
   );

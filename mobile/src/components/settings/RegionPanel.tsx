@@ -130,7 +130,7 @@ export function RegionPanel({
           </View>
         </View>
         <NotificationToggleRow
-          description="오늘 날씨와 일정 시간 날씨 기준"
+          description="오늘 날씨 기준"
           label="옷차림 추천 보기"
           value={outfitSettings.enabled}
           onValueChange={(value) => onUpdateOutfitSetting('enabled', value)}
@@ -169,13 +169,13 @@ export function RegionPanel({
           </View>
         </View>
         <NotificationToggleRow
-          description="미세먼지 '보통'부터 주의 안내"
+          description="어린이·노약자·호흡기 질환자용. 미세먼지 '보통'부터 주의 안내"
           label="민감군 모드"
           value={outfitSettings.sensitiveMode}
           onValueChange={(value) => onUpdateOutfitSetting('sensitiveMode', value)}
         />
         <NotificationToggleRow
-          description={"미세먼지 50 · 초미세먼지 25를 넘으면 '나쁨'\n지도 색과 나쁨 알림은 환경공단 기준"}
+          description={"세계보건기구의 더 엄격한 기준\n미세먼지 50 · 초미세먼지 25를 넘으면 '나쁨'\n지도 색과 나쁨 알림은 환경공단 기준"}
           label="WHO 미세먼지 기준"
           value={outfitSettings.whoDustStandard}
           onValueChange={(value) => onUpdateOutfitSetting('whoDustStandard', value)}
@@ -360,7 +360,7 @@ export function RegionPanel({
         />
         {/* 아침 날씨·미세먼지·기상특보는 서버가 보내는 알림이라, 서버에 저장하는 정보를 토글 바로 아래에 알린다. */}
         <Text style={styles.settingsUnavailableText}>
-          아침 날씨·미세먼지·특보 알림을 보내려고 알림 주소·지역·일정 날짜/시간을 서버에 저장해요.{' '}
+          아침 날씨·미세먼지·특보 알림을 보내려고 이 기기의 알림용 주소·지역·일정 날짜/시간을 서버에 저장해요.{' '}
           <Text
             accessibilityRole="link"
             onPress={() => { Linking.openURL(PRIVACY_POLICY_URL).catch(() => {}); }}
@@ -383,7 +383,7 @@ export function RegionPanel({
 
         {favoriteRegions.length === 0 ? (
           <View style={styles.emptyFavoriteBox}>
-            <Text style={styles.mutedText}>{'저장된 지역이 없어요.'}</Text>
+            <Text style={styles.mutedText}>{'홈에서 지역을 검색한 뒤 별을 누르면 여기에 모여요.'}</Text>
           </View>
         ) : (
           <>
@@ -442,7 +442,7 @@ export function RegionPanel({
         </View>
         <View style={styles.settingsInfoRow}>
           <Text style={styles.settingsInfoLabel}>데이터 출처</Text>
-          <Text style={styles.settingsInfoValue}>대기질: 한국환경공단 에어코리아{'\n'}날씨: 기상청 단기·중기예보{'\n'}제공: 공공데이터포털(data.go.kr)</Text>
+          <Text style={styles.settingsInfoValue}>대기질: 한국환경공단 에어코리아{'\n'}날씨: 기상청 단기·중기예보{'\n'}제공: 공공데이터포털(data.go.kr){'\n'}지도 경계: 통계청 SGIS, vuski/admdongkor 가공(CC BY 4.0)</Text>
         </View>
         <Pressable
           accessibilityLabel="개인정보 처리방침 열기"

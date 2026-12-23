@@ -7,6 +7,8 @@ import { airQualityThresholds, getAirQualityMeta } from '../airQuality/airQualit
 
 export type HomeMetricSlide = {
   comparison: string;
+  // 체감온도(반올림한 정수). 기온 칸에만.
+  feelsLike?: number;
   gaugeSize: number;
   label: string;
   progress: number;
@@ -51,10 +53,21 @@ function bandStatus(value: number | undefined, bands: [number, string, keyof typ
   return { status, tone: TONE[tone] };
 }
 
-export const temperatureStatus = (value?: number) => bandStatus(value, [[0, '매우 추움', 'danger'], [5, '추움', 'caution'], [12, '쌀쌀함', 'normal'], [20, '선선함', 'normal'], [27, '따뜻함', 'normal'], [32, '더움', 'caution'], [Infinity, '매우 더움', 'danger']]);
+// 추운 쪽은 파랑(주황·빨강은 더위로 읽힘).
+export const temperatureStatus = (value?: number) => bandStatus(value, [[0, '매우 추움', 'normal'], [5, '추움', 'normal'], [12, '쌀쌀함', 'normal'], [20, '선선함', 'normal'], [27, '따뜻함', 'normal'], [32, '더움', 'caution'], [Infinity, '매우 더움', 'danger']]);
 export const humidityStatus = (value?: number) => bandStatus(value, [[30, '건조', 'caution'], [40, '보통', 'normal'], [61, '쾌적', 'normal'], [71, '보통', 'normal'], [Infinity, '습함', 'caution']]);
 export const windStatus = (value?: number) => bandStatus(value, [[4, '잔잔함', 'normal'], [8, '바람 조금', 'normal'], [13, '바람 강함', 'caution'], [Infinity, '매우 강함', 'danger']]);
 export const rainStatus = (value?: number) => bandStatus(value, [[0.1, '비 없음', 'normal'], [1, '약한 비', 'normal'], [5, '비', 'caution'], [Infinity, '많은 비', 'danger']]);
+
+// 겨울 체감온도. 옷차림 추천(서버 aggregation.py의 wind_chill)과 같은 식·조건이라 숫자가 서로 맞는다.
+// 기온과 같아도 늘 보여 준다(12-23 사용자 결정).
+// shortcut: 10°가 넘으면 기온 그대로, 서버에 여름 체감 식이 생기면 여기도 맞추기.
+export function feelsLike(temperature?: number, windSpeed?: number) {
+  if (temperature === undefined) return undefined;
+  if (windSpeed === undefined || temperature > 10 || windSpeed < 1.3) return Math.round(temperature);
+  const wind = (windSpeed * 3.6) ** 0.16;
+  return Math.round(13.12 + 0.6215 * temperature - 11.37 * wind + 0.3965 * temperature * wind);
+}
 
 function gaugeProgress(value: number | undefined, max: number) {
   return typeof value === 'number' ? Math.max(0.04, Math.min(1, Math.abs(value) / max)) : 0.04;
@@ -102,8 +115,12 @@ function todayDustPoints(items: HourlyDustItem[], todayDateLabel: string, key: '
 }
 
 // 비 소식 한 줄(배너 강수량 칸): 지금 비·눈이 오면 언제 그치는지, 아니면 언제부터 오는지 앞으로 24시간 안에서 찾는다.
-// 앞으로는 시간별 예보 칸의 비·눈 표시(isRainy)를 따른다. 남은 예보가 세 시간도 안 되면 말하지 않는다(어제와 비교로 돌아감).
-type OutlookHour = { date: string; hour: string; isRainy: boolean; label?: string };
+// 앞으로는 시간별 예보 칸의 그림(날씨 이름)과 강수량을 따른다. 확률만 높은 시간은 구름 그림이라 비로 치지 않는다. 남은 예보가 세 시간도 안 되면 말하지 않는다(어제와 비교로 돌아감).
+type OutlookHour = { date: string; hour: string; label?: string; rainMm?: number; rainProbability?: number };
+function isWetHour({ label, rainMm }: OutlookHour) {
+  const kind = getWeatherVisualKind(label);
+  return kind === 'rain' || kind === 'snow' || (rainMm ?? 0) > 0;
+}
 export function rainOutlookText(items: OutlookHour[], now: Date, current?: { label?: string; rainMm?: number }) {
   const start = new Date(now);
   start.setMinutes(0, 0, 0);
@@ -130,11 +147,15 @@ export function rainOutlookText(items: OutlookHour[], now: Date, current?: { lab
   const nowKind = getWeatherVisualKind(current?.label);
   if ((current?.rainMm ?? 0) >= 0.1 || nowKind === 'rain' || nowKind === 'snow') {
     const [topic, subject] = words(current?.label);
-    const stop = ahead.find((item) => !item.isRainy);
+    const stop = ahead.find((item) => !isWetHour(item));
     return stop ? `${topic} ${when(stop)}쯤 그쳐요` : `${when(ahead[ahead.length - 1])}까지 ${subject} 계속 와요`;
   }
-  const first = ahead.find((item) => item.isRainy);
-  return first ? `${when(first)}쯤부터 ${words(first.label)[1]} 와요` : `${when(ahead[ahead.length - 1])}까지 비·눈 소식이 없어요`;
+  const first = ahead.find(isWetHour);
+  if (first) return `${when(first)}쯤부터 ${words(first.label)[1]} 와요`;
+  // 옷차림은 확률 30%부터 우산을 권한다(서버 rule_engine). '소식이 없어요'라고 하면 서로 어긋나 보여 확률을 말한다.
+  const likely = ahead.reduce((best, item) => ((item.rainProbability ?? 0) > (best.rainProbability ?? 0) ? item : best));
+  if ((likely.rainProbability ?? 0) >= 30) return `${when(likely)} 비 올 확률 ${likely.rainProbability}%예요`;
+  return `${when(ahead[ahead.length - 1])}까지 비·눈 소식이 없어요`;
 }
 
 export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gaugeSize, pastItems, rainOutlook, todayDateLabel, todayDustItems = [], todayTemperatures = [], tomorrowTemperatures = [], weather, whoDust = false, yesterdayWeather }: BuildHomeMetricSlidesInput): HomeMetricSlide[] {
@@ -153,8 +174,8 @@ export function buildHomeMetricSlides({ currentO3, currentPm10, currentPm25, gau
   const pm25 = getAirQualityMeta('pm25', currentPm25, whoDust);
   const o3 = getAirQualityMeta('o3', currentO3);
   return [
-    { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), gaugeSize, label: '기온', todayRange: temperatureRangeText(todayTemperatures, tomorrowTemperatures), progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
-    { comparison: yesterdayComparison(weather?.humidity, yesterdayWeather?.humidity, '%p'), gaugeSize, label: '습도', progress: gaugeProgress(weather?.humidity, 100), status: humidity.status, title: '습도', tone: humidity.tone, unit: '%', value: metricValue(weather?.humidity, 0) },
+    { comparison: yesterdayComparison(weather?.temperature, yesterdayWeather?.temperature, '°'), feelsLike: feelsLike(weather?.temperature, weather?.windSpeed), gaugeSize, label: '기온', todayRange: temperatureRangeText(todayTemperatures, tomorrowTemperatures), progress: gaugeProgress(weather?.temperature, 40), status: temperature.status, title: weather?.label ? `기온 · ${weather.label}` : '기온', tone: temperature.tone, unit: '°', value: metricValue(weather?.temperature, 0) },
+    { comparison: yesterdayComparison(weather?.humidity, yesterdayWeather?.humidity, '%'), gaugeSize, label: '습도', progress: gaugeProgress(weather?.humidity, 100), status: humidity.status, title: '습도', tone: humidity.tone, unit: '%', value: metricValue(weather?.humidity, 0) },
     { comparison: yesterdayComparison(weather?.windSpeed, yesterdayWeather?.windSpeed, 'm/s', 1), gaugeSize, label: '풍속', progress: gaugeProgress(weather?.windSpeed, 20), status: wind.status, title: '풍속', tone: wind.tone, unit: 'm/s', value: metricValue(weather?.windSpeed, 1) },
     { comparison: rainOutlook ?? yesterdayComparison(weather?.rainMm, yesterdayWeather?.rainMm, 'mm', 1), gaugeSize, label: '강수량', progress: gaugeProgress(weather?.rainMm, 20), status: rain.status, title: '강수량', tone: rain.tone, unit: 'mm', value: metricValue(weather?.rainMm, 1) },
     { comparison: yesterdayComparison(currentPm10, yesterdayPm10, '㎍/m³'), gaugeSize, label: 'PM10', todayRange: todayRangeText(todayDustPoints(todayDustItems, todayDateLabel, 'pm10Value'), ''), progress: gaugeProgress(currentPm10, airQualityThresholds('pm10', whoDust)[2]), status: pm10.label, title: '미세먼지', tone: pm10.tone, unit: 'µg/m³', value: metricValue(currentPm10, 0) },

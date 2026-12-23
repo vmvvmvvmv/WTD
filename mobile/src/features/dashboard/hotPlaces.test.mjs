@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { guideThemes, hotPlaceEvent, naverMoreUrl, placeArea, placeInfoLine, tidyInfo } = await import('./hotPlaces.ts');
+const { bannerThemes, guideThemes, hotPlaceEvent, isClosedToday, naverMoreUrl, openSlot, placeArea, placeInfoLine, placeOpenText, tidyInfo } = await import('./hotPlaces.ts');
 
 const day = '2026-12-21';
 const center = { lat: 35.11, lng: 129.02 };
@@ -75,6 +75,11 @@ test('관광공사 이용 정보를 목록 한 줄과 정보 창용으로 다듬
   assert.equal(placeInfoLine({ rest: '월요일 휴관' }), '월요일 휴관');
   assert.equal(placeInfoLine({ overview: '소개만 있음' }), undefined);
   assert.equal(placeInfoLine({ hours: '공연별로 상이함', rest: '연중무휴' }), '연중무휴');
+  assert.equal(placeOpenText({ hours: '05:00~20:00' }, '14:00'), '20:00까지');
+  assert.equal(placeOpenText({ hours: '15:00 ~ 21:00' }, '14:00'), '15:00부터');
+  assert.equal(placeOpenText({ hours: '상시 개방' }, '14:00'), '상시 개방');
+  assert.equal(placeOpenText({ rest: '점포별로 상이함' }, '14:00'), '쉬는 날 다름');
+  assert.equal(placeOpenText(undefined, '14:00'), undefined);
   assert.equal(tidyInfo(aquarium.fee), '대인(14세 이상) 32,000원 · 소인(36개월~초등학생) 27,500원 ※ 무료 36개월 미만');
 });
 
@@ -140,4 +145,47 @@ test('일정 추천 자동 테마', async () => {
   assert.equal(inFestivalTheme('겨울 눈·얼음', ev('광복로 겨울빛 트리축제', 'x', 'y'), 'x'), false);
   assert.equal(inFestivalTheme('가을 단풍', ev('가을 음악회', 'x', 'y', '공연'), 'x'), false);
   assert.equal(inFestivalTheme('빛축제', ev('광복로 겨울빛 트리축제', 'x', 'y', '축제'), 'x'), true);
+});
+
+test('배너는 테마마다 한 곳이고 날마다 바뀐다', () => {
+  const list = [{ kind: '바닷가', places: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }, { kind: '카페', places: [{ id: 'd' }, { id: 'e' }] }];
+  const ids = (day) => bannerThemes(list, day).map((theme) => theme.places.map((place) => place.id).join());
+  const days = ['2026-12-21', '2026-12-22', '2026-12-23'].map(ids);
+  assert.deepEqual([...new Set(days.map(([sea]) => sea))].sort(), ['a', 'b', 'c']);
+  assert.notEqual(days[0][1], days[1][1]);
+});
+
+test('오늘 문 닫은 곳은 같은 테마의 다음 장소로 바꾸고, 다 닫았으면 테마를 뺀다', () => {
+  const list = themes([...many('산', 1, 3), ...many('바닷가', 11, 3)]);
+  const first = bannerThemes(list, day)[0].places[0].id;
+  const swapped = bannerThemes(list, day, (item) => item.id === first);
+  assert.equal(swapped.length, 2);
+  assert.notEqual(swapped[0].places[0].id, first);
+  assert.deepEqual(bannerThemes(list, day, (item) => item.category === '산').map((theme) => theme.kind), ['바닷가']);
+});
+
+test('운영 시간과 쉬는 요일로 오늘 갈 수 있는지 본다', () => {
+  const museum = { hours: '10:00~18:00', rest: '매주 월요일(공휴일이면 다음 날)' };
+  // 2026-12-21은 월요일, 22일은 화요일
+  assert.equal(isClosedToday(museum, '2026-12-21', '11:00'), true);
+  assert.equal(isClosedToday(museum, '2026-12-22', '17:00'), false);
+  assert.equal(isClosedToday(museum, '2026-12-22', '18:00'), true);
+  // 산책하기 좋은 13~15시에 갈 곳: 15시에 여는 곳은 빼고 14시에 여는 곳은 둠
+  assert.equal(isClosedToday({ hours: '15:00~16:50' }, '2026-12-22', '13:00', '15:00'), true);
+  assert.equal(isClosedToday({ hours: '14:00~20:00' }, '2026-12-22', '13:00', '15:00'), false);
+  // 모르거나 늘 여는 곳, 쉬는 날을 단정할 수 없는 글은 빼지 않음
+  for (const info of [undefined, {}, { hours: '상시 개방' }, { hours: '24시간 (매점 09:00~18:00)' }, { rest: '연중무휴' }, { rest: '첫째 주 월요일' }]) assert.equal(isClosedToday(info, '2026-12-21', '23:00'), false);
+  // 자정을 넘기는 가게, 여름·겨울 시간이 다른 곳
+  assert.equal(isClosedToday({ hours: '18:00~02:00' }, '2026-12-21', '23:00'), false);
+  assert.equal(isClosedToday({ hours: '동절기 09:00~17:00 / 하절기 09:00~19:00' }, '2026-12-21', '18:00'), false);
+});
+
+test('추천 장소 일정은 여는 시간에 맞춘다', () => {
+  const museum = { hours: '10:00~18:00', rest: '매주 월요일' };
+  assert.deepEqual(openSlot(museum, { date: '2026-12-22', time: '09:00' }), { date: '2026-12-22', endTime: '11:00', time: '10:00' });
+  assert.deepEqual(openSlot(museum, { date: '2026-12-22', time: '14:00' }), { date: '2026-12-22', endTime: '15:00', time: '14:00' });
+  // 일요일 저녁이면 월요일(휴무)을 건너뛰고 화요일
+  assert.deepEqual(openSlot(museum, { date: '2026-12-20', time: '19:00' }), { date: '2026-12-22', endTime: '11:00', time: '10:00' });
+  assert.deepEqual(openSlot({ hours: '09:00~17:30' }, { date: '2026-12-22', time: '17:00' }), { date: '2026-12-22', endTime: '17:30', time: '17:00' });
+  assert.deepEqual(openSlot(undefined, { date: '2026-12-22', time: '22:00' }), { date: '2026-12-22', endTime: '23:00', time: '22:00' });
 });

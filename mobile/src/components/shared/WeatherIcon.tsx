@@ -4,10 +4,11 @@ import { SvgXml } from 'react-native-svg';
 
 import { flatIconSvg } from './flatIcons';
 
-export type WeatherIconKind = 'clear' | 'partlyCloudy' | 'cloudy' | 'rain' | 'snow' | 'wind' | 'thunder' | 'unknown';
+export type WeatherIconKind = 'clear' | 'clearNight' | 'partlyCloudy' | 'cloudy' | 'rain' | 'snow' | 'wind' | 'thunder' | 'unknown';
 
 const WEATHER_ICON_LABELS: Record<WeatherIconKind, string> = {
   clear: '맑음',
+  clearNight: '맑음',
   partlyCloudy: '구름 조금',
   cloudy: '흐림',
   rain: '비',

@@ -1,6 +1,7 @@
 import type { CurrentDustItem, HourlyDustItem, StationDustItem } from '../../types/dust';
 import type { RegionState } from '../../types/region';
 import type { WeatherHourlyItem, WeatherState } from '../../types/weather';
+import { toIsoDate } from '../../utils/date';
 
 type HourlyDustResponse = {
   items?: unknown[];
@@ -158,6 +159,14 @@ export function buildDashboardHourlyItems(
     no2Value: currentItem.no2Value,
     phase: 'stored',
   }];
+}
+
+// 받아 둔 '지금 날씨'가 지난 시각 것이면 시간별 줄의 이번 시각 칸을 준다. 정각이 지나고 새로 받기 전(최대 15분쯤)에
+// 맨 위 숫자는 지난 시각, '지금' 칸은 이번 시각이라 서로 다르게 보이던 것을 맞춘다. 이미 이번 시각이면 undefined.
+export function newerHourItem(weather: WeatherState | null, items: WeatherHourlyItem[], now: Date) {
+  const hourKey = `${toIsoDate(now)}T${String(now.getHours()).padStart(2, '0')}`;
+  if (!weather?.measured_at || weather.measured_at.slice(0, 13).replace(' ', 'T') >= hourKey) return undefined;
+  return items.find((item) => (item.date && item.hour ? `${item.date}T${item.hour.slice(0, 2)}` : item.measuredAt?.slice(0, 13)) === hourKey);
 }
 
 export function buildDashboardWeatherHourlyItems(

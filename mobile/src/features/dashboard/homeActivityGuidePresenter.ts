@@ -22,6 +22,7 @@ export type HomeActivityGuideItem = {
   riskLabel: string;
   riskSoftTone: string;
   riskTone: string;
+  temperature?: number;
   timeLabel: string;
   title: string;
   weatherKind: ActivityWeatherKind;
@@ -40,8 +41,12 @@ function includesWeather(label: string | undefined, words: string[]) {
   return words.some((word) => normalized.includes(word));
 }
 
+function dustLimit(event: CalendarEvent, sensitiveMode: boolean, whoDust: boolean) {
+  const [goodMax, moderateMax] = airQualityThresholds('pm10', whoDust);
+  return event.sensitive || sensitiveMode ? goodMax : moderateMax;
+}
+
 function buildAdvice(event: CalendarEvent, risk: CalendarRiskResult, sensitiveMode: boolean, whoDust: boolean) {
-  const [dustGoodMax, dustModerateMax] = airQualityThresholds('pm10', whoDust);
   if (risk.level === 'unknown') return COPY.noForecast;
   if (!hasWeatherForecast(risk)) return COPY.noForecast;
 
@@ -53,7 +58,7 @@ function buildAdvice(event: CalendarEvent, risk: CalendarRiskResult, sensitiveMo
   if (hasRainRisk(risk)) return COPY.rain;
 
   if ((risk.windSpeed ?? 0) >= 8) return COPY.wind;
-  if ((risk.pm10 ?? 0) > (event.sensitive || sensitiveMode ? dustGoodMax : dustModerateMax)) return COPY.dust;
+  if ((risk.pm10 ?? 0) > dustLimit(event, sensitiveMode, whoDust)) return COPY.dust;
   if (risk.level === 'bad') return '가능하면 외출 시간을 조금 조정해 보세요.';
   if (risk.level === 'adjust') return '나가기 전에 날씨와 공기를 한 번 더 확인해 주세요.';
   if (event.activityType === 'indoor') return COPY.indoorFine;
@@ -139,6 +144,7 @@ export function buildHomeActivityGuideItems(
       riskLabel: presentation.label,
       riskSoftTone: presentation.tone.soft,
       riskTone: presentation.tone.tone,
+      temperature: risk.temperature,
       timeLabel: timeLabel(event),
       title: event.title,
       weatherKind: activityWeatherKind(risk),

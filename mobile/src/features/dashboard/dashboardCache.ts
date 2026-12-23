@@ -17,6 +17,7 @@ export type DashboardCacheSnapshot = {
   pastItems: PastDustItem[];
   prediction: PredictionResponse | null;
   savedAt: number;
+  todayDustItems?: HourlyDustItem[];
   weather: WeatherState | null;
   weatherHourlyItems: WeatherHourlyItem[];
   weatherMidTermItems?: WeatherMidTermItem[];

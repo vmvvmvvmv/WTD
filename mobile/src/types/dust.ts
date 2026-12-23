@@ -45,6 +45,8 @@ export type CurrentDustItem = {
 // 지도·지역 검색에 쓰는 측정소(공기질 + 날씨).
 export type StationDustItem = {
   name?: string;
+  // 전국 지도에서 누른 시·군·구 이름
+  areaName?: string;
   sido?: string;
   city?: string;
   addr?: string;

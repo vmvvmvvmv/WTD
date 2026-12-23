@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { addrDistricts, districtResults, formatDistanceKm, placesWithNearestStation, regionKeywordSuggestions, regionPhraseStation, stationRegionName, stationResults } = await import('./regionPlaceSearch.ts');
+const { addrDistricts, districtResults, regionPicks, formatDistanceKm, placesWithNearestStation, regionKeywordSuggestions, regionPhraseStation, stationRegionName, stationResults } = await import('./regionPlaceSearch.ts');
 const { nearestStation, stationForRegion } = await import('../stations/stationUtils.ts');
 const { localAreaNames, mergePlaces, needsLocalSearch, sortByDistanceFrom } = await import('../places/naverPlaces.ts');
 
@@ -196,4 +196,21 @@ test('위쪽 지역 이름은 시·군·구와 동·읍·면·리까지', () => 
   assert.equal(name('부산', '대신동', '부산 서구 대신로 150'), undefined); // '부산 대신동' 그대로
   assert.equal(name('강원', '옥천동', '강원특별자치도 강릉시 옥천로 1', '강원특별자치도 강릉시 강문동 산1'), '강릉시 강문동'); // 고른 장소의 동
   assert.equal(name('경남', '내일동', '경남 밀양시 내일로 1', '경상북도 청도군 청도읍 1'), '밀양시 내일동'); // 다른 시·도 장소
+});
+
+test('일정 추천 지역 줄: 지역 이름이면 시·도와 시·군·구로', () => {
+  const all = [
+    { addr: '서울특별시 강남구 학동로 426 (삼성동)', city: '강남구', lat: 37.5, lng: 127, name: '강남구', sido: '서울' },
+    { addr: '부산 서구 대신로 150', lat: 35.1, lng: 129, name: '대신동', sido: '부산' },
+    { addr: '경기도 성남시 분당구 1', lat: 37.3, lng: 127.1, name: '정자동', sido: '경기' },
+  ];
+  const picks = (query) => regionPicks(all, query, ['서울', '부산', '경기']);
+  assert.deepEqual(picks('강남구'), [{ gu: '강남구', label: '서울 강남구', sido: '서울' }]);
+  assert.deepEqual(picks('강남'), picks('강남구'));
+  assert.deepEqual(picks('서울 강남구'), picks('강남구'));
+  assert.deepEqual(picks('대신동'), [{ gu: '서구', label: '부산 대신동', sido: '부산' }]);
+  assert.deepEqual(picks('분당구')[0], { gu: '성남시', label: '경기 분당구', sido: '경기' }); // 행사 주소는 시까지로 거름
+  assert.deepEqual(picks('부산')[0], { label: '부산', sido: '부산' });
+  assert.deepEqual(picks('부산시')[0], { label: '부산', sido: '부산' });
+  assert.deepEqual(picks('뮤지컬'), []);
 });

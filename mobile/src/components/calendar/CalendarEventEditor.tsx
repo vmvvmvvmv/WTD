@@ -7,10 +7,13 @@ import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
 
 import type { SearchNear } from '../../features/places/naverPlaces';
-import { searchPlacesHere, searchPlacesNear } from '../../features/places/placeSearch';
+import { searchPlacesHere } from '../../features/places/placeSearch';
 import { correctPlaceQuery } from '../../features/places/typoCorrect';
-import { formatDistanceKm, isLandmarkPlace } from '../../features/region/regionPlaceSearch';
-import { haversineKm } from '../../utils/geo';
+import { formatDistanceKm, isLandmarkPlace, regionKeywordSuggestions } from '../../features/region/regionPlaceSearch';
+import { searchRegionPlaces } from '../../features/region/searchRegionPlaces';
+import { useCachedStations } from '../../features/stations/useCachedStations';
+import { RegionKeywordRows } from '../shared/RegionSearchRows';
+import { haversineKm, normalizeLatLng } from '../../utils/geo';
 import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { askConfirm } from '../shared/ConfirmSheet';
 import { styles } from '../../styles/appStyles';
@@ -166,6 +169,8 @@ export function CalendarEventEditor({
     return [...mapPickerSearchResults].sort((a, b) => km(a) - km(b));
   }, [mapPickerSearchNear, mapPickerSearchResults, mapPickerSort]);
   const [mapPickerSearchText, setMapPickerSearchText] = useState('');
+  const mapPickerStations = useCachedStations(isMapPickerOpen);
+  const mapPickerKeywords = useMemo(() => regionKeywordSuggestions(mapPickerStations, mapPickerSearchText), [mapPickerSearchText, mapPickerStations]);
   // 찾는 중에 검색 버튼을 누르면 결과가 오자마자 맨 위 결과로 갑니다.
   const mapPickerSubmitPendingRef = useRef(false);
   const [pendingLocation, setPendingLocation] = useState<CalendarLocationCandidate | null>(null);
@@ -189,6 +194,8 @@ export function CalendarEventEditor({
   // 지금 지도 가운데 좌표(지도가 멈출 때마다 갱신). 검색 결과를 여기서 가까운 순으로 보여 줍니다.
   // 가운데 주소의 시·도와 동 이름도 두어, 흔한 이름이라 먼 결과만 나오면 이 지역 이름을 붙여 다시 찾습니다.
   const mapPickerCenterRef = useRef<SearchNear | null>(null);
+  // 방금 검색 목록에서 고른 곳. 측정소와 같은 자리면 지도 페이지가 측정소 이름·주소로 답해서, 고른 이름을 되살리는 데 쓴다.
+  const mapPickerFocusedRef = useRef<CalendarLocationCandidate | null>(null);
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardOpen(true));
@@ -240,13 +247,20 @@ export function CalendarEventEditor({
     setMapPickerSearchMessage('찾고 있어요.');
     let autoTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
-      let results: CalendarLocationCandidate[] = [];
-      try {
-        // 지역 검색과 같게 랜드마크·주소만(가게·ATM 등은 뺌).
-        results = (await searchPlacesNear(query, mapPickerCenterRef.current))
-          .filter(isLandmarkPlace)
-          .map((place) => ({ ...place, source: 'naver_local' } satisfies CalendarLocationCandidate));
-        if (cancelled) return;
+      const { areas, failed, places } = await searchRegionPlaces(query, mapPickerStations, mapPickerCenterRef.current);
+      if (cancelled) return;
+      // 지역 이름('서울 강남구')은 그 지역 측정소 자리로. source가 naver_local이어야 지도에서 돌아올 때 이름이 그대로 남는다.
+      const results: CalendarLocationCandidate[] = [
+        ...areas.flatMap(({ station, title }) => {
+          const coords = normalizeLatLng(station.lat, station.lng);
+          return coords ? [{ address: station.addr, city: station.sido, label: title, ...coords, region: station.city || station.name, source: 'naver_local' }] : [];
+        }),
+        ...places.map((place) => ({ ...place, source: 'naver_local' })),
+      ];
+      if (failed) {
+        setMapPickerSearchResults(results);
+        setMapPickerSearchMessage(results.length === 0 ? '검색 연결을 확인해 주세요.' : '');
+      } else {
         setMapPickerSearchNear(mapPickerCenterRef.current);
         setMapPickerLastQuery(query);
         setMapPickerSearchResults(results);
@@ -258,11 +272,6 @@ export function CalendarEventEditor({
         if (top && mapPickerSubmitPendingRef.current) focusMapPickerPlace(top);
         else if (top && isCloseNameMatch(top.label, query)) autoTimer = setTimeout(() => focusMapPickerPlace(top), 700);
         mapPickerSubmitPendingRef.current = false;
-      } catch {
-        if (!cancelled) {
-          setMapPickerSearchResults(results);
-          setMapPickerSearchMessage(results.length === 0 ? '검색 연결을 확인해 주세요.' : '');
-        }
       }
     }, 300);
 
@@ -271,7 +280,7 @@ export function CalendarEventEditor({
       clearTimeout(timer);
       clearTimeout(autoTimer);
     };
-  }, [isMapPickerOpen, isMapPickerSearchOpen, mapPickerSearchText]);
+  }, [isMapPickerOpen, isMapPickerSearchOpen, mapPickerSearchText, mapPickerStations]);
 
   useEffect(() => {
     if (!isMapPickerOpen) return;
@@ -317,6 +326,7 @@ export function CalendarEventEditor({
   };
 
   function focusMapPickerPlace(place: CalendarLocationCandidate) {
+    mapPickerFocusedRef.current = place;
     Keyboard.dismiss();
     setIsMapPickerSearchOpen(false);
     setMapPickerSearchText(place.label);
@@ -371,10 +381,14 @@ export function CalendarEventEditor({
         };
         if (candidate.source === 'naver_map') mapPickerCenterRef.current = { areaName: [city, region].filter(Boolean).join(' ') || undefined, lat, lng };
         // 검색 결과에서 고른 장소는 업종을 되살려 간략 정보에 보여 줍니다(지도에서 오는 값엔 업종이 없음).
+        const focused = mapPickerFocusedRef.current;
+        const restored = candidate.source === 'station' && focused && Math.abs(focused.lat - lat) < 0.0003 && Math.abs(focused.lng - lng) < 0.0003
+          ? focused
+          : undefined;
         const match = candidate.source === 'naver_local'
           ? mapPickerSearchResults.find((place) => place.label === candidate.label && Math.abs(place.lat - lat) < 0.0003 && Math.abs(place.lng - lng) < 0.0003)
           : undefined;
-        const picked = match ? { ...candidate, category: match.category } : candidate;
+        const picked = restored ?? (match ? { ...candidate, category: match.category } : candidate);
         // 지도 위 검색 마커를 누르면 바로 정하지 않고, 그 장소로 지도를 옮겨 아래에 간략 정보만 띄웁니다.
         if (payload.type === 'map-place-selected') focusMapPickerPlace(match ?? picked);
         else setPendingLocation(picked);
@@ -666,6 +680,7 @@ export function CalendarEventEditor({
               </View>
               {isMapPickerSearchOpen && mapPickerSearchResults.length > 0 && (
                 <View style={styles.calendarMapPickerSearchResults}>
+                  <RegionKeywordRows keywords={mapPickerKeywords} onPick={setMapPickerSearchText} query={mapPickerSearchText} rowStyle={{ paddingHorizontal: 14 }} />
                   {mapPickerSearchResults.map((place, index) => (
                     <View key={`${place.label}-${place.lat}-${place.lng}-${index}`} style={styles.calendarMapPickerSearchResultItem}>
                       <Pressable onPress={() => focusMapPickerPlace(place)} style={styles.calendarMapPickerSearchResultMain}>

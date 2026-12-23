@@ -10,6 +10,7 @@ import {
   CALENDAR_TIP_SEEN_STORAGE_KEY,
   CALENDAR_NOTIFICATION_IDS_STORAGE_KEY,
   DEFAULT_OUTFIT_SETTINGS,
+  DAY_FRAME_STORAGE_KEY,
   DEVICE_ID_STORAGE_KEY,
   MEMO_HISTORY_STORAGE_KEY,
   HOME_TODAY_OPEN_STORAGE_KEY,
@@ -39,7 +40,7 @@ import type { StationDustItem } from '../types/dust';
 import type { OutfitSettings } from '../types/outfit';
 import type { RegionState } from '../types/region';
 import type { NotificationSettings } from '../types/settings';
-import { parseStoredFavoriteRegions, parseStoredMapRecentSearches, parseStoredNotificationSettings, parseStoredRegion } from './parseStoredValues';
+import { type DayFrameTimes, parseDayFrame, parseStoredFavoriteRegions, parseStoredMapRecentSearches, parseStoredNotificationSettings, parseStoredRegion } from './parseStoredValues';
 
 export type StoredAppState = {
   calendarEvents: CalendarEvent[];
@@ -187,6 +188,14 @@ export async function loadHomeTodayOpen() {
 
 export function saveHomeTodayOpen(open: boolean) {
   return saveString(HOME_TODAY_OPEN_STORAGE_KEY, open ? '1' : '0');
+}
+
+export async function loadDayFrame() {
+  return parseDayFrame(await safeGet(DAY_FRAME_STORAGE_KEY));
+}
+
+export function saveDayFrame(frame: DayFrameTimes) {
+  return saveString(DAY_FRAME_STORAGE_KEY, JSON.stringify(frame));
 }
 
 // 토두 설정: show=화면에 보이기, quiet=스스로 말 걸지 않기(눌렀을 땐 대답). 처음엔 보이고 말함.

@@ -45,12 +45,13 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
   const cleanAir = typeof currentPm10 === 'number' && currentPm10 <= dustGoodMax;
 
   const best = bestWindow ? bestOutingWindowText(bestWindow, whoDust) : null;
-  // 산책하기 좋은 시간이 있으면 배너 아래 '산책하기 좋은 시간' 줄이 같은 말을 하므로 실외 가이드는 빼고, 없을 때만 '야외 활동은 짧게'를 둡니다.
-  const outdoor: DefaultActivityGuide = rainRange
+  // 산책하기 좋은 시간이 있으면 하루 흐름의 '산책하기 좋은 시간' 칸이 같은 말을 하므로 실외 가이드는 빼고, 없을 때만 '야외 활동은 짧게'를 둡니다.
+  // 비도 미세먼지도 아닌데 좋은 시간이 없는 것만으로는 권할 말이 없어 뺍니다.
+  const outdoor: DefaultActivityGuide | null = rainRange
     ? { caution: true, detail: `${rainRange} 비 예보 · 그 시간은 피하세요`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
     : badDust
       ? { caution: true, detail: COPY.dust, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' }
-      : { caution: true, detail: `${COPY.noGoodTime}.`, icon: 'activityOutdoor', key: 'outdoor', title: '야외 활동은 짧게' };
+      : null;
 
   // 산책하기 좋은 시간이 따로 있으면 '오늘은 실내'라고 하지 않고 비 오는 시간만 말함(위 줄 산책 시간과 엇갈리지 않게)
   const indoor: DefaultActivityGuide = rainRange && best && !badDust
@@ -61,5 +62,5 @@ export function buildDefaultActivityGuides({ bestWindow, currentPm10, nowHour, s
       ? { caution: false, detail: '공기가 맑아 환기하기 좋아요', icon: 'activityIndoor', key: 'indoor', title: '환기하기 좋은 날' }
       : { caution: false, detail: '환기는 10분 정도만 짧게', icon: 'activityIndoor', key: 'indoor', title: '실내 활동' };
 
-  return best ? [indoor] : [outdoor, indoor];
+  return best || !outdoor ? [indoor] : [outdoor, indoor];
 }

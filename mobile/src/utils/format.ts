@@ -4,9 +4,3 @@ export function toNumber(value?: string | number | null) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
-
-// 지도 마커·정보창에서 빈 측정값은 '?'로 보여줍니다.
-export function formatMapValue(value?: string | number | null, fallback = '?') {
-  if (value === null || value === undefined || value === '' || value === '-') return fallback;
-  return String(value);
-}

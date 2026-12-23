@@ -10,24 +10,23 @@ import type { WeatherHourlyItem, WeatherState } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { addDays, toIsoDate } from '../../utils/date';
 import { weekdayLabels } from '../calendar/calendarUtils';
-import { bestOutingWindowText, type findBestOutingWindow } from '../../features/dashboard/bestOutingWindow';
 import { buildHomeMetricSlides, rainOutlookText } from '../../features/dashboard/homeMetricPresenter';
-import { getWeatherVisualKind } from '../../utils/weather';
-import { AppActionIcon } from '../shared/AppActionIcon';
+import { closestToNoon, getWeatherVisualKind } from '../../utils/weather';
 import { WeatherIcon, weatherIconKind, type WeatherIconKind } from '../shared/WeatherIcon';
+import { forecastHour } from '../../features/dashboard/forecastHour';
 import { HomeForecastHourStrip } from './HomeForecastHourStrip';
 import { HomeBannerSkeleton } from './HomeBannerSkeleton';
 import { getHomeWeatherMotionKind, HomeBannerScene } from './HomeWeatherScene';
 import { isDustHazy, SCENE_ACCENT, SceneInkContext, sceneInk, WEATHER_SCENE_COLORS, weatherScene } from '../../theme/weatherTheme';
 import { HomeInfoGaugeSlide } from './HomeMetricGauge';
-import { toduLine, toduMood, toduTapLines } from '../../features/todu/toduLine';
+import { toduFacts, toduLine, toduMood, toduTapLines, type ToduFacts } from '../../features/todu/toduLine';
 import { setToduSay } from '../../features/todu/toduSay';
 import { pickProps, type ToduPropName } from '../../features/todu/toduProps';
 import { COPY } from '../../constants/copy';
 import { accentSoftTone, accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
 
-// 홈 맨 위 배너: 지표 슬라이드(미세먼지·기온 등), 시간별 예보 줄, 산책하기 좋은 시간.
+// 홈 맨 위 배너: 지표 슬라이드(미세먼지·기온 등), 시간별 예보 줄.
 // 배너는 늘 "지금" 값입니다(예보 그래프를 눌러도 바뀌지 않음, 12-19 사용자 결정).
 // 홈 위 날씨 표시를 누르면 아래 날짜별 예보에서 '오늘'을 펼친다(헤더와 배너가 따로 그려져서 신호로 잇는다).
 const todayForecastListeners = new Set<() => void>();
@@ -36,7 +35,7 @@ export function openTodayForecast() {
 }
 
 export function HomeHeroBanner({
-  bestOutingWindow,
+  coords,
   currentO3,
   currentPm10,
   currentPm25,
@@ -53,7 +52,8 @@ export function HomeHeroBanner({
   weatherTodayPastItems = [],
   yesterdayWeather,
 }: {
-  bestOutingWindow: ReturnType<typeof findBestOutingWindow>;
+  // 지금 지역 좌표(해 뜨고 지는 시각 계산).
+  coords?: { lat: number; lng: number } | null;
   currentO3?: number;
   currentPm10?: number;
   currentPm25?: number;
@@ -93,29 +93,7 @@ export function HomeHeroBanner({
     && Number((item.hour || item.measuredAt?.slice(11, 13) || '99').slice(0, 2)) < now.getHours()
   ));
   const hourlyForecastItems = [...pastToday, ...weatherHourlyItems]
-    .map((item, index) => {
-      const itemDate = item.date || item.measuredAt?.slice(0, 10) || '';
-      const itemTime = item.hour?.slice(0, 5) || item.measuredAt?.slice(11, 16) || '--:--';
-      const isCurrent = itemDate === todayDateLabel && Number(itemTime.slice(0, 2)) === now.getHours();
-      const rainProbability = toNumber(item.rain_probability);
-      const visualKind = getWeatherVisualKind(item.label);
-      return {
-        date: itemDate,
-        hour: itemTime,
-        isCurrent,
-        isPast: index < pastToday.length,
-        // 비·눈이 예보됐거나 강수확률 60% 이상인 시간은 파란색으로 강조합니다.
-        isRainy: visualKind === 'rain' || visualKind === 'snow' || (rainProbability ?? 0) >= 60 || (toNumber(item.rain_mm) ?? 0) > 0,
-        key: `${itemDate || item.measuredAt || 'hour'}-${item.hour || index}`,
-        label: item.label || '날씨 확인 중',
-        rainMm: toNumber(item.rain_mm),
-        rainProbability,
-        temperature: toNumber(item.temperature),
-        windSpeed: item.wind_speed,
-        // 시간별 줄은 하루씩 보여서 날짜는 빼고 '3시'처럼 짧게 적는다.
-        timeLabel: isCurrent ? '지금' : `${Number(itemTime.slice(0, 2))}시`,
-      };
-    });
+    .map((item, index) => ({ ...forecastHour(item, index, todayDateLabel, now), isPast: index < pastToday.length }));
   const bannerForecastItems = hourlyForecastItems;
   // 펼친 날짜. 고르기 전(undefined)에는 오늘을 펼쳐 둔다(앱을 열자마자 오늘 이따가 그래프가 보이게). 접으면 null.
   // 날짜를 저장하지 않고 todayDateLabel을 따라가서 자정이 지나도 새 오늘이 펼쳐진다.
@@ -127,7 +105,9 @@ export function HomeHeroBanner({
     const day = addDays(new Date(`${todayDateLabel}T12:00:00`), index);
     const date = toIsoDate(day);
     const items = bannerForecastItems.filter((item) => item.date === date);
-    const summary = items.reduce((best, item) => Math.abs(Number(item.hour.slice(0, 2)) - 12) < Math.abs(Number(best.hour.slice(0, 2)) - 12) ? item : best, items[0]);
+    // 오늘은 남은 시간만 본다(달력 칸과 같은 기준).
+    const ahead = items.filter((item) => !item.isPast);
+    const summary = closestToNoon(ahead.length > 0 ? ahead : items, (item) => Number(item.hour.slice(0, 2)));
     const temperatures = items.map((item) => item.temperature).filter((value): value is number => value !== undefined);
     // 그날 한 시간이라도 비·눈이 오면 무엇인지(대표 날씨가 맑음이어도 아이콘 절반으로 보여 주려고).
     const precipitation: WeatherIconKind | null = items.some((item) => getWeatherVisualKind(item.label) === 'snow')
@@ -225,7 +205,6 @@ export function HomeHeroBanner({
     infoCarouselRef.current?.scrollTo({ animated: false, x: carouselIndexRef.current * infoSlideWidth });
   }, [infoSlideWidth]);
   const nowHour = now.getHours();
-  const bestOutingText = bestOutingWindow ? bestOutingWindowText(bestOutingWindow, whoDust) : null;
   const hasHourlyForecast = bannerForecastItems.length > 0;
   // 배너 배경과 날씨 효과는 지금 날씨를 따릅니다.
   const bannerWindSpeed = toNumber(weather?.windSpeed);
@@ -238,13 +217,15 @@ export function HomeHeroBanner({
   // 토두는 탭 바 위를 돌아다님(AppContent의 ToduRoamer). 날씨를 아는 여기서 기분·한마디·파란 면 색만 정해 둠.
   const mood = toduMood(weatherBackgroundKind, weatherMotionKind);
   const toduSayLine = toduLine({ day: now.getDate(), hour: nowHour, mood, rainOutlook });
-  const toduLines = toduTapLines({ mood, now: weather?.temperature ?? undefined, rainOutlook, tomorrow: forecastDays[1]?.temperatures, yesterday: yesterdayWeather?.temperature ?? undefined }).join('|');
+  const toduFactsJson = JSON.stringify(toduFacts({ now: weather?.temperature ?? undefined, rainOutlook, tomorrow: forecastDays[1]?.temperatures, yesterday: yesterdayWeather?.temperature ?? undefined }));
   const toduAccent = SCENE_ACCENT[weatherBackgroundKind].blue;
   // 소품은 배너가 보여 주는 시간의 날씨·기온과 지금 미세먼지(먼지 효과와 같은 기준)로
   const toduProps = pickProps({ dusty: bannerHazy, rain: mood === 'rain' || mood === 'thunder', temperature: toNumber(weather?.temperature) }).join();
   useEffect(() => {
-    if (!loading) setToduSay({ accent: toduAccent, line: toduSayLine, lines: toduLines.split('|'), mood, props: toduProps ? (toduProps.split(',') as ToduPropName[]) : [] });
-  }, [loading, mood, toduAccent, toduLines, toduProps, toduSayLine]);
+    if (loading) return;
+    const facts = JSON.parse(toduFactsJson) as ToduFacts;
+    setToduSay({ accent: toduAccent, facts, line: toduSayLine, lines: toduTapLines(mood, facts), mood, props: toduProps ? (toduProps.split(',') as ToduPropName[]) : [] });
+  }, [loading, mood, toduAccent, toduFactsJson, toduProps, toduSayLine]);
 
   if (loading) return <HomeBannerSkeleton bannerHeight={infoSlideHeight + 12} reduceMotion={reduceMotion} />;
   return (
@@ -367,6 +348,7 @@ export function HomeHeroBanner({
                   if (!stripItems.some((item) => item.date === selectedForecastDate)) return <Text style={styles.homeHeroBannerForecastEmptyText}>이 날짜의 시간별 예보가 아직 없어요.</Text>;
                   return (
                     <HomeForecastHourStrip
+                      coords={coords}
                       dayKey={selectedForecastDate}
                       dayRange={dayTemperatures.length ? { max: Math.round(Math.max(...dayTemperatures)), min: Math.round(Math.min(...dayTemperatures)) } : undefined}
                       items={stripItems}
@@ -375,7 +357,8 @@ export function HomeHeroBanner({
                     />
                   );
                 })()}
-                {selectedDayLabel && onAddForDate && (
+                {/* 오늘은 일정 가이드 맨 아래에 '+ 일정 추가'가 있어 다른 날짜를 펼쳤을 때만 */}
+                {selectedDayLabel && onAddForDate && selectedForecastDate !== todayDateLabel && (
                   <Pressable
                     accessibilityLabel={`${selectedDayLabel} ${COPY.addEvent}`}
                     accessibilityRole="button"
@@ -393,25 +376,6 @@ export function HomeHeroBanner({
                 <Text style={styles.homeHeroBannerForecastEmptyText}>
                   {loadFailed ? '서버에 연결되지 않아 예보를 불러오지 못했어요' : '시간별 예보를 준비 중이에요'}
                 </Text>
-              </View>
-            )}
-            {hasHourlyForecast && nowHour < 22 && (
-              <View
-                accessible
-                accessibilityLabel={bestOutingText
-                  ? `오늘 산책하기 좋은 시간 ${bestOutingText.time}. ${bestOutingText.details}`
-                  : COPY.noGoodTime}
-                style={styles.homeBestOutingRow}
-              >
-                <AppActionIcon name="activityOutdoor" size={26} style={bestOutingText ? undefined : { opacity: 0.45 }} />
-                {bestOutingText ? (
-                  <Text numberOfLines={1} style={styles.homeBestOutingText}>
-                    산책하기 좋은 시간 <Text style={styles.homeBestOutingTime}>{bestOutingText.time}</Text>
-                    {!!bestOutingText.details && <Text style={styles.homeBestOutingDetails}>{`  ${bestOutingText.details}`}</Text>}
-                  </Text>
-                ) : (
-                  <Text numberOfLines={1} style={styles.homeBestOutingDetails}>{COPY.noGoodTime}</Text>
-                )}
               </View>
             )}
           </View>

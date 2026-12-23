@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { BackHandler, Keyboard } from 'react-native';
 
-import { weatherStateFromStation } from '../../features/weather/weatherData';
 import type { StationDustItem } from '../../types/dust';
 import type { TabKey } from '../../types/navigation';
 import type { useMapSearch } from './useMapSearch';
 
 type MapSearch = ReturnType<typeof useMapSearch>;
 
-// 지도 탭에 들어오고 나갈 때의 정리, 뒤로가기, 지도(WebView)에서 온 마커 선택을 처리합니다.
+// 지도 탭에 들어오고 나갈 때의 정리, 뒤로가기, 지도(WebView)에서 온 지역 선택을 처리합니다.
 export function useMapTabLifecycle(map: MapSearch, activeTab: TabKey, goHome: () => void) {
   const previousTabRef = useRef<TabKey>(activeTab);
   const isMapTab = activeTab === 'map';
@@ -72,7 +71,7 @@ export function useMapTabLifecycle(map: MapSearch, activeTab: TabKey, goHome: ()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, map.isMapSearchFocused, map.mapSearchMessage, map.mapSearchText, map.selectedStation, map.showSearchSuggestions]);
 
-  // WebView 안의 네이버 지도에서 보낸 마커 선택 이벤트.
+  // 구별 지도에서 구를 눌렀을 때: 그 구의 측정소가 옴.
   const handleMapMessage = (event: { nativeEvent: { data: string } }) => {
     try {
       const payload = JSON.parse(event.nativeEvent.data) as { type?: string; station?: StationDustItem };
@@ -80,7 +79,6 @@ export function useMapTabLifecycle(map: MapSearch, activeTab: TabKey, goHome: ()
         Keyboard.dismiss();
         map.setIsMapSearchFocused(false);
         map.setSelectedStation(payload.station);
-        map.setSelectedStationWeather(weatherStateFromStation(payload.station));
         map.setMapSearchMessage('');
         map.setShowSearchSuggestions(false);
       }

@@ -13,7 +13,7 @@ import { COPY } from '../../constants/copy';
 import type { ScrollViewInstance } from 'react-native';
 import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
 import { WeatherIcon } from '../shared/WeatherIcon';
-import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
+import { type CalendarDailyWeather, type CalendarWeatherRiskIndicator, weatherTextIconKind } from './calendarWeatherRisk';
 
 type Props = {
   events: CalendarEvent[];
@@ -90,7 +90,7 @@ export function CalendarAgendaList({ dailyWeatherByDate, events, getEventTone, o
               {isToday && <Text style={styles.calendarAgendaTodayTag}>오늘</Text>}
               {!!weatherTextOn?.(date) && (
                 <View style={styles.calendarAgendaWeather}>
-                  {!!dailyWeatherByDate?.[date] && <WeatherIcon kind={dailyWeatherByDate[date]!.kind} size={14} />}
+                  <WeatherIcon kind={weatherTextIconKind(weatherTextOn(date)!, dailyWeatherByDate?.[date])} size={14} />
                   <Text style={styles.calendarAgendaWeatherText}>{weatherTextOn(date)}</Text>
                 </View>
               )}

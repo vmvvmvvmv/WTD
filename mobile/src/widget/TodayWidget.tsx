@@ -4,6 +4,7 @@ import type { WidgetData } from './widgetData';
 import { widgetIconSvg, type WidgetIconName } from './widgetIcons';
 import { widgetSceneArt } from './widgetSceneArt';
 import { WIDGET_TEXT, type WidgetBackground } from './widgetSummary';
+import { EVENT_TEXT_COLOR } from '../components/calendar/calendarUtils';
 import type { WidgetMonthTheme } from '../storage/appStorage';
 import { WEATHER_SCENE_COLORS } from '../theme/weatherTheme';
 import { COPY } from '../constants/copy';
@@ -312,7 +313,7 @@ function MonthLayout({ data, height = 480, width = 368 }: { data: WidgetData; he
                   : null}
                 {cell.events.map((event, index) => (
                   <FlexWidget key={`e${index}`} style={{ backgroundColor: event.tone as Hex, borderRadius: 3, marginTop: 1, paddingHorizontal: 2, width: 'match_parent' }}>
-                    <TextWidget maxLines={1} style={{ color: '#FFFFFF', fontSize: 8, fontWeight: '700' }} text={`${event.rainy ? '☂' : ''}${event.title}`} truncate="END" />
+                    <TextWidget maxLines={1} style={{ color: EVENT_TEXT_COLOR, fontSize: 8, fontWeight: '700' }} text={`${event.rainy ? '☂' : ''}${event.title}`} truncate="END" />
                   </FlexWidget>
                 ))}
                 {cell.more > 0 ? <TextWidget style={{ color: theme.sub, fontSize: 8, fontWeight: '700', marginLeft: 2 }} text={`+${cell.more}`} /> : null}

@@ -232,26 +232,26 @@ function OutfitFeedbackRow() {
   );
 }
 
-export function OutfitCardContainer({ enabled, event, events, fallbackLocation, figure, sensitivity, showBothFigures = false }: {
+export function OutfitCardContainer({ enabled, events, fallbackLocation, figure, onResult, sensitivity, showBothFigures = false }: {
   enabled: boolean;
-  event?: CalendarEvent;
-  events?: CalendarEvent[];
+  events: CalendarEvent[];
   fallbackLocation?: OutfitFallbackLocation;
   figure: OutfitFigure;
+  onResult?: (result: OutfitRecommendation | null) => void;
   sensitivity: OutfitSensitivity;
   showBothFigures?: boolean;
 }) {
   const resolvedEvents = useMemo<CalendarEvent[]>(() => {
-    const requested = events?.length ? events : event ? [event] : [];
-    return requested.map((item) => ({
+    return events.map((item) => ({
       ...item,
       locationCity: item.locationCity || fallbackLocation?.city,
       locationLat: typeof item.locationLat === 'number' ? item.locationLat : fallbackLocation?.lat,
       locationLng: typeof item.locationLng === 'number' ? item.locationLng : fallbackLocation?.lng,
       locationRegion: item.locationRegion || fallbackLocation?.region,
     }));
-  }, [event, events, fallbackLocation?.city, fallbackLocation?.lat, fallbackLocation?.lng, fallbackLocation?.region]);
+  }, [events, fallbackLocation?.city, fallbackLocation?.lat, fallbackLocation?.lng, fallbackLocation?.region]);
   const { result, retry, status } = useOutfitRecommendation({ enabled, events: resolvedEvents, sensitivity });
+  useEffect(() => { onResult?.(result); }, [onResult, result]);
   if (!enabled || status === 'idle') return null;
   if (status === 'loading' && !result) return <OutfitSkeleton />;
   if (result) {

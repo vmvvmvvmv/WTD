@@ -12,11 +12,11 @@ import { CalendarPeriodHeader } from './CalendarPeriodHeader';
 import { buildCalendarEventCounts, buildCalendarEventLanes } from './calendarLayout';
 import { buildTimelineBlocks, isMultiDayEvent } from './calendarTimelineLayout';
 import { parseDateParts, weekdayLabels } from './calendarUtils';
-import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
+import { type CalendarDailyWeather, type CalendarWeatherRiskIndicator, weatherTextIconKind } from './calendarWeatherRisk';
 import { accentTone } from '../../theme/appTheme';
 import type { ScrollViewInstance } from 'react-native';
 import { WeatherIcon } from '../shared/WeatherIcon';
-import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
+import { TAB_BAR_CORNER, tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../../navigation/tabBarAutoHide';
 
 const HOUR_HEIGHT = 56;
 const GUTTER_WIDTH = 44;
@@ -141,7 +141,7 @@ export function CalendarTimeline({
           {/* 일 화면 맨 위: 그날 날씨·공휴일 한 줄(빈 시간표만 보이지 않게) */}
           {(!!weatherTextOn?.(dates[0]) || !!holidays[dates[0]]) && (
             <View style={styles.calendarTimelineDaySummary}>
-              {!!weatherTextOn?.(dates[0]) && !!dailyWeatherByDate?.[dates[0]] && <WeatherIcon kind={dailyWeatherByDate[dates[0]]!.kind} size={16} />}
+              {!!weatherTextOn?.(dates[0]) && <WeatherIcon kind={weatherTextIconKind(weatherTextOn(dates[0])!, dailyWeatherByDate?.[dates[0]])} size={16} />}
               {!!weatherTextOn?.(dates[0]) && <Text style={styles.calendarAgendaWeatherText}>{weatherTextOn(dates[0])}</Text>}
               {!!holidays[dates[0]] && <Text style={[styles.calendarAgendaWeatherText, styles.calendarHolidayText]}>{holidays[dates[0]]}</Text>}
             </View>
@@ -163,7 +163,7 @@ export function CalendarTimeline({
           </>
         )}
 
-        <ScrollView contentContainerStyle={{ paddingBottom: ADD_BUTTON_CLEARANCE }} onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll} ref={scrollRef} scrollEventThrottle={16} showsVerticalScrollIndicator={false} style={styles.calendarTimelineScroll}>
+        <ScrollView contentContainerStyle={{ paddingBottom: ADD_BUTTON_CLEARANCE + TAB_BAR_CORNER }} onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll} ref={scrollRef} scrollEventThrottle={16} showsVerticalScrollIndicator={false} style={styles.calendarTimelineScroll}>
           <View style={{ height: 24 * HOUR_HEIGHT }}>
             {/* 목록·편집 화면처럼 24시간 표기(18:00 → 18). */}
             {HOURS.map((hour) => (

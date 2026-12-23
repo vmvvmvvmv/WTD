@@ -58,9 +58,11 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
   // GPS 좌표는 이 함수 안에서만 쓰고 밖으로(서버로) 내보내지 않습니다. 위치정보법상 기기 안에서만 쓰는 위치는 신고 대상이 아닙니다.
   // silent: 앱을 열 때 조용히 갱신한다. 권한을 묻지 않고, 화면 문구·로딩 표시도 바꾸지 않는다.
   // fresh: 사용자가 직접 현재 위치를 눌렀을 때. 10분 안의 마지막 위치를 재쓰지 않고 지금 위치를 새로 읽는다.
-  const locateNearestRegion = async ({ ensureMapStations, fresh = false, silent = false }: {
+  // onGranted: 위치 권한이 있는 게 확인된 때(권한 창에 답한 시간을 빼고 기다린 시간을 잴 때 씀).
+  const locateNearestRegion = async ({ ensureMapStations, fresh = false, onGranted, silent = false }: {
     ensureMapStations: () => Promise<StationDustItem[]>;
     fresh?: boolean;
+    onGranted?: () => void;
     silent?: boolean;
   }): Promise<RegionState | null> => {
     const setLocationMessage = silent ? () => undefined : setLocationMessageState;
@@ -74,6 +76,7 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
         setLocationMessage('위치 권한이 없어서 기본 지역으로 보여 드려요.\n설정에서 위치 권한을 켜 주세요.');
         return null;
       }
+      onGranted?.();
 
       setLocationMessage('현재 위치를 찾고 있어요.');
       if (!(await Location.hasServicesEnabledAsync())) {

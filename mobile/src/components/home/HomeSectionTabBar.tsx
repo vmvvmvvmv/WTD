@@ -72,7 +72,7 @@ export function HomeSectionTabBar({
               ? <HomeTabSelectedIcon animate={animateIcon} name={tab.icon} size={24} />
               : <AppActionIcon name={tab.icon} size={24} style={styles.homeSectionTabIconMuted} />}
             <View style={styles.homeSectionTabLabelRow}>
-              <Text style={[styles.homeSectionTabText, selected && styles.homeSectionTabTextSelected]}>{tab.label}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.homeSectionTabText, selected && styles.homeSectionTabTextSelected]}>{tab.label}</Text>
             </View>
           </Pressable>
         );

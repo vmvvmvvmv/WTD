@@ -22,6 +22,8 @@ export const DEVICE_ID_STORAGE_KEY = 'dust.device-id';
 export const MEMO_HISTORY_STORAGE_KEY = 'dust.memo-history';
 // 홈 배너 위 '오늘 일정' 띠를 열어 두었는지('1'/'0').
 export const HOME_TODAY_OPEN_STORAGE_KEY = 'dust.home-today-open';
+// 홈 일정 가이드의 기상·수면 시각 {wake, sleep}(JSON).
+export const DAY_FRAME_STORAGE_KEY = 'dust.day-frame';
 // AI 친구 토두 설정 {show, quiet}(JSON).
 export const TODU_PREFS_STORAGE_KEY = 'dust.todu-prefs';
 // 일정 추천에서 찜한 행사(목록 자료 그대로, JSON 배열).

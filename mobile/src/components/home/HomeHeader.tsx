@@ -16,6 +16,8 @@ import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import { accentTone } from '../../theme/appTheme';
 import { useReducedMotion } from 'react-native-reanimated';
 import { HomeHeaderMotion } from './HomeWeatherScene';
+import { nightIconKind } from './hourGraph';
+import { toIsoDate } from '../../utils/date';
 import { useSceneInk } from '../../theme/weatherTheme';
 
 // 즐겨찾기 고르기는 흰 카드로 띄워 원래 글자색을 그대로 쓴다. 머리 글자색은 날씨 장면(useSceneInk)을 따른다.
@@ -28,6 +30,8 @@ type Props = {
   error: string;
   favoriteRegions: RegionState[];
   gpsRegion: RegionState | null;
+  // 내 위치를 못 찾아 기본 지역을 보여 주는 중
+  isDefaultRegion: boolean;
   isSearchOpen: boolean;
   onApplyRegion: (region: RegionState, message: string) => void;
   onOpenSearch: () => void;
@@ -49,6 +53,7 @@ export function HomeHeader({
   error,
   favoriteRegions,
   gpsRegion,
+  isDefaultRegion,
   isSearchOpen,
   onApplyRegion,
   onOpenSearch,
@@ -65,6 +70,7 @@ export function HomeHeader({
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const ink = useSceneInk();
+  const now = new Date();
   const ON_THEME = { card: THEME_CARD, sub: { color: ink.sub }, text: { color: ink.main } };
   // 밝은 바탕(맑음·흐림·눈)에서는 연분홍 오류 글자가 안 보여 짙은 빨강으로 쓴다.
   const errorTone = ink.light ? '#B42318' : '#FFC9CF';
@@ -120,7 +126,7 @@ export function HomeHeader({
             onPress={openTodayForecast}
             style={({ pressed }) => [styles.homeWeatherChip, pressed && styles.pressedFeedback]}
           >
-            <WeatherIcon kind={weatherIconKind(weather.label, weather.windSpeed)} size={24} />
+            <WeatherIcon kind={nightIconKind(weatherIconKind(weather.label, weather.windSpeed), toIsoDate(now), now.getHours())} size={24} />
             <View>
               <Text style={[styles.homeWeatherValue, ON_THEME.text]}>{Math.round(weather.temperature)}°</Text>
               {!!weather.label && !isCompactHeader && <Text style={[styles.homeWeatherLabel, ON_THEME.sub]}>{weather.label}</Text>}
@@ -152,7 +158,7 @@ export function HomeHeader({
         </Pressable>
       ) : (
         <Text style={[styles.homeBasisText, ON_THEME.sub, currentItem?.source === 'stored_daily_latest' && { color: ink.light ? '#9A5B00' : '#FFE08A' }]}>
-          {formatCurrentBasis(currentItem)}
+          {isDefaultRegion && '내 위치 아님 · '}{formatCurrentBasis(currentItem)}
         </Text>
       )}
       {/* 즐겨찾기 지역 바꾸기: 머리 안에 있어서 화면을 내려도 머리와 함께 위에 붙어 있습니다. */}

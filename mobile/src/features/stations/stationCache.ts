@@ -5,6 +5,8 @@ import type { StationDustItem } from '../../types/dust';
 const CACHE_DIR = `${FileSystem.documentDirectory ?? ''}station-cache`;
 const CACHE_FILE = `${CACHE_DIR}/korea-stations.json`;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+// 측정소 이름·위치만 쓸 때
+export const STATION_NAMES_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 type StationCacheSnapshot = {
   items: StationDustItem[];

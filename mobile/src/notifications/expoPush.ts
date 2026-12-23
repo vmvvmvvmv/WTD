@@ -82,7 +82,7 @@ async function ensureNotificationPermission(ask = true) {
   return !!requestedStatus.granted || requestedStatus.status === 'granted';
 }
 
-// 사용자가 알림을 켜겠다고 한 순간(첫 시작의 알림 안내 "확인", 설정에서 알림 켜기)에만 부른다.
+// 사용자가 알림을 켜겠다고 한 순간(사용법에서 이어진 첫 일정 저장, 설정에서 알림 켜기)에만 부른다.
 export async function requestNotificationPermission() {
   if (IS_EXPO_GO) return false;
   return ensureNotificationPermission();

@@ -35,7 +35,7 @@ export async function fetchDashboardDust(region: RegionState, todayDateLabel: st
     hourlyItems: hourlyData
       ? buildDashboardHourlyItems(hourlyData, currentItem, todayDateLabel)
       : cached?.hourlyItems ?? buildDashboardHourlyItems(null, currentItem, todayDateLabel),
-    todayDustItems: hourlyData ? buildTodayDustItems(hourlyData, todayDateLabel) : [],
+    todayDustItems: hourlyData ? buildTodayDustItems(hourlyData, todayDateLabel) : cached?.todayDustItems ?? [],
     pastItems: (pastData?.items as PastDustItem[] | undefined) ?? cached?.pastItems ?? [],
     prediction: predictionRaw
       ? normalizePredictionResponse(predictionRaw, region.city, region.region)

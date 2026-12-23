@@ -2,6 +2,7 @@ import type { CalendarEvent } from '../../types/calendar';
 import type { HourlyDustItem, PredictionResponse } from '../../types/dust';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
 import { toNumber } from '../../utils/format';
+import { closestToNoon } from '../../utils/weather';
 import { calendarEventLocationKey } from './calendarLocation';
 import { evaluateCalendarEventRisk, type CalendarRiskResult } from './calendarRiskEvaluator';
 
@@ -75,7 +76,14 @@ export function buildSelectedCalendarForecast(selectedDate: string, context: Cal
     .filter((item): item is WeatherPoint => !!item.date && !!item.label);
 
   const hourlyDust = dustForecastItems.find((item) => item.date === selectedDate);
-  const hourlyWeather = weatherForecastItems.find((item) => item.date === selectedDate);
+  // 오늘은 지금(첫 칸), 다른 날은 낮 12시에 가장 가까운 날씨와 그날 최고기온. 0시 날씨를 쓰면 달력 칸·홈과 달라 보인다.
+  const dayWeatherItems = weatherForecastItems.filter((item) => item.date === selectedDate);
+  const hourlyWeather = selectedDate === context.todayDateLabel || dayWeatherItems.length === 0
+    ? dayWeatherItems[0]
+    : {
+      temperature: dayWeatherItems.reduce<number | undefined>((max, { temperature }) => (temperature === undefined || (max ?? -Infinity) > temperature ? max : temperature), undefined),
+      weatherLabel: closestToNoon(dayWeatherItems, (item) => Number(item.label.slice(0, 2)))?.weatherLabel,
+    };
   const midTermWeather = context.weatherMidTermItems?.find((item) => item.date === selectedDate);
   const predictionIndex = context.prediction?.future_dates?.findIndex((date) => date === selectedDate) ?? -1;
   const predictedPm10 = predictionIndex >= 0 ? toNumber(context.prediction?.predictions?.[predictionIndex]) : undefined;

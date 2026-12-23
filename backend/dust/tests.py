@@ -489,6 +489,52 @@ class MapLatestWeatherTests(TestCase):
         self.assertEqual(latest[(nearby_grid["nx"], nearby_grid["ny"])]["weatherTemperature"], 10)
 
 
+@patch.dict('os.environ', {'APP_TEST_TOKEN': ''})
+class MapForecastTests(TestCase):
+    """지도 예보: 앞으로의 시각만, 격자마다 한 번만 싣고, 자료 없는 측정소는 가장 가까운 격자를 가리킨다."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def _get(self):
+        return self.client.get('/dust/weather/map-forecast/')
+
+    def test_future_hours_by_grid_with_nearest_fallback(self):
+        from datetime import timedelta
+        from dust.models import AirQualityStation, WeatherHourlyMeasurement
+        from dust.services.common import _dfs_grid_from_lat_lng
+
+        places = {'서울역': (37.5665, 126.9780), '성남': (37.4000, 127.1000), '부산': (35.1798, 129.0750)}
+        for name, (lat, lng) in places.items():
+            AirQualityStation.objects.create(sido='시험', name=name, addr='', lat=lat, lng=lng, is_active=True)
+        hour = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+        def row(place, hours, temperature, label='맑음'):
+            grid = _dfs_grid_from_lat_lng(*places[place])
+            WeatherHourlyMeasurement.objects.create(nx=grid['nx'], ny=grid['ny'], measured_at=hour + timedelta(hours=hours), temperature=temperature, label=label, wind_speed=2)
+
+        row('서울역', 0, 99)
+        row('서울역', 1, 1)
+        row('서울역', 2, 2, '눈')
+        row('부산', 1, 7)
+
+        response = self._get()
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['times'], [timezone.localtime(hour + timedelta(hours=h)).strftime('%Y-%m-%d %H:%M') for h in (1, 2)])
+        at = {name: data['grids'][data['stations'][f'{lat:.4f},{lng:.4f}']] for name, (lat, lng) in places.items()}
+        self.assertEqual(at['서울역']['t'], [1, 2])
+        self.assertEqual([data['labels'][index] for index in at['서울역']['l']], ['맑음', '눈'])
+        self.assertEqual(at['성남'], at['서울역'])
+        self.assertEqual(at['부산']['t'], [7, None])
+
+    def test_empty_without_forecast_and_not_cached(self):
+        from django.core.cache import cache
+        self.assertEqual(self._get().json(), {'times': [], 'labels': [], 'grids': [], 'stations': {}})
+        self.assertIsNone(cache.get('map_forecast_v1'))
+
+
 class NeighborSpikeTests(SimpleTestCase):
     """주변 측정소보다 혼자 크게 튄 값은 버리고, 넓은 지역이 함께 높으면 그대로 둔다."""
 

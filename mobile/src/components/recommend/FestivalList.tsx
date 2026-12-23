@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { getFestivals, getPlaceImage, type FestivalItem } from '../../api/dustEndpoints';
 import { COPY } from '../../constants/copy';
@@ -7,6 +7,9 @@ import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import type { CalendarEvent } from '../../types/calendar';
 import { DoodleIcon } from '../shared/DoodleIcon';
+import { RegionKeywordRows } from '../shared/RegionSearchRows';
+import { regionPicks } from '../../features/region/regionPlaceSearch';
+import { useCachedStations } from '../../features/stations/useCachedStations';
 import { FestivalDetail, type FestivalDay } from './FestivalDetail';
 import { addDays } from '../calendar/calendarUtils';
 import { haversineKm } from '../../utils/geo';
@@ -35,6 +38,9 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
   // 자동 테마(이번 주말·비 와도 OK 등). 다시 누르면 해제
   const [theme, setTheme] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const stations = useCachedStations();
+  // 검색어가 지역 이름이면('강남구') 고를 수 있는 지역 줄
+  const regions = useMemo(() => regionPicks(stations, query, SIDO), [query, stations]);
   const [regionOpen, setRegionOpen] = useState(false);
   const [opened, setOpened] = useState<FestivalItem | null>(null);
   // 찜한 행사(폰에 저장, 다른 시·도 것도 '# 찜'에 함께). 끝난 행사는 안 보임
@@ -88,6 +94,16 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
     : theme && eventThemes.includes(theme) ? filtered.filter((item) => inFestivalTheme(theme, item, today)) : filtered;
   const kinds = [ALL, ...KINDS.filter((name) => themed.some((item) => item.kind === name))];
   const resetPage = () => setCount(FIRST_COUNT);
+  const pickRegion = (region?: (typeof regions)[number]) => {
+    if (!region) return;
+    Keyboard.dismiss();
+    setSido(region.sido);
+    setGu(region.gu ?? ALL);
+    setKind(ALL);
+    setTheme(null);
+    setQuery('');
+    resetPage();
+  };
   const homeSido = (city ?? '').startsWith(sido);
   // 행사 날 = 이미 열려 있으면 오늘, 아니면 시작일(일정 만들 때와 같은 날)
   const weatherOnDay = (day: string): FestivalDay | null => {
@@ -104,7 +120,7 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
   const local = (item: FestivalItem) => items.some((each) => each.id === item.id);
   const weatherOf = (item: FestivalItem) => (!item.start ? (spotWeather[item.id] ? dayEntry(today, spotWeather[item.id]!) : null)
     : local(item) ? weatherOnDay(item.start > today ? item.start : today) : null);
-  // 상세 '가기 좋은 날': 행사 기간 중 예보가 있는 날(오늘부터 10일 안)
+  // 상세 '날짜별 날씨': 행사 기간 중 예보가 있는 날(오늘부터 10일 안)
   const daysOf = (item: FestivalItem) => {
     const days: FestivalDay[] = [];
     if (!local(item)) return days;
@@ -175,7 +191,9 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
         <TextInput
           accessibilityLabel="행사 검색"
           onChangeText={(text) => { setQuery(text); resetPage(); }}
-          placeholder="행사·장소 검색"
+          // 맞는 행사가 없을 때만 맨 위 지역으로(행사 이름으로 찾은 결과를 치우지 않게)
+          onSubmitEditing={() => { if (shown.length === 0) pickRegion(regions[0]); }}
+          placeholder="행사·장소·지역 검색"
           placeholderTextColor="#9A9AA3"
           returnKeyType="search"
           style={styles.festivalSearchInput}
@@ -187,6 +205,11 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
           </Pressable>
         )}
       </View>
+      <RegionKeywordRows
+        keywords={regions.map((region) => region.label)}
+        onPick={(label) => pickRegion(regions.find((region) => region.label === label))}
+        query={query}
+      />
       {/* 지역: 누르면 시·도와 구·군 칩이 펼쳐짐 */}
       <Pressable
         accessibilityLabel={`지역 ${sido} ${gu === ALL ? '전체' : gu}. 누르면 ${regionOpen ? '접어요' : '바꿀 수 있어요'}`}
@@ -226,8 +249,8 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
         <Pressable accessibilityRole="button" onPress={() => { setData(null); setAttempt((value) => value + 1); }}>
           <Text style={styles.festivalEmpty}>행사 정보를 지금 불러오지 못했어요. <Text style={{ color: accentTone, fontWeight: '700' }}>{COPY.retry} ›</Text></Text>
         </Pressable>
-      ) : loaded && shown.length === 0 && (
-        <Text style={styles.festivalEmpty}>{items.length === 0 ? `${sido}에서 2주 안에 열리는 행사를 찾지 못했어요.` : '조건에 맞는 행사가 없어요.'}</Text>
+      ) : loaded && shown.length === 0 && regions.length === 0 && (
+        <Text style={styles.festivalEmpty}>{items.length === 0 || (gu !== ALL && !gus.includes(gu)) ? `${sido}${gu === ALL ? '' : ` ${gu}`}에서 2주 안에 열리는 행사를 찾지 못했어요.` : '조건에 맞는 행사가 없어요.'}</Text>
       )}
       {/* 행사마다 화면 폭 큰 사진, 아래쪽을 어둡게 흐려 그 위에 흰 글씨(사진 없으면 강조색 바탕) */}
       {visible.map((item) => (

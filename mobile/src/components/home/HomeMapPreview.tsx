@@ -1,83 +1,53 @@
-import { Pressable, Text, View } from 'react-native';
-import { WebView } from '../shared/WebView';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { DoodleIcon } from '../shared/DoodleIcon';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 
+import { regionAt } from '../../features/regionMap/regionMap';
+import { sggRegions } from '../../features/regionMap/sggRegions';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
+import type { StationDustItem } from '../../types/dust';
+import type { WeatherState } from '../../types/weather';
 import { AppActionIcon } from '../shared/AppActionIcon';
-import type { ViewInstance } from 'react-native';
+import { RegionWeatherMap } from './RegionWeatherMap';
 
-const MAP_PREVIEW_MIN_HEIGHT = 156;
-const MAP_PREVIEW_BOTTOM_RESERVE = 44 + 8;
+export type HomeMapData = {
+  // 가운데 둘 지역(내 위치, 없으면 고른 지역) 측정소의 좌표
+  center: { lat: number; lng: number } | null;
+  // 가운데 지역이 홈에서 보는 지역과 같은지
+  isHomeRegion: boolean;
+  // 측정소 값이 지금 시각 것이 아니면 새로 받음
+  onRefreshStations: () => void;
+  stations: StationDustItem[];
+};
 
-// 홈 '날씨 지도' 탭: 지도 미리보기(실패하면 최대 3번 다시 불러옴). 누르면 전체 지도로 갑니다.
-export function HomeMapPreview({ active, mapPreviewUrl, onOpenMap, tabBarTop }: { active: boolean; mapPreviewUrl: string; onOpenMap: () => void; tabBarTop?: number }) {
-  // 지도 탭을 열면 지도가 하단 탭 바 바로 위까지 닿도록, 화면에서 지도가 시작하는 위치를 재서 높이를 정합니다.
-  const mapPaneRef = useRef<ViewInstance>(null);
-  const [mapFrameHeight, setMapFrameHeight] = useState(MAP_PREVIEW_MIN_HEIGHT);
-  const measureMapPane = useCallback(() => {
-    if (tabBarTop === undefined) return;
-    mapPaneRef.current?.measureInWindow((_x, y) => {
-      setMapFrameHeight(Math.max(MAP_PREVIEW_MIN_HEIGHT, Math.round(tabBarTop - y - MAP_PREVIEW_BOTTOM_RESERVE)));
-    });
-  }, [tabBarTop]);
+// 스크롤한 정도나 위쪽 내용에 따라 크기가 바뀌지 않게 고정
+const MAP_PREVIEW_HEIGHT = 280;
+
+// 홈 '날씨 지도' 탭: 내 시·군·구 주변의 기온 지도. 누르면 전체 지도로 갑니다.
+export function HomeMapPreview({ active, map, onOpenMap, weather }: { active: boolean; map: HomeMapData; onOpenMap: () => void; weather?: WeatherState | null }) {
+  const { width } = useWindowDimensions();
   useEffect(() => {
-    if (active) measureMapPane();
-  }, [active, measureMapPane]);
-  const [mapPreviewFailed, setMapPreviewFailed] = useState(false);
-  const [mapPreviewRetryCount, setMapPreviewRetryCount] = useState(0);
-  // 지도 주소가 바뀌면 실패·재시도 횟수를 처음으로 돌립니다.
-  const [retryUrl, setRetryUrl] = useState(mapPreviewUrl);
-  if (retryUrl !== mapPreviewUrl) {
-    setRetryUrl(mapPreviewUrl);
-    setMapPreviewFailed(false);
-    setMapPreviewRetryCount(0);
-  }
-  useEffect(() => {
-    if (!mapPreviewFailed || mapPreviewRetryCount >= 3) return;
-    const retryDelays = [1200, 3000, 6000];
-    const timer = setTimeout(() => {
-      setMapPreviewFailed(false);
-      setMapPreviewRetryCount((count) => count + 1);
-    }, retryDelays[mapPreviewRetryCount]);
-    return () => clearTimeout(timer);
-  }, [mapPreviewFailed, mapPreviewRetryCount]);
+    if (active) map.onRefreshStations();
+    // 탭을 열 때 한 번만 확인합니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+  const regions = active ? sggRegions() : null;
+  const me = regions && map.center ? regionAt(regions, map.center.lat, map.center.lng) : undefined;
   return (
     <Pressable
       accessibilityLabel={"전국 지도 날씨 보러 가기"}
-      onLayout={active ? measureMapPane : undefined}
       onPress={onOpenMap}
-      ref={mapPaneRef}
       style={({ pressed }) => [!active && styles.homeSectionHidden, pressed && styles.pressedFeedback]}
     >
-      <View style={[styles.homeMapPreviewFrame, { height: mapFrameHeight }]} pointerEvents="none">
-        {mapPreviewFailed || !mapPreviewUrl ? (
+      <View style={[styles.homeMapPreviewFrame, { height: MAP_PREVIEW_HEIGHT }]} pointerEvents="none">
+        {regions && me ? (
+          <RegionWeatherMap at={map.center} height={MAP_PREVIEW_HEIGHT} me={me} myWeather={map.isHomeRegion ? weather : null} regions={regions} stations={map.stations} width={width} />
+        ) : (
           <View style={styles.homeMapPreviewFallback}>
             <AppActionIcon name="map" size={37} />
-            <Text style={styles.homeMapPreviewFallbackText}>지도를 불러올 수 없어요</Text>
+            <Text style={styles.homeMapPreviewFallbackText}>{map.stations.length > 0 ? '지도를 불러올 수 없어요' : '지도를 불러오는 중이에요'}</Text>
           </View>
-        ) : (
-          <WebView
-            key={`${mapPreviewUrl}-${mapPreviewRetryCount}`}
-            source={{ uri: mapPreviewUrl }}
-            javaScriptEnabled
-            domStorageEnabled
-            androidLayerType="hardware"
-            mixedContentMode="always"
-            onLoad={() => {
-              setMapPreviewFailed(false);
-            }}
-            onError={() => setMapPreviewFailed(true)}
-            onHttpError={() => setMapPreviewFailed(true)}
-            originWhitelist={['*']}
-            setSupportMultipleWindows={false}
-            thirdPartyCookiesEnabled
-            scrollEnabled={false}
-            showsHorizontalScrollIndicator={false}
-            showsVerticalScrollIndicator={false}
-            style={styles.homeMapPreviewWebView}
-          />
         )}
       </View>
       <View style={styles.homeMapPreviewFooter}>

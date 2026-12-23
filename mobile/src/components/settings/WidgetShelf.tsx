@@ -146,6 +146,7 @@ export function WidgetShelf() {
           </Animated.View>
         </Pressable>
       </View>
+      <Text style={[styles.mutedText, { textAlign: 'center' }]}>그림을 누르면 홈 화면에 추가할 수 있어요.</Text>
       {!!message && <Text style={styles.accountMessage}>{message}</Text>}
       <WidgetSettingsScreen
         onClose={() => setSettingsOpen(false)}

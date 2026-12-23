@@ -7,7 +7,7 @@ import Reanimated, { FadeIn, ReduceMotion, useAnimatedStyle, useReducedMotion, u
 
 import { styles } from '../../styles/appStyles';
 import { WeatherIcon } from '../shared/WeatherIcon';
-import { bauhausColors } from '../../theme/bauhaus';
+import { bauhausColors, textColors } from '../../theme/bauhaus';
 import type { CalendarEvent } from '../../types/calendar';
 import type { CalendarDailyWeather, CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { accentSoftTone, accentTone } from '../../theme/appTheme';
@@ -167,7 +167,7 @@ export function CalendarDayCell({
                 {/* 비·눈·천둥이 예보된 일정은 제목 앞에 작은 우산(예보가 있는 날만). */}
                 {(!isRangeEvent || isStart || startsWeek) && rainyEventKeys?.has(`${event.id}:${date}`) && (
                   <>
-                    <Ionicons accessibilityLabel="비 예보" color="#FFFFFF" name="umbrella" size={8} />
+                    <Ionicons accessibilityLabel="비 예보" color={textColors.primary} name="umbrella" size={8} />
                     {' '}
                   </>
                 )}

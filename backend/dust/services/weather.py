@@ -89,6 +89,54 @@ def _latest_weather_by_grid_for_locations(station_locations, max_age_hours=24):
     return latest
 
 
+def map_weather_forecast(station_locations, now=None):
+    """전국 지도용 앞으로의 시간별 예보. 같은 격자를 쓰는 측정소가 많아 값은 격자마다 한 번만 싣는다.
+
+    times: 시각들, labels: 날씨 이름들, stations: {"위도,경도": grids 순번},
+    grids: 시각마다의 기온(t)·날씨 이름 순번(l)·풍속(w). 그 시각 예보가 없으면 None.
+    """
+    now = now or timezone.now()
+    rows = list(
+        WeatherHourlyMeasurement.objects
+        .filter(measured_at__gt=now, temperature__isnull=False)
+        .order_by('measured_at')
+        .values_list('nx', 'ny', 'measured_at', 'temperature', 'label', 'wind_speed')
+    )
+    grid_keys = sorted({(row[0], row[1]) for row in rows})
+    counts = {}
+    for row in rows:
+        counts[row[2]] = counts.get(row[2], 0) + 1
+    # 몇 곳만 예보가 있는 시각은 지도가 거의 비므로 뺀다(예보 끝자락, 수집이 덜 된 때).
+    times = sorted(at for at, count in counts.items() if count * 2 >= len(grid_keys))
+    time_index = {at: index for index, at in enumerate(times)}
+    grid_index = {key: index for index, key in enumerate(grid_keys)}
+    grids = [{"t": [None] * len(times), "l": [None] * len(times), "w": [None] * len(times)} for _ in grid_keys]
+    labels = {}
+    for nx, ny, measured_at, temperature, label, wind_speed in rows:
+        index = time_index.get(measured_at)
+        if index is None:
+            continue
+        grid = grids[grid_index[(nx, ny)]]
+        grid["t"][index] = temperature
+        grid["l"][index] = labels.setdefault(label, len(labels))
+        grid["w"][index] = wind_speed
+
+    stations = {}
+    nearest = {}
+    for location in station_locations.values() if grid_keys else ():
+        grid = _dfs_grid_from_lat_lng(location["lat"], location["lng"])
+        key = (grid["nx"], grid["ny"])
+        if key not in nearest:
+            nearest[key] = key if key in grid_index else min(grid_keys, key=lambda other: (other[0] - key[0]) ** 2 + (other[1] - key[1]) ** 2)
+        stations[f'{location["lat"]:.4f},{location["lng"]:.4f}'] = grid_index[nearest[key]]
+    return {
+        "times": [timezone.localtime(at).strftime('%Y-%m-%d %H:%M') for at in times],
+        "labels": list(labels),
+        "grids": grids,
+        "stations": stations,
+    }
+
+
 def _kma_ultra_short_base_datetime(now=None):
     current = now or datetime.now()
     if current.minute < 45:
