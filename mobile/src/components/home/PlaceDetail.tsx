@@ -1,4 +1,4 @@
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -6,11 +6,12 @@ import { type HotPlace, tidyInfo } from '../../features/dashboard/hotPlaces';
 import { formatDistanceKm } from '../../features/region/regionPlaceSearch';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
+import { DetailScroll } from '../shared/DetailScroll';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 // 홈 추천 가이드의 놀 곳을 누르면 뜨는 정보 창(일정 추천 행사 상세와 같은 모양): 사진·종류·소개·거리·주소·이용 정보,
 // 네이버 지도 링크, 맨 아래 '일정 만들러 가기'(시간은 정하지 않고 보통 새 일정처럼).
-export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onClose: () => void; place: HotPlace | null }) {
+export function PlaceDetail({ more, onAdd, onClose, place }: { more?: { label: string; url: string } | null; onAdd: () => void; onClose: () => void; place: HotPlace | null }) {
   const insets = useSafeAreaInsets();
   if (!place) return null;
   const kind = place.category;
@@ -28,11 +29,13 @@ export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onCl
   ].filter((row): row is [string, string] => !!row[1]);
   const links = [
     ['네이버 지도에서 보기', `https://map.naver.com/p/search/${encodeURIComponent(`${place.label} ${place.address ?? ''}`.trim())}`],
+    // 같은 테마의 다른 곳을 네이버 지도에서 찾음
+    ...(more ? [[more.label, more.url]] : []),
   ];
   return (
     <Modal animationType="slide" onRequestClose={onClose} visible>
       <View style={styles.festivalDetailScreen}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
+        <DetailScroll onClose={onClose}>
           <View style={styles.festivalDetailHero}>
             {place.image
               ? <Image accessibilityIgnoresInvertColors resizeMode="cover" source={{ uri: place.image }} style={StyleSheet.absoluteFill} />
@@ -71,10 +74,7 @@ export function PlaceDetail({ onAdd, onClose, place }: { onAdd: () => void; onCl
               </Pressable>
             ))}
           </View>
-        </ScrollView>
-        <Pressable accessibilityLabel="닫기" accessibilityRole="button" hitSlop={10} onPress={onClose} style={[styles.festivalDetailClose, { top: insets.top + 10 }]}>
-          <DoodleIcon color="#FFFFFF" name="close" noSpark size={22} />
-        </Pressable>
+        </DetailScroll>
         <View style={[styles.festivalDetailBar, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
           <Pressable
             accessibilityLabel={`${place.label} 일정 만들러 가기`}

@@ -1,5 +1,6 @@
 import { API_URL, APP_TEST_TOKEN } from '../config/runtime';
 import type { GuidePlace, PlaceInfo } from '../features/dashboard/hotPlaces';
+import type { MapForecast } from '../features/regionMap/mapForecast';
 import type { CalendarEvent } from '../types/calendar';
 import type { OutfitRecommendation, OutfitSensitivity } from '../types/outfit';
 import type { RegionState } from '../types/region';
@@ -125,6 +126,11 @@ export function getHolidays(year: number) {
 
 export function getKoreaStations() {
   return fetchJson<{ items?: unknown[] }>('/dust/korea-stations/');
+}
+
+// 전국 지도의 앞으로 시간별 예보. 서버에 없거나 실패하면 null(지도는 현재 값만)
+export function getMapForecast() {
+  return fetchOptionalJson<MapForecast>('/dust/weather/map-forecast/');
 }
 
 export function searchNaverPlaces(params: { query: string; size?: number }) {

@@ -11,9 +11,10 @@ export type ToduPlanWeather = 'clear' | 'cloudy' | 'rain' | 'snow' | 'thunder' |
 // kind: 실외·실내·이동(일정의 활동 종류)
 // end: 오늘 끝나는 시각('HH:MM', 하루 일정만). 있으면 토두가 지금 시각으로 끝났는지 직접 봄
 // dust: 그때 미세먼지 나쁨, temp: 그때 기온, moveTo: 같은 날 옮기면 괜찮은 시각('HH:MM')
+// move: 옮기기 제안 그대로(date는 다음 날로 옮길 때만)
 export type ToduPlan = {
   canMove: boolean; done: boolean; dust?: boolean; end?: string; id: string; kind?: 'outdoor' | 'indoor' | 'transit';
-  moveTo?: string; start: string; temp?: number; title: string; weather: ToduPlanWeather;
+  move?: { date?: string; endTime?: string; time: string }; moveTo?: string; start: string; temp?: number; title: string; weather: ToduPlanWeather;
 };
 export type ToduDayPart = 'asleep' | 'morning' | 'day' | 'night';
 
@@ -48,8 +49,8 @@ const batchim = (word: string) => {
 };
 const josaYe = (word: string) => (batchim(word) ? '이에요' : '예요');
 // '5시로', '5시 30분으로'
-const toTime = (hhmm: string) => { const s = spokenTime(hhmm); return s + (batchim(s) && batchim(s) !== 8 ? '으로' : '로'); };
-const short = (title: string) => (title.length > 10 ? `${title.slice(0, 10)}…` : title);
+export const toTime = (hhmm: string) => { const s = spokenTime(hhmm); return s + (batchim(s) && batchim(s) !== 8 ? '으로' : '로'); };
+export const short = (title: string) => (title.length > 10 ? `${title.slice(0, 10)}…` : title);
 
 const WEATHER_TIP: Partial<Record<ToduPlanWeather, string>> = {
   rain: '비 와요. 우산 챙기자냥!',
@@ -70,11 +71,12 @@ export function packList(p: ToduPlan) {
   if (p.kind !== 'indoor' && typeof p.temp === 'number' && p.temp >= 30) items.push('물');
   return items;
 }
+export const packLine = (items: readonly string[]) => `${items.map((w, i) => (i < items.length - 1 ? w + (batchim(w) ? '이랑' : '랑') : w)).join(' ')} 챙기자냥!`;
 // 그때 날씨 한마디 + 챙길 것. 천둥은 챙길 것보다 밖을 피하라는 말이 먼저.
 function weatherTip(p: ToduPlan) {
   const items = packList(p);
   if (p.weather === 'thunder' || !items.length) return WEATHER_TIP[p.weather] ?? null;
-  const pack = `${items.map((w, i) => (i < items.length - 1 ? w + (batchim(w) ? '이랑' : '랑') : w)).join(' ')} 챙기자냥!`;
+  const pack = packLine(items);
   const head = WEATHER_HEAD[p.weather] ?? (p.dust ? '미세먼지 나빠요.' : '');
   return head ? `${head} ${pack}` : pack;
 }

@@ -7,7 +7,7 @@ import { styles } from '../../styles/appStyles';
 import { addDays, toIsoDate } from '../../utils/date';
 import { accentTone } from '../../theme/appTheme';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
-import { dateAtScroll, dayChangeMark, dayStartIndex, hourGraphSummary, SKY_BAND_NAMES, SKY_STRIP_COLORS, skyBand, sunHours, type SunHours } from './hourGraph';
+import { dateAtScroll, dayChangeMark, dayStartIndex, hourGraphSummary, nightIconKind, SKY_STRIP_COLORS, skyBand, skyBandName, sunHours, type SunHours } from './hourGraph';
 
 export type ForecastHourItem = {
   date: string;
@@ -40,6 +40,8 @@ const STRIP = 14;
 const LINE_TOP = TIME + ICON + TEMP;
 const STRIP_TOP = LINE_TOP + LINE + RAIN;
 const HEIGHT = STRIP_TOP + STRIP;
+// compact(전국 지도 창)일 때 높이: 요약 줄과 하늘 띠가 없음.
+export const FORECAST_STRIP_HEIGHT = STRIP_TOP;
 
 function RainDrop({ color }: { color: string }) {
   return (
@@ -54,13 +56,18 @@ function RainDrop({ color }: { color: string }) {
 // 숫자가 주인공이고, 기온 선은 가늘게 거든다(높이는 줄 전체 최저~최고 기준). 하늘 시간대는 맨 아래 얇은 띠로만.
 // 보기 전용이라 칸을 눌러도 배너는 바뀌지 않는다. 위 요약 줄은 dayKey 하루치: 비·눈이 오면 아이콘 + '7시부터 비', 오른쪽에 최저·최고.
 // dayRange: 그날 하루 전체(지난 시간 포함) 최저·최고. 위 날짜 줄 숫자와 맞추려고 요약 줄 오른쪽에 쓴다.
-export function HomeForecastHourStrip({ dayKey, dayRange, items, jump, onVisibleDateChange }: {
+// coords: 지금 지역 좌표(하늘 띠의 일출·일몰 시각 계산).
+// compact: 요약 줄과 맨 아래 하늘 띠를 뺌.
+export function HomeForecastHourStrip({ compact, coords, dayKey, dayRange, items, jump, onVisibleDateChange }: {
+  compact?: boolean;
+  coords?: { lat: number; lng: number } | null;
   dayKey: string;
   dayRange?: { max: number; min: number };
   items: ForecastHourItem[];
   jump: { date: string; nonce: number };
   onVisibleDateChange: (date: string) => void;
 }) {
+  const height = compact ? FORECAST_STRIP_HEIGHT : HEIGHT;
   const [width, setWidth] = useState(0);
   const cellWidth = width ? width / cellsPerScreen(width) : 0;
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -75,9 +82,11 @@ export function HomeForecastHourStrip({ dayKey, dayRange, items, jump, onVisible
   );
   const sunByDate = new Map<string, SunHours>();
   const sunOf = (date: string) => {
-    if (!sunByDate.has(date)) sunByDate.set(date, sunHours(date));
+    if (!sunByDate.has(date)) sunByDate.set(date, sunHours(date, coords?.lat, coords?.lng));
     return sunByDate.get(date) as SunHours;
   };
+  const iconOf = (item: ForecastHourItem) => nightIconKind(weatherIconKind(item.label), item.date, Number(item.hour.slice(0, 2)), sunOf(item.date));
+  const bandNameOf = (item: ForecastHourItem) => skyBandName(skyBand(item, sunOf(item.date)), Number(item.hour.slice(0, 2)), sunOf(item.date));
   const jumpIndex = dayStartIndex(items, jump.date);
   // 화면 맨 왼쪽 칸. 이 칸은 늘 강수확률을 진하게, 하늘 띠 이름을 적어 둔다(앞 칸이 화면 밖이면 기준 값·이름이 안 보여서).
   const [firstVisible, setFirstVisible] = useState(jumpIndex);
@@ -108,13 +117,13 @@ export function HomeForecastHourStrip({ dayKey, dayRange, items, jump, onVisible
         const next = event.nativeEvent.layout.width;
         if (next > 0 && Math.abs(next - width) > 1) setWidth(next);
       }}
-      style={styles.homeHeroBannerForecastScroll}
+      style={!compact && styles.homeHeroBannerForecastScroll}
     >
-      <View style={styles.homeHourGraphHeader}>
+      {!compact && <View style={styles.homeHourGraphHeader}>
         {summary.kind && <WeatherIcon kind={summary.kind} size={22} />}
         {summary.kind && <Text numberOfLines={1} style={[styles.homeHourGraphHeadline, { color: accentTone }]}>{summary.headline}</Text>}
         {!!(dayRange || summary.range) && <Text numberOfLines={1} style={[styles.homeHourGraphRange, { marginLeft: 'auto' }]}>{dayRange ? `최저 ${dayRange.min}° · 최고 ${dayRange.max}°` : summary.range}</Text>}
-      </View>
+      </View>}
       {cellWidth > 0 && (
         <ScrollView
           contentOffset={{ x: cellWidth * jumpIndex, y: 0 }}
@@ -141,11 +150,11 @@ export function HomeForecastHourStrip({ dayKey, dayRange, items, jump, onVisible
           showsHorizontalScrollIndicator={false}
           snapToInterval={cellWidth}
         >
-          <View style={{ height: HEIGHT, width: cellWidth * items.length }}>
-            <Svg height={HEIGHT} style={{ left: 0, position: 'absolute', top: 0 }} width={cellWidth * items.length}>
+          <View style={{ height, width: cellWidth * items.length }}>
+            <Svg height={height} style={{ left: 0, position: 'absolute', top: 0 }} width={cellWidth * items.length}>
               {/* 날이 바뀌는 곳: 경계에 위아래 끝까지 아주 얇고 옅은 회색 선(눈에 덜 띄게, 12-20 사용자 요청). 날짜는 굵은 강조색 글자로 알린다 */}
               {items.map((item, position) => dayChangeMark(items, position) && (
-                <Line key={`day-${item.key}`} stroke="#8A93A3" strokeOpacity={0.35} strokeWidth={0.75} x1={position * cellWidth} x2={position * cellWidth} y1={0} y2={STRIP_TOP + STRIP} />
+                <Line key={`day-${item.key}`} stroke="#8A93A3" strokeOpacity={0.35} strokeWidth={0.75} x1={position * cellWidth} x2={position * cellWidth} y1={0} y2={height} />
               ))}
               {!!points && <Polyline fill="none" opacity={0.55} points={points} stroke={accentTone} strokeLinejoin="round" strokeWidth={2} />}
               {items.map((item, position) => item.temperature !== undefined && (
@@ -160,28 +169,28 @@ export function HomeForecastHourStrip({ dayKey, dayRange, items, jump, onVisible
                 />
               ))}
             </Svg>
-            {items.map((item, position) => {
+            {!compact && items.map((item, position) => {
               const band = skyBand(item, sunOf(item.date));
               return <View key={`strip-${item.key}`} style={[styles.homeHourGraphStrip, { backgroundColor: SKY_STRIP_COLORS[band], left: position * cellWidth, top: STRIP_TOP, width: cellWidth + 0.5 }]} />;
             })}
             {items.map((item, position) => {
-              const band = skyBand(item, sunOf(item.date));
-              const bandStarts = position === 0 || position === firstVisible || band !== skyBand(items[position - 1], sunOf(items[position - 1].date));
+              const bandName = bandNameOf(item);
+              const bandStarts = position === 0 || position === firstVisible || bandName !== bandNameOf(items[position - 1]);
               const rainColor = item.isRainy ? accentTone : '#8DB1E3';
               // 앞 칸과 같은 강수확률은 살짝만 옅게(0.75, 아이콘과 같게). 값이 바뀌는 칸만 진하게.
               const rainRepeats = position > 0 && position !== firstVisible && item.rainProbability !== undefined && Math.round(item.rainProbability) === Math.round(items[position - 1].rainProbability ?? -1);
               const dayMark = dayChangeMark(items, position);
               // 앞 칸과 같은 날씨 아이콘은 살짝만 옅게(0.75, 너무 옅으면 흐림 아이콘처럼 보여서 12-20 사용자 요청). 바뀌는 칸·맨 왼쪽 칸은 진하게.
-              const iconRepeats = position > 0 && position !== firstVisible && weatherIconKind(item.label) === weatherIconKind(items[position - 1].label);
+              const iconRepeats = position > 0 && position !== firstVisible && iconOf(item) === iconOf(items[position - 1]);
               return (
                 <View
                   accessible
-                  accessibilityLabel={`${dayMark ? `${dayMark} ` : ''}${item.timeLabel} ${item.label} ${item.temperature === undefined ? '' : `${Math.round(item.temperature)}도`}${item.rainProbability === undefined ? '' : `, 강수확률 ${Math.round(item.rainProbability)}%`}`}
+                  accessibilityLabel={`${dayMark ? `${dayMark} ` : ''}${item.timeLabel} ${item.label} ${item.temperature === undefined ? '' : `${Math.round(item.temperature)}도`}${item.rainProbability === undefined ? '' : `, 강수확률 ${Math.round(item.rainProbability)}%`}${!compact && /\d/.test(bandName) ? `, ${bandName}` : ''}`}
                   key={item.key}
                   style={[styles.homeHourGraphCell, { left: position * cellWidth, width: cellWidth }]}
                 >
-                  <Text style={[styles.homeHourGraphTime, { height: TIME }, (item.isCurrent || !!dayMark) && { color: accentTone, fontWeight: '700' }]}>{dayMark ?? item.timeLabel}</Text>
-                  <View style={[styles.homeHourGraphIcon, { height: ICON }, iconRepeats && { opacity: 0.75 }]}><WeatherIcon kind={weatherIconKind(item.label)} size={24} /></View>
+                  <Text maxFontSizeMultiplier={1.3} style={[styles.homeHourGraphTime, { height: TIME }, (item.isCurrent || !!dayMark) && { color: accentTone, fontWeight: '700' }]}>{dayMark ?? item.timeLabel}</Text>
+                  <View style={[styles.homeHourGraphIcon, { height: ICON }, iconRepeats && { opacity: 0.75 }]}><WeatherIcon kind={iconOf(item)} size={24} /></View>
                   <Text style={[styles.homeHourGraphTemp, { height: TEMP }, item.isCurrent && { color: accentTone }]}>
                     {item.temperature === undefined ? '-' : `${Math.round(item.temperature)}°`}
                   </Text>
@@ -191,7 +200,7 @@ export function HomeForecastHourStrip({ dayKey, dayRange, items, jump, onVisible
                       {item.rainProbability === undefined ? '-' : `${Math.round(item.rainProbability)}%`}
                     </Text>
                   </View>
-                  {bandStarts && <Text numberOfLines={1} style={[styles.homeHourGraphBandName, { lineHeight: STRIP, top: STRIP_TOP }]}>{SKY_BAND_NAMES[band]}</Text>}
+                  {!compact && bandStarts && <View style={[styles.homeHourGraphBand, { height: STRIP, top: STRIP_TOP }]}><Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.homeHourGraphBandName}>{bandName}</Text></View>}
                 </View>
               );
             })}

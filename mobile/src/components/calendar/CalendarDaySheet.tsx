@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Reanimated, {
   cancelAnimation,
   FadeIn,
@@ -18,7 +18,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { ACTIVITY_WEATHER_ICONS, activityForecastColor } from '../../features/dashboard/activityWeatherIcons';
+import { activityForecastColor, eventWeatherIcon } from '../../features/dashboard/activityWeatherIcons';
 import { activityForecastLabel, activityWeatherKind } from '../../features/dashboard/homeActivityGuidePresenter';
 import { useHolidayNames } from '../../features/calendar/useHolidayNames';
 import { styles } from '../../styles/appStyles';
@@ -26,10 +26,8 @@ import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import type { CalendarEvent } from '../../types/calendar';
-import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
-import { OutfitCardContainer, type OutfitFallbackLocation } from '../outfit/OutfitCard';
-import { daysUntil, eventDateLabel, eventRangeLength, formatDateDisplay, formatSelectedDateTitle } from './calendarUtils';
-import { isPastEvent, type CalendarRiskResult, type RainFreeSuggestion } from './calendarRiskEvaluator';
+import { daysUntil, eventDateLabel, eventRangeLength, formatSelectedDateTitle } from './calendarUtils';
+import type { CalendarRiskResult, RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
@@ -58,10 +56,6 @@ type Props = {
   onRemoveEvent: (event: CalendarEvent) => void;
   // 맨 아래 한 줄로 빠른 추가('오후 3시 등산'). 실패 문구를 돌려주면 줄 아래에 보입니다.
   onQuickAdd?: (text: string) => Promise<string | undefined>;
-  outfitEnabled: boolean;
-  outfitFallbackLocation?: OutfitFallbackLocation;
-  outfitFigure: OutfitFigure;
-  outfitSensitivity: OutfitSensitivity;
   pm10?: number;
   riskByEvent?: Record<string, CalendarRiskResult>;
   selectedDate: string;
@@ -176,10 +170,6 @@ export function CalendarDaySheet({
   onRemoveEvent,
   onQuickAdd,
   onSwipeDate,
-  outfitEnabled,
-  outfitFallbackLocation,
-  outfitFigure,
-  outfitSensitivity,
   pm10,
   riskByEvent,
   selectedDate,
@@ -193,11 +183,6 @@ export function CalendarDaySheet({
   const isCompact = width < 430;
   const holidays = useHolidayNames(Number(selectedDate.slice(0, 4)));
   const dragHandlers = useCalendarDaySheetDrag({ isExpanded, onDismiss, onExpandStateChange, onSwipeDate });
-  // 옷차림 카드는 기본으로 접어 두고, 펼친 일정만 추천을 불러옵니다(일정마다 요청이 가지 않게).
-  const [openOutfitIds, setOpenOutfitIds] = useState<string[]>([]);
-  const toggleOutfit = (eventId: string) => {
-    setOpenOutfitIds((current) => (current.includes(eventId) ? current.filter((id) => id !== eventId) : [...current, eventId]));
-  };
   // 일정 카드는 한 줄 조언만 보이고, 누르면 장소·모든 조언이 펼쳐집니다(카드가 길어 버튼이 밀리지 않게).
   const [openDetailIds, setOpenDetailIds] = useState<string[]>([]);
   const toggleDetail = (eventId: string) => {
@@ -244,10 +229,7 @@ export function CalendarDaySheet({
               </Pressable>
             )}
           </View>
-          <Text style={styles.calendarSelectionSubText}>
-            {formatDateDisplay(selectedDate)}
-            {!!holidays[selectedDate] && <Text style={styles.calendarHolidayText}>{`  ${holidays[selectedDate]}`}</Text>}
-          </Text>
+          {!!holidays[selectedDate] && <Text style={[styles.calendarSelectionSubText, styles.calendarHolidayText]}>{holidays[selectedDate]}</Text>}
         </View>
         <View style={[styles.calendarSelectionWeatherRow, isCompact && styles.calendarSelectionWeatherRowCompact]}>
           {typeof pm10 === 'number' && (
@@ -295,11 +277,10 @@ export function CalendarDaySheet({
           const tone = risk?.tone ?? accentTone;
           // 홈 활동 가이드와 같은 기준: 아이콘은 그 일정 시간대 날씨, 예보는 한 줄로.
           const weatherKind = risk ? activityWeatherKind(risk) : 'unknown';
-          const weatherIconStyle = ACTIVITY_WEATHER_ICONS[weatherKind];
           const forecastLabel = risk ? activityForecastLabel(risk) : '';
           const summary = risk ? (risk.summary ?? risk.desc.split('\n')[0]) : '';
-          // 접었을 때 빠지는 내용(장소 전체 문구, 나머지 조언)이 있을 때만 펼칠 수 있게.
-          const hasDetail = (!!risk?.desc && risk.desc.replace(/\n/g, ' ') !== summary) || !!eventLocationMeta(event);
+          // 접었을 때 빠지는 내용(나머지 조언, 현재 지역 날씨로 대신했다는 안내)이 있을 때만 펼칠 수 있게.
+          const hasDetail = (!!risk?.desc && risk.desc.replace(/\n/g, ' ') !== summary) || (!!event.location && !isLocationResolved(event));
           const detailOpen = hasDetail && openDetailIds.includes(event.id);
           return (
             // 날짜를 바꾸면 일정이 차례로 올라오며 나타나고, 지운 일정은 흐려지며 사라지면서 아래 일정이 그 자리로 올라옵니다.
@@ -313,7 +294,7 @@ export function CalendarDaySheet({
               <View style={[styles.calendarEventRow, isCompact && styles.calendarEventRowCompact, index === 0 && { borderTopWidth: 0 }]}>
                 <View style={[styles.calendarEventMainRow, isCompact && styles.calendarEventMainRowCompact]}>
                   <View accessibilityLabel={forecastLabel || undefined} style={styles.calendarEventIcon}>
-                    <WeatherIcon kind={weatherIconStyle.kind} size={30} />
+                    <WeatherIcon kind={eventWeatherIcon(weatherKind, event, selectedDate)} size={30} />
                   </View>
                   <Pressable
                     accessibilityHint={hasDetail ? (detailOpen ? '자세한 날씨 조언을 접어요' : '자세한 날씨 조언을 펼쳐요') : undefined}
@@ -378,34 +359,6 @@ export function CalendarDaySheet({
                   </Text>
                 </Pressable>
               )}
-              {/* 휴대폰 기본 공유창(카톡 등): 제목·날짜·시간·장소 */}
-              <Pressable
-                accessibilityLabel={`${event.title} 친구에게 보내기`}
-                accessibilityRole="button"
-                onPress={() => Share.share({ message: [event.title, `${formatDateDisplay(event.date)} ${event.time}${event.endTime ? `~${event.endTime}` : ''}`, eventLocationName(event)].filter(Boolean).join('\n') }).catch(() => {})}
-                style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
-              >
-                <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>친구에게 보내기</Text>
-                <DoodleIcon name="paper-plane-outline" size={17} />
-              </Pressable>
-              {/* 이미 끝난 일정엔 옷차림이 소용없어 숨긴다 */}
-              {outfitEnabled && !isPastEvent(event, todayDateLabel) && (
-                <Pressable
-                  accessibilityLabel={`${event.title} 옷차림 ${openOutfitIds.includes(event.id) ? '접기' : '보기'}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: openOutfitIds.includes(event.id) }}
-                  onPress={() => toggleOutfit(event.id)}
-                  style={({ pressed }) => [styles.calendarOutfitToggle, pressed && styles.pressedFeedback]}
-                >
-                  <Text style={[styles.calendarOutfitToggleText, { color: accentTone }]}>{openOutfitIds.includes(event.id) ? '옷차림 접기' : '옷차림 보기'}</Text>
-                  <DoodleIcon name={openOutfitIds.includes(event.id) ? 'chevron-up' : 'chevron-down'} size={15} />
-                </Pressable>
-              )}
-              {outfitEnabled && openOutfitIds.includes(event.id) && !isPastEvent(event, todayDateLabel) && (
-                <Reanimated.View entering={FadeInDown.duration(200).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}>
-                  <OutfitCardContainer enabled={outfitEnabled} event={event} fallbackLocation={outfitFallbackLocation} figure={outfitFigure} sensitivity={outfitSensitivity} />
-                </Reanimated.View>
-              )}
             </Reanimated.View>
           );
         })}
@@ -437,7 +390,7 @@ export function CalendarDaySheet({
             />
             {quickBusy ? <ActivityIndicator color={accentTone} size="small" /> : !!quickText.trim() && (
               <Pressable accessibilityRole="button" hitSlop={8} onPress={submitQuickAdd} style={({ pressed }) => pressed && styles.pressedFeedback}>
-                <Text style={[styles.calendarQuickAddButtonText, { color: accentTone }]}>추가</Text>
+                <Text style={[styles.calendarQuickAddButtonText, { color: accentTone }]}>다음</Text>
               </Pressable>
             )}
           </View>

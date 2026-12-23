@@ -75,3 +75,14 @@ export function parseStoredNotificationSettings(value: string | null): Notificat
     return DEFAULT_NOTIFICATION_SETTINGS;
   }
 }
+
+export type DayFrameTimes = { sleep: string; wake: string };
+export const DEFAULT_DAY_FRAME: DayFrameTimes = { sleep: '23:00', wake: '07:00' };
+
+// 기상·수면 시각. 없거나 깨진 값은 기본값으로
+export function parseDayFrame(raw: string | null | undefined): DayFrameTimes {
+  let saved: Partial<DayFrameTimes> | null = null;
+  try { saved = JSON.parse(raw ?? 'null'); } catch { /* 기본값 */ }
+  const time = (key: keyof DayFrameTimes) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(saved?.[key] ?? '') ? saved![key]! : DEFAULT_DAY_FRAME[key]);
+  return { sleep: time('sleep'), wake: time('wake') };
+}

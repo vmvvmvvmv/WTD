@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -7,13 +7,14 @@ import { getFestivalDetail, type FestivalDetailInfo, type FestivalItem } from '.
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { bestOutingDay } from '../../features/dashboard/hotPlaces';
+import { DetailScroll } from '../shared/DetailScroll';
 import { DoodleIcon } from '../shared/DoodleIcon';
 
 // 추천 탭 행사를 누르면 뜨는 상세: 큰 사진, 기간·시간·장소·요금·전화, 소개, 홈페이지·예매 링크, 맨 아래 '일정 만들기'.
 // 상세를 못 받아도 목록에 있던 정보(기간·장소)로 보여 줌.
 export type FestivalDay = { day: string; label: string; rainy: boolean; temperature?: number; text: string; when: string };
 
-// days: 행사 기간 중 예보 있는 날. '가기 좋은 날'로 보여 주고, 고른 날로 일정을 만듦(처음엔 비 없고 가장 따뜻한 날)
+// days: 행사 기간 중 예보 있는 날. '날짜별 날씨'로 보여 주고, 고른 날로 일정을 만듦(처음엔 비 없고 가장 따뜻한 날)
 export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, periodText, starred, weatherText }: { days: FestivalDay[]; item: FestivalItem | null; onAdd: (detail: FestivalDetailInfo | null, day: string | null) => void; onClose: () => void; onToggleStar: () => void; periodText: string; starred: boolean; weatherText?: string }) {
   const [picked, setPicked] = useState<{ day: string; id: string } | null>(null);
   const insets = useSafeAreaInsets();
@@ -50,7 +51,7 @@ export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, perio
   return (
     <Modal animationType="slide" onRequestClose={onClose} visible>
       <View style={styles.festivalDetailScreen}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
+        <DetailScroll onClose={onClose}>
           {/* 사진은 아래로 흰 바탕에 녹아들게 */}
           <View style={styles.festivalDetailHero}>
             {!!item.image && (poster
@@ -85,7 +86,7 @@ export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, perio
             ))}
             {days.length > 1 && (
               <View style={styles.festivalDaysSection}>
-                <Text style={styles.festivalDaysTitle}>가기 좋은 날</Text>
+                <Text style={styles.festivalDaysTitle}>날짜별 날씨</Text>
                 {days.map((entry) => {
                   const selected = entry.day === chosen;
                   return (
@@ -145,10 +146,7 @@ export function FestivalDetail({ days, item, onAdd, onClose, onToggleStar, perio
               <DoodleIcon name="paper-plane-outline" size={18} />
             </Pressable>
           </View>
-        </ScrollView>
-        <Pressable accessibilityLabel="닫기" accessibilityRole="button" hitSlop={10} onPress={onClose} style={[styles.festivalDetailClose, { top: insets.top + 10 }]}>
-          <DoodleIcon color="#FFFFFF" name="close" noSpark size={22} />
-        </Pressable>
+        </DetailScroll>
         <View style={[styles.festivalDetailBar, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
           <Pressable
             accessibilityLabel={`${item.title} 일정 만들러 가기`}

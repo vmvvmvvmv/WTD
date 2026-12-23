@@ -1,9 +1,7 @@
 import { searchNaverPlaces } from '../../api/dustEndpoints';
-import { loadStationCache } from '../stations/stationCache';
+import { loadStationCache, STATION_NAMES_MAX_AGE_MS } from '../stations/stationCache';
 import { localAreaNames, mergePlaces, needsLocalSearch, parseNaverPlaceItems, sortByDistanceFrom, type NaverPlace, type SearchNear } from './naverPlaces';
 import { correctPlaceQuery, KNOWN_PLACE_NAMES } from './typoCorrect';
-
-const STATION_NAMES_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 // 결과가 없으면 오타일 수 있어 주요 장소·측정소(동네) 이름 중 가장 가까운 이름으로 한 번 더 찾습니다('부산녁' → '부산역').
 async function searchCorrected(query: string) {

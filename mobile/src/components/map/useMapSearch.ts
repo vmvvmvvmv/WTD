@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard } from 'react-native';
 import type { WebView as WebViewType } from 'react-native-webview';
 
-import { loadStoredWeather, weatherStateFromStation } from '../../features/weather/weatherData';
 import { saveMapRecentSearches } from '../../storage/appStorage';
 import type { StationDustItem } from '../../types/dust';
 import type { RegionState } from '../../types/region';
-import type { WeatherState } from '../../types/weather';
 import { useRegionPlaceSearch } from '../../features/region/useRegionPlaceSearch';
 import { stationForRegion, stationIdentity } from '../../features/stations/stationUtils';
 import { normalizeLatLng } from '../../utils/geo';
@@ -18,7 +16,6 @@ export function useMapSearch(
   gpsRegion: RegionState | null,
   hasLoadedStore: boolean,
   isMapActive: boolean,
-  todayDateLabel: string,
 ) {
   const [mapSearchText, setMapSearchText] = useState('');
   const [mapSearchMessage, setMapSearchMessage] = useState('');
@@ -27,7 +24,6 @@ export function useMapSearch(
   const [mapRecentSearches, setMapRecentSearches] = useState<StationDustItem[]>([]);
   const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
   const [selectedStation, setSelectedStation] = useState<StationDustItem | null>(null);
-  const [selectedStationWeather, setSelectedStationWeather] = useState<WeatherState | null>(null);
   const [mapViewKey, setMapViewKey] = useState(0);
   const mapWebViewRef = useRef<WebViewType>(null);
   const mapSearchInputRef = useRef<TextInputInstance | null>(null);
@@ -156,24 +152,6 @@ export function useMapSearch(
   }, [hasLoadedStore, mapRecentSearches]);
 
   useEffect(() => {
-    const coords = normalizeLatLng(selectedStation?.lat, selectedStation?.lng);
-    if (!coords) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- 측정소가 바뀔 때마다 날씨를 불러오는 효과라, 측정소가 없을 때 비우는 것도 같은 곳에서 한다
-      setSelectedStationWeather(null);
-      return;
-    }
-    let isActive = true;
-    loadStoredWeather(coords.lat, coords.lng, todayDateLabel)
-      .then((data) => {
-        if (isActive) setSelectedStationWeather(data.weather ?? weatherStateFromStation(selectedStation));
-      })
-      .catch(() => {
-        if (isActive) setSelectedStationWeather(weatherStateFromStation(selectedStation));
-      });
-    return () => { isActive = false; };
-  }, [selectedStation, todayDateLabel]);
-
-  useEffect(() => {
     if (!isMapActive || !isMapSearchFocused) {
       mapSearchOverlayOpacity.setValue(0);
       mapSearchOverlayTranslateY.setValue(18);
@@ -192,8 +170,8 @@ export function useMapSearch(
     isMapSearchFocused, isMapSearching, mapMarkerMode, mapRecentSearches, mapSearchInputRef, mapSearchMessage,
     mapSearchOverlayInputRef, mapSearchOverlayOpacity, mapSearchOverlayTranslateY, mapSearchText,
     mapViewKey, mapWebViewRef, removeMapRecentSearch, searchKeywords, searchSuggestions, selectedStation,
-    selectedStationWeather, setIsMapSearchFocused, setMapRecentSearches, setMapSearchMessage,
-    setMapSearchText, setMapViewKey, setSelectedStation, setSelectedStationWeather,
+    setIsMapSearchFocused, setMapRecentSearches, setMapSearchMessage,
+    setMapSearchText, setMapViewKey, setSelectedStation,
     setShowSearchSuggestions, showSearchSuggestions, switchMapMarkerMode,
   };
 }

@@ -9,7 +9,6 @@ import { styles } from '../../styles/appStyles';
 import type { CalendarEvent } from '../../types/calendar';
 import { confirmCalendarEventMove } from './confirmCalendarEventMove';
 import type { HourlyDustItem, PredictionResponse } from '../../types/dust';
-import type { OutfitFigure, OutfitSensitivity } from '../../types/outfit';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
 import { CalendarAgendaList } from './CalendarAgendaList';
 import { CalendarDaySheet } from './CalendarDaySheet';
@@ -34,6 +33,7 @@ import { useCalendarDaySheet } from './useCalendarDaySheet';
 import { useCalendarEventDraft } from './useCalendarEventDraft';
 import { useCalendarNavigation, VIEW_MODES } from './useCalendarNavigation';
 import { askConfirm } from '../shared/ConfirmSheet';
+import { CalendarTip } from '../shared/TutorialTour';
 
 export function CalendarPanel({
   currentPm10,
@@ -48,7 +48,9 @@ export function CalendarPanel({
   onOpenedDraftEvent,
   openAddDate,
   openDraftEvent,
+  onDraftCancelled,
   onEventSaved,
+  onTipDone,
   onEditorClosed,
   openDate,
   onOpenedDate,
@@ -56,10 +58,7 @@ export function CalendarPanel({
   onRemoveFollowingEvents,
   onUpdateEvent,
   onUpdateEventSeries,
-  outfitEnabled,
   themeColor,
-  outfitFigure,
-  outfitSensitivity,
   prediction,
   sensitiveMode = false,
   whoDust = false,
@@ -79,9 +78,13 @@ export function CalendarPanel({
   // 홈 추천 장소처럼 미리 채운 새 일정: 그 날짜 창을 열고 값이 채워진 입력 창을 띄운 뒤 onOpenedDraftEvent를 부릅니다(저장은 사용자가).
   openDraftEvent?: CalendarEvent | null;
   onOpenedDraftEvent?: () => void;
+  // 그 입력 창을 저장하지 않고 닫았을 때(누른 화면으로 돌아감).
+  onDraftCancelled?: () => void;
   openAddDate?: string | null;
-  // 일정 입력 창에서 저장했을 때 / 저장하지 않고 닫았을 때(첫 시작 화면의 "첫 일정 적어 보기"가 씀).
+  // 일정 입력 창에서 저장했을 때 / 저장하지 않고 닫았을 때(첫 시작 화면의 "일정 추가"가 씀).
   onEventSaved?: () => void;
+  // 있으면 아직 안내 말풍선을 안 본 사람. 닫거나 일정을 넣으면 부릅니다.
+  onTipDone?: () => void;
   onEditorClosed?: () => void;
   // 달력 위젯에서 누른 날짜. 열고 나면 onOpenedDate로 비운다.
   openDate?: string | null;
@@ -92,11 +95,8 @@ export function CalendarPanel({
   onRemoveFollowingEvents: (event: CalendarEvent) => void;
   onUpdateEvent?: (event: CalendarEvent) => void;
   onUpdateEventSeries?: (event: CalendarEvent) => void;
-  outfitEnabled: boolean;
   // 맨 위 탭 줄 색(지금 날씨 색).
   themeColor?: string;
-  outfitFigure: OutfitFigure;
-  outfitSensitivity: OutfitSensitivity;
   prediction?: PredictionResponse | null;
   sensitiveMode?: boolean;
   // 설정에서 WHO 미세먼지 기준을 골랐을 때.
@@ -119,6 +119,8 @@ export function CalendarPanel({
     : panelHeight;
   const sheet = useCalendarDaySheet(visiblePanelHeight);
   const [isMemoOpen, setIsMemoOpen] = useState(false);
+  // 안내 말풍선은 캘린더를 그냥 열었을 때만. 날짜 창이나 입력 창을 열러 왔으면 그 창을 가리므로 다음에 띄웁니다.
+  const [openedPlain] = useState(!openDate && !openAddDate && !openDraftEvent);
   // Android 뒤로가기: 날짜 시트가 열려 있으면 닫고, 닫혀 있으면 앱 쪽 처리(홈으로)로 넘깁니다.
   const { isOpen: isSheetOpen, setIsOpen: setSheetOpen } = sheet;
   useEffect(() => {
@@ -139,6 +141,8 @@ export function CalendarPanel({
   }, [addedNotice]);
   // 메모 미리보기에서 고치려고 연 일정이 저장되면, 미리보기에서 그 일정을 빼려고 부릅니다.
   const memoEditSavedRef = useRef<(() => void) | null>(null);
+  // 홈 추천 장소·일정 추천에서 온 입력 창이 열려 있는 동안 true.
+  const draftFromElsewhereRef = useRef(false);
   const {
     changeViewMode,
     goToday,
@@ -298,13 +302,20 @@ export function CalendarPanel({
       const first = Array.isArray(response.events) ? response.events[0] : undefined;
       if (!first) return '일정을 찾지 못했어요. 시간과 할 일을 함께 적어 주세요.';
       const event = memoEventToCalendarEvent(first, calendarDefaultLead());
+      const hasPlace = !!event.location;
       draft.openEditorWithValues(memo.datePinned ? { ...event, date, endDate: event.endDate === event.date ? date : event.endDate } : event);
+      // 장소를 안 적었으면 '+ 일정 추가'처럼 내 지역으로 채운다.
+      if (!hasPlace && defaultLocation) {
+        draft.setLocation(defaultLocation.label);
+        draft.setSelectedLocation(defaultLocation);
+      }
       return undefined;
     } catch (error) {
       return memoErrorMessage(error).replace('\n', ' ');
     }
   };
   const openAiFromEditor = () => {
+    draftFromElsewhereRef.current = false;
     draft.closeEditor();
     // 두 창(Modal)이 동시에 바뀌면 안드로이드에서 새 창이 안 뜰 수 있어 닫힌 뒤에 엽니다.
     setTimeout(() => setIsMemoOpen(true), 300);
@@ -341,6 +352,7 @@ export function CalendarPanel({
     if (!openDraftEvent) return;
     const openSheet = setTimeout(() => selectDate(openDraftEvent.date), 450);
     const openMenu = setTimeout(() => {
+      draftFromElsewhereRef.current = true;
       draft.openEditorWithValues(openDraftEvent);
       onOpenedDraftEvent?.();
     }, 750);
@@ -358,6 +370,7 @@ export function CalendarPanel({
       onSaved: (date) => {
         memoEditSavedRef.current?.();
         memoEditSavedRef.current = null;
+        draftFromElsewhereRef.current = false;
         setSelectedDate(date);
         sheet.setIsOpen(true);
         onEventSaved?.();
@@ -370,6 +383,7 @@ export function CalendarPanel({
 
   const addMemoEvents = (added: CalendarEvent[]) => {
     if (added.length === 0) return;
+    onTipDone?.();
     if (onAddEvents) onAddEvents(added);
     else added.forEach(onAddEvent);
     selectDate(added.map((event) => event.date).sort()[0]);
@@ -385,6 +399,10 @@ export function CalendarPanel({
     memoEditSavedRef.current = null;
     draft.closeEditor();
     onEditorClosed?.();
+    if (draftFromElsewhereRef.current) {
+      draftFromElsewhereRef.current = false;
+      onDraftCancelled?.();
+    }
   };
 
   const memoRiskByEvent = (previewEvents: CalendarEvent[], previewForecasts: Record<string, CalendarLocationForecast>) => buildCalendarRiskByEvent(previewEvents, {
@@ -528,10 +546,6 @@ export function CalendarPanel({
           onSwipeDate={(direction) => showDate(addDays(selectedDate, direction))}
           onMoveEvent={onUpdateEvent ? (event, suggestion) => confirmCalendarEventMove(event, suggestion, onUpdateEvent) : undefined}
           onRemoveEvent={removeEvent}
-          outfitEnabled={outfitEnabled}
-          outfitFallbackLocation={defaultLocation ?? undefined}
-          outfitFigure={outfitFigure}
-          outfitSensitivity={outfitSensitivity}
           pm10={selectedForecast.pm10}
           riskByEvent={selectedRiskByEvent}
           selectedDate={selectedDate}
@@ -542,6 +556,8 @@ export function CalendarPanel({
           weatherLabel={selectedForecast.weatherLabel}
         />
       )}
+
+      {onTipDone && openedPlain && !isSheetOpen && !draft.isEditorOpen && !isMemoOpen && <CalendarTip onDone={onTipDone} />}
 
       <CalendarMemoSheet
         calendarEvents={events}

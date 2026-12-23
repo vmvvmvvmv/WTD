@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, AppState, findNodeHandle, Keyboard, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import { Animated, AppState, BackHandler, findNodeHandle, Keyboard, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
@@ -7,6 +7,10 @@ import Svg, { G, Path } from 'react-native-svg';
 import { styles } from '../../styles/appStyles';
 import { accentTone, currentAccent } from '../../theme/appTheme';
 import { BRIEFS_PER_DAY, dayPart, dueReminder, justFinished, mayChat, nyang, outdoorWarning, parseToduMemory, planBrief, praiseLine, toduMemoryJson, tomorrowBrief, withClock, type ToduMemory } from '../../features/todu/toduBrief';
+import { syncPlans, talkPlan, toduTalk, type ToduChoice, type ToduTalkStep } from '../../features/todu/toduTalk';
+import { TALK_W, ToduTalkBubble } from './ToduTalkBubble';
+import { movedEvent } from '../calendar/confirmCalendarEventMove';
+import type { CalendarEvent } from '../../types/calendar';
 import { TODU_SCRUFF, TODU_VIEW_BOX as VB, type ToduCue } from '../../features/todu/toduMotion';
 import { useToduStore } from '../../features/todu/toduSay';
 import { bondLevel, canFeed, dayKey, feedBond, finishBond, greetLine, touchBond, visitBond, type ToduBond } from '../../features/todu/toduBond';
@@ -70,6 +74,15 @@ const TOUCH_LINES: Record<Exclude<ToduTouch, 'tap'> | 'land', readonly string[]>
 const pick = (lines: readonly string[]) => lines[Math.floor(Math.random() * lines.length)];
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
+// 대화에서 고른 일을 앱에 넘기는 길. events: 오늘 일정(지금 값)
+export type ToduTalkLink = {
+  events: readonly CalendarEvent[];
+  onOpen: (place: 'addPlan' | 'openOutfit' | 'openPlaces') => void;
+  onUpdateEvent: (event: CalendarEvent) => void;
+};
+// before: 옮기기 전 일정(되돌리기용)
+type Talk = { before?: CalendarEvent; step: ToduTalkStep };
+
 // sit: 바닥에 앉음, walk: 바닥을 걸음, held: 집혀 있음, fall: 떨어지는 중
 type Mode = 'sit' | 'walk' | 'held' | 'fall';
 // 놀이 소품: 낚싯대(깃털 자리 x, 땅에서 높이 y), 간식(놓인 자리 x)
@@ -104,8 +117,8 @@ const rememberNow = () => {
 };
 
 // groundFromBottom: 다 내려간 탭 바일 때의 땅(부모 아래에서). lift: 지금 땅까지 올리는 값(탭 바 움직임과 같이 감).
-export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBottom: number; hidden: boolean; lift: Animated.AnimatedInterpolation<number> }) {
-  const { plans, prefs, say, tomorrow } = useToduStore();
+export function ToduRoamer({ groundFromBottom, hidden, lift, link }: { groundFromBottom: number; hidden: boolean; lift: Animated.AnimatedInterpolation<number>; link: ToduTalkLink }) {
+  const { home, plans, prefs, say, tomorrow } = useToduStore();
   // 뒤에 글·그림이 깔려 있거나 바닥을 떠나 화면 위에 있으면 반투명(집혀 있을 땐 또렷하게)
   const behind = useContentBehind();
   const [fade] = useState(() => new Animated.Value(1));
@@ -117,6 +130,16 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   // 중요한 말(일정 알림·날씨 경고)은 진한 말풍선으로 오래, 스크롤·수다에 가려지지 않게
   const [urgent, setUrgent] = useState(false);
   const urgentRef = useRef(false);
+  // 고르는 대화: 토두를 한 번 누르면 열리고, 말풍선 밖을 누르면 끝남
+  const [talk, setTalk] = useState<Talk | null>(null);
+  const talkRef = useRef(false);
+  const ownTouch = useRef(false); // 방금 누른 곳이 토두나 대화 말풍선인지
+  useEffect(() => { talkRef.current = talk !== null; }, [talk]);
+  useEffect(() => {
+    if (!talk) return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setTalk(null); return true; });
+    return () => back.remove();
+  }, [talk]);
   const [cue, setCue] = useState<ToduCueSignal>();
   const [hour, setHour] = useState(() => new Date().getHours());
   const [touchedAt, setTouchedAt] = useState(0);
@@ -154,6 +177,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const lastBubbleAt = useRef(0);
   const say_ = (text: string | undefined | null, ms = BUBBLE_MS, important = false) => {
     if (!text) return;
+    setTalk(null);
     lastBubbleAt.current = Date.now();
     clearTimeout(bubbleTimer.current);
     urgentRef.current = important;
@@ -164,10 +188,10 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   // 스스로 하는 말은 조용히 모드·글자 입력 중·스크롤 중엔 안 함(누르면 하는 대답은 늘 함)
   const keyboardOpen = useRef(false);
   const quietNow = () => prefs.quiet || keyboardOpen.current || scrolledRecently();
-  const chat_ = (text: string | undefined | null, ms = BUBBLE_MS) => { if (!quietNow() && !urgentRef.current) say_(text, ms); };
+  const chat_ = (text: string | undefined | null, ms = BUBBLE_MS) => { if (!quietNow() && !urgentRef.current && !talkRef.current) say_(text, ms); };
   // 스스로 꺼내는 혼잣말: 예절(mayChat)을 지킬 때만, 한 번 하면 오늘 횟수에 셈
   const mumble_ = (line: () => string | undefined | null) => {
-    if (!memory || quietNow() || urgentRef.current || !mayChat(memory.chats, lastBubbleAt.current, Date.now())) return;
+    if (!memory || quietNow() || urgentRef.current || talkRef.current || !mayChat(memory.chats, lastBubbleAt.current, Date.now())) return;
     const text = line();
     if (!text) return;
     memory.chats += 1;
@@ -177,7 +201,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const bubbleOn = useRef(false);
   useEffect(() => { bubbleOn.current = bubble !== null; }, [bubble]);
   useEffect(() => {
-    const hide = () => { if (urgentRef.current) return; clearTimeout(bubbleTimer.current); setBubble(null); };
+    const hide = () => { setTalk(null); if (urgentRef.current) return; clearTimeout(bubbleTimer.current); setBubble(null); };
     const offScroll = onTabScroll(hide);
     const show = Keyboard.addListener('keyboardDidShow', () => { keyboardOpen.current = true; hide(); });
     const gone = Keyboard.addListener('keyboardDidHide', () => { keyboardOpen.current = false; });
@@ -186,9 +210,9 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   // 뒤 화면을 칸마다 잰 값(안드로이드). 없으면 화면 아래 줄 전체로 어림(behind)
   const [cols, setCols] = useState<number[] | null>(null);
   const bodyLeft = x - TODU_SIT_SIZE * SIT_CENTER;
-  const dim = pose.mode !== 'held' && (pose.elev > 0 || (cols ? coversContent(cols, bodyLeft, bodyLeft + TODU_SIT_SIZE) : behind));
+  const dim = pose.mode !== 'held' && !talk && (pose.elev > 0 || (cols ? coversContent(cols, bodyLeft, bodyLeft + TODU_SIT_SIZE) : behind));
   useEffect(() => {
-    Animated.timing(fade, { duration: 220, toValue: dim ? 0.3 : 1, useNativeDriver: true }).start();
+    Animated.timing(fade, { duration: 220, toValue: dim ? 0.12 : 1, useNativeDriver: true }).start();
   }, [dim, fade]);
   const act = (name: ToduCue, gx?: number, gy?: number) => setCue((c) => ({ at: Date.now(), gx, gy, n: (c?.n ?? 0) + 1, name }));
   // 평소 한마디: 남은 일정 요약과 날씨 한마디를 번갈아. 날씨 한마디는 누를 때마다 다음 문장으로.
@@ -227,7 +251,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       if (prefs.quiet) { if (justFinished(live, seenDone)) bump(finishBond); greetPending = null; return; }
       // 걷거나 스크롤·입력 중이면 칭찬·알림을 다음 확인(30초 뒤)으로 미룸
       // 다른 말풍선이 떠 있어도 다음 확인으로 미룸(말이 말을 덮지 않게)
-      if (busy.current || bubbleOn.current || keyboardOpen.current || scrolledRecently()) return;
+      if (busy.current || bubbleOn.current || talkRef.current || keyboardOpen.current || scrolledRecently()) return;
       const finished = justFinished(live, seenDone);
       const reminder = dueReminder(live, now, reminded);
       if (reminder) {
@@ -258,7 +282,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
         say_(greetLine(now.getHours(), g.gap, g.firstEver), LONG_BUBBLE_MS);
         // 아침엔 인사 다음에 하루 요약
         if (part === 'morning') followTimer.current = setTimeout(() => {
-          if (!keyboardOpen.current && !scrolledRecently()) say_(planBrief(plans, now) ?? say?.line, LONG_BUBBLE_MS);
+          if (!keyboardOpen.current && !talkRef.current && !scrolledRecently()) say_(planBrief(plans, now) ?? say?.line, LONG_BUBBLE_MS);
         }, LONG_BUBBLE_MS + 300);
         return;
       }
@@ -289,7 +313,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
 
   // 앉아 쉬다가 → 다음 자리로 걷기. 자는 시간엔 가만히. 앱이 뒤로 가면 멈춤.
   useEffect(() => {
-    if (!width || reduceMotion || pose.mode !== 'sit' || asleep || play) return undefined;
+    if (!width || reduceMotion || pose.mode !== 'sit' || asleep || play || talk) return undefined;
     const schedule = () => {
       clearTimeout(sitTimer.current);
       sitTimer.current = setTimeout(() => {
@@ -302,7 +326,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     if (AppState.currentState === 'active') schedule();
     const subscription = AppState.addEventListener('change', (state) => (state === 'active' ? schedule() : clearTimeout(sitTimer.current)));
     return () => { clearTimeout(sitTimer.current); subscription.remove(); };
-  }, [asleep, cols, play, pose.mode, reduceMotion, touchedAt, width, x]);
+  }, [asleep, cols, play, pose.mode, reduceMotion, talk, touchedAt, width, x]);
 
   // 2초마다(스크롤이 멈추면 바로) 토두 뒤를 재고, 앉아 있는데 글·그림을 가리면 가까운 빈 자리로 옮겨 감
   const boardRef = useRef<ComponentRef<typeof View>>(null);
@@ -312,6 +336,12 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   useEffect(() => { asleepRef.current = asleep; }, [asleep]);
   // 손가락·스크롤·앱 일에 반응: 누른 곳을 쳐다보고, 가까운 바닥 빈 곳을 누르면 그리로 걸어옴. 일정 추가엔 폴짝, 새로고침엔 깜짝.
   useEffect(() => onTodu((event) => {
+    if (event.kind === 'touch') {
+      const own = ownTouch.current;
+      ownTouch.current = false;
+      if (own) return;
+      if (talkRef.current) { setTalk(null); return; }
+    }
     const n = live.current;
     if (asleepRef.current || reduceMotion || playRef.current || n.mode !== 'sit') return;
     if (event.kind === 'eventAdded') { act('happy'); return; }
@@ -347,7 +377,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
         setCols(c);
         colsRef.current = c;
         const n = live.current;
-        if (n.mode !== 'sit' || playRef.current || scrolledRecently()) return;
+        if (n.mode !== 'sit' || playRef.current || talkRef.current || scrolledRecently()) return;
         const back = TODU_SIT_SIZE * SIT_CENTER;
         // 뒤에 누를 것이 생기면 깜짝 놀라(폴짝) 급히 빈 자리로 뛰어 비켜 줌. 빈 자리가 없으면 누를 것만 피함.
         if (overlapsSpans(press, n.x - back, n.x - back + TODU_SIT_SIZE)) {
@@ -484,6 +514,17 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
     setTouchedAt(Date.now());
     bump((b) => touchBond(b, dayKey(new Date())));
     if (asleep) { say_('음냐… 조금만 더 잘래요'); return; }
+    if (kind === 'tap') {
+      if (talk) { setTalk(null); return; }
+      // 일정 알림·날씨 경고가 떠 있을 때 누르면 바로 그 일정 이야기로
+      const step = urgentRef.current ? 'plans' : 'start';
+      clearTimeout(bubbleTimer.current);
+      urgentRef.current = false;
+      setUrgent(false);
+      setBubble(null);
+      setTalk({ step });
+      return;
+    }
     const today = dayKey(new Date());
     if (!play && !reduceMotion && kind === 'double' && Math.random() < WAND_CHANCE) {
       // 낚싯대 등장: 토두 옆 빈 쪽에
@@ -498,7 +539,36 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       say_('배고파요… 그거 주면 안 돼요?');
       return;
     }
-    say_(kind === 'tap' ? chatLine() : pick(TOUCH_LINES[kind]));
+    say_(pick(TOUCH_LINES[kind]));
+  };
+
+  // 대화에서 하나 고름
+  const now = new Date();
+  const todayPlans = syncPlans(plans, link.events);
+  const talkTarget = talk?.before ? todayPlans.find((p) => p.id === talk.before?.id) : talkPlan(todayPlans, now);
+  const talkNow = talk ? toduTalk(talk.step, {
+    badNow: say?.mood === 'rain' || say?.mood === 'snow' || say?.mood === 'thunder',
+    facts: say?.facts ?? {},
+    now,
+    outfit: home.outfit,
+    outing: home.outing,
+    plans: todayPlans,
+    target: talkTarget,
+    tomorrow,
+  }) : null;
+  const choose = ({ action, step }: ToduChoice) => {
+    if (step) { setTalk({ step }); return; }
+    if (action === 'move') {
+      const event = link.events.find((item) => item.id === talkTarget?.id);
+      if (!event || !talkTarget?.move) { setTalk({ step: 'moveFailed' }); return; }
+      link.onUpdateEvent(movedEvent(event, talkTarget.move));
+      act('happy');
+      setTalk({ before: event, step: 'moved' });
+      return;
+    }
+    if (action === 'undo' && talk?.before) { link.onUpdateEvent(talk.before); setTalk({ step: 'undone' }); return; }
+    setTalk(null);
+    if (action === 'addPlan' || action === 'openOutfit' || action === 'openPlaces') link.onOpen(action);
   };
 
   // 낚싯대 깃털 끌기
@@ -557,6 +627,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
   const bubbleLeft = clamp(x - BUBBLE_W / 2, 8, width - BUBBLE_W - 8);
   const tailX = clamp(x - bubbleLeft, 16, BUBBLE_W - 16);
   const bubbleAlign = x - BUBBLE_W / 2 < 8 ? 'flex-start' : x + BUBBLE_W / 2 > width - 8 ? 'flex-end' : 'center';
+  const talkLeft = clamp(x - TALK_W / 2, 8, width - TALK_W - 8);
   const walkFrame = TODU_WALK_FRAMES[pose.frame];
   const walkProps = (say?.props ?? []).flatMap((name) => TODU_WALK_PROPS[name]);
   return (
@@ -568,7 +639,18 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       pointerEvents="box-none"
       style={{ bottom: groundFromBottom, height: windowHeight, left: 0, position: 'absolute', right: 0, transform: [{ translateY: lift }], zIndex: 5 }}
     >
-      {width > 0 && bubble ? (
+      {width > 0 && talkNow ? (
+        <ToduTalkBubble
+          bottom={pose.elev + BOX_H + 2 + (say?.props.includes('umbrella') ? UMBRELLA_H : 0)}
+          choices={talkNow.choices}
+          left={talkLeft}
+          onChoose={choose}
+          onTouch={() => { ownTouch.current = true; }}
+          say={talkNow.say}
+          tailX={clamp(x - talkLeft, 16, TALK_W - 16)}
+        />
+      ) : null}
+      {width > 0 && bubble && !talk ? (
         <View pointerEvents="none" style={{ alignItems: bubbleAlign, bottom: pose.elev + BOX_H + 2 + (say?.props.includes('umbrella') ? UMBRELLA_H : 0), left: bubbleLeft, position: 'absolute', width: BUBBLE_W }}>
           <Text numberOfLines={urgent ? 3 : 2} style={[styles.toduBubble, urgent ? { backgroundColor: tone.blueText, borderColor: tone.blueText, color: '#FFFFFF' } : { backgroundColor: tone.blueSoft, borderColor: tone.blueLine, color: tone.blueText }]}>
             {bubble}
@@ -590,7 +672,7 @@ export function ToduRoamer({ groundFromBottom, hidden, lift }: { groundFromBotto
       {/* 고양이만 흐리게(말풍선은 또렷하게) */}
       <Animated.View pointerEvents="box-none" style={{ bottom: 0, left: 0, opacity: fade, position: 'absolute', right: 0, top: 0 }}>
       {width > 0 && pose.mode !== 'walk' ? (
-        <View style={{ bottom: pose.elev, left: x - TODU_SIT_SIZE * SIT_CENTER, position: 'absolute', transform: [{ rotate: `${pose.tilt}deg` }], transformOrigin: pose.mode === 'held' ? `${SCRUFF_X}px ${SCRUFF_Y}px` : 'center' }}>
+        <View onTouchStart={() => { ownTouch.current = true; }} style={{ bottom: pose.elev, left: x - TODU_SIT_SIZE * SIT_CENTER, position: 'absolute', transform: [{ rotate: `${pose.tilt}deg` }], transformOrigin: pose.mode === 'held' ? `${SCRUFF_X}px ${SCRUFF_Y}px` : 'center' }}>
           <ToduCat accent={accent} animate={!reduceMotion} asleep={asleep} color={TODU_INK} cue={cue} grab={grab} mood={say?.mood ?? 'clear'} bond={bondLv} onTouched={onTouched} props={say?.props} size={TODU_SIT_SIZE} />
         </View>
       ) : null}

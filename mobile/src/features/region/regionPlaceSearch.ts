@@ -206,6 +206,20 @@ export function regionPhraseStation(stations: StationDustItem[], query: string) 
   return stationForRegion(stations, { city: words[0], region: words[1] });
 }
 
+// 일정 추천의 지역 줄: 검색어에 맞는 지역 이름과, 고르면 좁힐 시·도와 시·군·구. '강남구' → 서울·강남구, '대신동' → 부산·서구.
+export function regionPicks(stations: StationDustItem[], query: string, sidos: string[]): { gu?: string; label: string; sido: string }[] {
+  const typed = query.trim();
+  if (!typed) return [];
+  const sido = sidos.find((name) => name === typed || name === shortSido(typed) || `${name}시` === typed);
+  const phrases = new Set([...districtResults(stations, typed).map((item) => item.title), ...regionKeywordSuggestions(stations, typed)]);
+  const picks = [...phrases].flatMap((label) => {
+    const station = districtResults(stations, label)[0]?.station ?? regionPhraseStation(stations, label);
+    const gu = addrDistricts(station?.addr)[0];
+    return station?.sido && gu && sidos.includes(station.sido) ? [{ gu, label, sido: station.sido }] : [];
+  });
+  return [...(sido ? [{ label: sido, sido }] : []), ...picks].slice(0, 4);
+}
+
 export function formatDistanceKm(distanceKm: number) {
   return distanceKm < 1 ? `${Math.round(distanceKm * 1000)}m` : `${distanceKm.toFixed(1)}km`;
 }

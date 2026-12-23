@@ -14,7 +14,7 @@ registerHooks({
   },
 });
 
-const { temperatureRangeText, buildHomeMetricSlides, humidityStatus, rainOutlookText, rainStatus, temperatureStatus, todayRangeText, windStatus } = await import('./homeMetricPresenter.ts');
+const { temperatureRangeText, buildHomeMetricSlides, feelsLike, humidityStatus, rainOutlookText, rainStatus, temperatureStatus, todayRangeText, windStatus } = await import('./homeMetricPresenter.ts');
 
 test('날씨 값은 좋음·나쁨 대신 체감 낱말로 보여 준다', () => {
   assert.equal(temperatureStatus(16).status, '선선함');
@@ -26,6 +26,16 @@ test('날씨 값은 좋음·나쁨 대신 체감 낱말로 보여 준다', () =>
   assert.equal(humidityStatus(85).status, '습함');
   assert.equal(humidityStatus(50).status, '쾌적');
   assert.equal(temperatureStatus(undefined).status, '확인 중');
+});
+
+test('체감온도: 춥고 바람 불면 낮아지고, 아니면 기온 그대로', () => {
+  assert.equal(feelsLike(7, 2), 6);
+  assert.equal(feelsLike(-5, 5), -11);
+  assert.equal(feelsLike(7, 1), 7); // 바람 약함
+  assert.equal(feelsLike(15, 8), 15); // 10° 넘음
+  assert.equal(feelsLike(9, 1.3), 9); // 반올림하면 기온과 같음
+  assert.equal(feelsLike(undefined, 5), undefined);
+  assert.equal(feelsLike(7, undefined), 7);
 });
 
 test('오늘 최저·최고를 보여 주고, 미세먼지는 가장 높은 시각을 붙인다', () => {
@@ -55,7 +65,7 @@ test('rainOutlookText says when rain or snow starts or stops within the next 24 
   const hours = (rainyAt = () => false, label = '비') => Array.from({ length: 24 }, (_, index) => {
     const at = new Date(2026, 11, 11, 14 + index);
     const isRainy = rainyAt(at.getHours());
-    return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, hour: `${pad(at.getHours())}:00`, isRainy, label: isRainy ? label : '흐림' };
+    return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, hour: `${pad(at.getHours())}:00`, label: isRainy ? label : '흐림' };
   });
   assert.equal(rainOutlookText(hours(), now), '내일 오후 1시까지 비·눈 소식이 없어요');
   assert.equal(rainOutlookText(hours((hour) => hour >= 15 && hour < 18), now), '오후 3시쯤부터 비가 와요');
@@ -67,6 +77,14 @@ test('rainOutlookText says when rain or snow starts or stops within the next 24 
   // 강수량이 아직 0이어도 지금 날씨가 비면 오는 중으로 봅니다.
   assert.equal(rainOutlookText(hours(() => true), now, { label: '비', rainMm: 0 }), '내일 오후 1시까지 비가 계속 와요');
   assert.equal(rainOutlookText(hours().slice(0, 2), now), undefined);
+  // 비 예보는 없어도 확률이 30%를 넘으면(옷차림이 우산을 권하는 기준) 소식이 없다고 하지 않는다.
+  const chance = (percent) => hours().map((item) => ({ ...item, rainProbability: item.hour === '18:00' ? percent : 0 }));
+  assert.equal(rainOutlookText(chance(30), now), '저녁 6시 비 올 확률 30%예요');
+  // 확률이 높아도 그림이 구름인 시간은 비로 치지 않는다: 시간별 예보 그림과 문구가 같게
+  assert.equal(rainOutlookText(chance(60), now), '저녁 6시 비 올 확률 60%예요');
+  const cloudy60 = hours((hour) => hour >= 14 && hour < 16).map((item) => ({ ...item, rainProbability: 60 }));
+  assert.equal(rainOutlookText(cloudy60, now, { label: '비' }), '비는 오후 4시쯤 그쳐요');
+  assert.equal(rainOutlookText(chance(20), now), '내일 오후 1시까지 비·눈 소식이 없어요');
 });
 
 test('buildHomeMetricSlides uses the rain outlook line for the rain slide', () => {
@@ -87,7 +105,7 @@ test('반 넘게 지난 지금 시각의 비는 앞으로의 비로 치지 않�
   const { firstOpenHour } = await import('./bestOutingWindow.ts');
   assert.equal(firstOpenHour(new Date(2026, 11, 15, 3, 59)), 4);
   assert.equal(firstOpenHour(new Date(2026, 11, 15, 3, 10)), 3);
-  const items = Array.from({ length: 6 }, (_, i) => ({ date: '2026-12-15', hour: `0${3 + i}:00`, isRainy: i === 0 || i === 3, label: '비' }));
+  const items = Array.from({ length: 6 }, (_, i) => ({ date: '2026-12-15', hour: `0${3 + i}:00`, label: i === 0 || i === 3 ? '비' : '흐림' }));
   assert.equal(rainOutlookText(items, new Date(2026, 11, 15, 3, 59)), '아침 6시쯤부터 비가 와요');
   assert.equal(rainOutlookText(items, new Date(2026, 11, 15, 3, 10)), '새벽 3시쯤부터 비가 와요');
 });

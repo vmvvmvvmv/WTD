@@ -225,10 +225,12 @@ export function eventDateLabel(event: CalendarEvent) {
   return endDate ? `${event.date}~${endDate}` : event.date;
 }
 
-export function eventTone(event: CalendarEvent) {
-  if (event.activityType === 'outdoor') return '#279b64';
-  if (event.activityType === 'transit') return '#2f80ed';
-  return '#687180';
+// 일정 종류 색(홈 캡슐·캘린더·위젯 공통). 밝은 색이라 위에 얹는 글자는 EVENT_TEXT_COLOR
+const EVENT_TONES: Record<CalendarEvent['activityType'], string> = { indoor: '#FFB877', outdoor: '#7EDCA8', transit: '#8FC1FF' };
+export const EVENT_TEXT_COLOR = '#1C1C22';
+
+export function eventTone(event: Pick<CalendarEvent, 'activityType'>) {
+  return EVENT_TONES[event.activityType] ?? EVENT_TONES.indoor;
 }
 
 // 새 일정의 기본 시작: 오늘이면 다음 정시, 다른 날은 오전 9시.

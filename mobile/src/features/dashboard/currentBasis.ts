@@ -21,19 +21,19 @@ function measurementAgeLabel(measuredAt: Date, now: Date) {
   return `${Math.floor(elapsedMinutes / (24 * 60))}일 전`;
 }
 
-// 측정 시각과 경과 시간을 함께 보여줘, 오래된 대체 데이터를 지금 값으로 오해하지 않게 합니다.
+// 미세먼지 측정 시각과 경과 시간을 함께 보여줘, 오래된 대체 데이터를 지금 값으로 오해하지 않게 합니다.
 export function formatCurrentBasis(item?: CurrentDustItem | null, now = new Date()) {
   if (!item?.dataTime) return COPY.loading;
   const measuredAt = parseMeasurementTime(item.dataTime);
-  if (!measuredAt) return `${item.dataTime} 기준`;
+  if (!measuredAt) return `미세먼지 ${item.dataTime} 기준`;
   // 실시간 값이 없어 서버가 저장된 하루 평균으로 대신 보낸 경우, 지금 값으로 오해하지 않게 날짜만 밝힙니다.
   if (item.source === 'stored_daily_latest') {
-    return `${measuredAt.getMonth() + 1}월 ${measuredAt.getDate()}일 하루 평균 · 실시간 측정값 없음`;
+    return `미세먼지 ${measuredAt.getMonth() + 1}월 ${measuredAt.getDate()}일 하루 평균 · 실시간 측정값 없음`;
   }
   // 오늘 측정값이면 시각만('00:00 기준'), 다른 날이면 앱의 다른 글자처럼 'M월 D일'을 앞에 붙입니다.
   const clock = `${String(measuredAt.getHours()).padStart(2, '0')}:${String(measuredAt.getMinutes()).padStart(2, '0')}`;
   const sameDay = measuredAt.toDateString() === now.toDateString();
   const timestamp = sameDay ? clock : `${measuredAt.getMonth() + 1}월 ${measuredAt.getDate()}일 ${clock}`;
   const age = measurementAgeLabel(measuredAt, now);
-  return age ? `${timestamp} 기준 · ${age}` : `${timestamp} 기준`;
+  return age ? `미세먼지 ${timestamp} 기준 · ${age}` : `미세먼지 ${timestamp} 기준`;
 }

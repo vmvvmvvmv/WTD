@@ -6,6 +6,7 @@ import { isDateInEventRange } from './calendarUtils';
 import type { CalendarRiskResult } from './calendarRiskEvaluator';
 import { weatherIconKind, type WeatherIconKind } from '../shared/WeatherIcon';
 import type { WeatherHourlyItem, WeatherMidTermItem } from '../../types/weather';
+import { closestToNoon } from '../../utils/weather';
 
 export type CalendarWeatherRiskIndicator = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -126,7 +127,7 @@ export function topWeatherRiskForDate(date: string, events: CalendarEvent[], ris
 }
 
 // 일정이 없어도 달력 칸 구석에 보여 줄 그날 날씨(오늘부터 예보가 있는 날까지).
-// 비·눈·천둥처럼 한 시간이라도 있으면 그걸, 아니면 가장 많이 나온 하늘 상태를 고른다. 시간별 예보가 없는 날은 중기예보(오전·오후)로 본다.
+// 비·눈·천둥처럼 한 시간이라도 있으면 그걸, 아니면 낮 12시에 가장 가까운 하늘 상태를 고른다(홈 날짜별 예보·날짜 창과 같은 기준). 시간별 예보가 없는 날은 중기예보(오전·오후)로 본다.
 // 비·눈이 오는 날은 언제 오는지도 함께 준다(예: "14~18시", 중기예보는 "오전"·"오후").
 export type CalendarDailyWeather = { kind: WeatherIconKind; time?: string };
 
@@ -151,10 +152,14 @@ function dailyWeather(slots: DailySlot[]): CalendarDailyWeather | undefined {
   const kinds = slots.map((slot) => slot.kind);
   const precipitation = PRECIPITATION.find((kind) => kinds.includes(kind));
   if (precipitation) return { kind: precipitation, time: precipitationTime(slots) };
-  if (kinds.length === 0) return undefined;
-  const count = (kind: WeatherIconKind) => kinds.filter((item) => item === kind).length;
-  // 같은 횟수면 흐린 쪽(cloudy > partlyCloudy > clear)을 고른다.
-  return { kind: DAILY_WEATHER_ORDER.slice(3).reduce((best, kind) => (count(kind) > count(best) ? kind : best)) };
+  // 중기예보는 오후를 낮으로 본다.
+  const noon = closestToNoon(slots, (slot) => (slot.half ? (slot.half === '오후' ? 12 : 9) : slot.hour ?? 0));
+  return noon && { kind: noon.kind };
+}
+
+// '흐림 4°' 글자 옆 그림. 오늘 글자는 지금 날씨라 하루 대표 그림과 다를 수 있어 글자에 맞추고, 비·눈이 있는 날은 그 그림을 둔다.
+export function weatherTextIconKind(text: string, daily?: CalendarDailyWeather): WeatherIconKind {
+  return daily && PRECIPITATION.includes(daily.kind) ? daily.kind : weatherIconKind(text);
 }
 
 export function dailyWeatherByDate({ todayDateLabel, weatherHourlyItems = [], weatherMidTermItems = [] }: {

@@ -6,6 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiHttpError, postMemoEvents } from '../../api/dustEndpoints';
+import { eventWeatherIcon } from '../../features/dashboard/activityWeatherIcons';
 import { activityForecastLabel, activityWeatherKind } from '../../features/dashboard/homeActivityGuidePresenter';
 import { useCalendarLocationForecasts } from '../../features/calendar/useCalendarLocationForecasts';
 import { loadDeviceId, loadMemoHistory, saveMemoHistory } from '../../storage/appStorage';
@@ -112,7 +113,7 @@ function PreviewCard({ event, isSelected, onEdit, onToggle, risk }: {
         </View>
         {!!weatherLabel && risk && (
           <View style={local.cardLine}>
-            <WeatherIcon kind={activityWeatherKind(risk)} size={18} />
+            <WeatherIcon kind={eventWeatherIcon(activityWeatherKind(risk), event, event.date)} size={18} />
             <Text numberOfLines={1} style={local.cardWeather}>{weatherLabel}</Text>
           </View>
         )}

@@ -7,12 +7,17 @@ export type HourGraphPoint = { dayPrefix?: string; hour: string; isCurrent?: boo
 export type SkyBand = 'day' | 'dusk' | 'night' | 'rain';
 // 그래프 맨 아래 얇은 띠의 색과 이름(띠가 바뀌는 칸에만 이름을 적는다).
 export const SKY_STRIP_COLORS: Record<SkyBand, string> = { day: '#BFDAF5', dusk: '#F0C9A4', night: '#B9C5DC', rain: '#9DB6DD' };
-export const SKY_BAND_NAMES: Record<SkyBand, string> = { day: '낮', dusk: '해 뜰·질 녘', night: '밤', rain: '비' };
+// 해가 뜨고 지는 칸은 이름 대신 시각(비가 와서 띠가 '비' 색이어도 시각은 보이게).
+export function skyBandName(band: SkyBand, hour: number, sun: SunHours) {
+  if (hour === Math.floor(sun.sunrise)) return `일출 ${clockText(sun.sunrise)}`;
+  if (hour === Math.floor(sun.sunset)) return `일몰 ${clockText(sun.sunset)}`;
+  return { day: '낮', dusk: '', night: '밤', rain: '비' }[band];
+}
 
 export type SunHours = { sunrise: number; sunset: number };
 
 // 그날 해 뜨고 지는 시각(한국 시간, 시 단위 소수). NOAA 근사식.
-// shortcut: 한국 가운데(북위 36.5°, 동경 127.8°) 한 곳 기준이라 지역마다 ±15분쯤 어긋남, 시간대 띠에는 충분. 더 정확해야 하면 측정소 좌표를 넘기기.
+// 좌표를 안 넘기면 한국 가운데(북위 36.5°, 동경 127.8°) 기준이라 지역마다 ±15분쯤 어긋난다. 시각을 글자로 보여 줄 땐 지역 좌표를 넘기기.
 export function sunHours(date: string, lat = 36.5, lng = 127.8): SunHours {
   const [year, month, day] = date.split('-').map(Number);
   const dayOfYear = Math.round((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86400000) + 1;
@@ -23,6 +28,12 @@ export function sunHours(date: string, lat = 36.5, lng = 127.8): SunHours {
   const hourAngle = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) - Math.tan(lat * rad) * Math.tan(decl)) / rad;
   const kst = (utcMinutes: number) => (utcMinutes + 540) / 60;
   return { sunrise: kst(720 - 4 * (lng + hourAngle) - eqTime), sunset: kst(720 - 4 * (lng - hourAngle) - eqTime) };
+}
+
+// '7:29'. 분으로 먼저 반올림해 '7:60'이 나오지 않게.
+export function clockText(hours: number) {
+  const minutes = Math.round(hours * 60);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 // 해 뜨는 시각·지는 시각이 든 한 시간 칸이 '해 뜰·질 녘', 그 사이 낮, 나머지 밤. 비가 오면 비가 먼저.
@@ -36,10 +47,16 @@ export function skyBand(point: Pick<HourGraphPoint, 'hour' | 'isRainy'>, sun: Su
   return 'day';
 }
 
+// 하늘 띠가 '밤'인 시각의 맑음은 해 대신 달. 해 뜰·질 녘 칸과 다른 날씨는 그대로
+export function nightIconKind<Kind extends string>(kind: Kind, date: string, hour: number, sun = sunHours(date)) {
+  const time = String(Math.floor(hour)).padStart(2, '0');
+  return kind === 'clear' && skyBand({ hour: time, isRainy: false }, sun) === 'night' ? 'clearNight' as const : kind;
+}
+
 const hourText = (point: HourGraphPoint) => `${point.dayPrefix ?? ''}${Number(point.hour.slice(0, 2))}시`;
 
 // 예: { headline: '15시~19시 비', kind: 'rain', range: '최저 5° · 최고 9°' }. 앞에 비·눈 아이콘을 붙여 짧게 보여 준다.
-// 비가 그날 끝까지 이어지면 다음 시간들(after)에서 그치는 시각을 찾아 '지금~내일 8시 비', 거기서도 안 그치면 '15시부터 비'.
+// 비가 그날 끝까지 이어지면 다음 시간들(after)에서 그치는 시각을 찾아 '현재~내일 8시 비', 거기서도 안 그치면 '15시부터 비'.
 export function hourGraphSummary(points: HourGraphPoint[], after: HourGraphPoint[] = []) {
   const temperatures = points.map((point) => point.temperature).filter((value): value is number => value !== undefined);
   const range = temperatures.length
@@ -49,7 +66,7 @@ export function hourGraphSummary(points: HourGraphPoint[], after: HourGraphPoint
   if (first < 0) return { headline: '', kind: null, range, rainy: false };
   const last = points.length - 1 - [...points].reverse().findIndex((point) => point.isRainy);
   const kind = points.slice(first, last + 1).some((point) => point.isRainy && point.label.includes('눈')) ? '눈' : '비';
-  const start = points[first].isCurrent ? '지금' : hourText(points[first]);
+  const start = points[first].isCurrent ? '현재' : hourText(points[first]);
   const stop = last === points.length - 1 ? after.find((point) => !point.isRainy) : points[last + 1];
   const rain = stop ? `${start}~${hourText(stop)} ${kind}` : `${start}부터 ${kind}`;
   return { headline: rain, kind: kind === '눈' ? 'snow' as const : 'rain' as const, range, rainy: true };

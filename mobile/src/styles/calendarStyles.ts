@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 
+import { TAB_BAR_CORNER } from '../navigation/tabBarAutoHide';
 import { bauhausColors, bauhausMediumShadow, textColors } from '../theme/bauhaus';
 
 // 캘린더 화면(보기들·날짜 시트·일정 입력) 스타일. appStyles의 styles에 합쳐져 같은 이름으로 씁니다.
@@ -47,11 +48,11 @@ export const calendarStyles = StyleSheet.create({
   // 일정 블록이 놓이는 영역. 오른쪽을 비워 빈 시간을 누를 자리와 숨 쉴 틈을 남깁니다.
   calendarTimelineBlockArea: { bottom: 0, left: 2, position: 'absolute', top: 0 },
   calendarTimelineBlock: { borderRadius: 4, overflow: 'hidden', paddingHorizontal: 4, paddingVertical: 3, position: 'absolute' },
-  calendarTimelineBlockTitle: { color: '#ffffff', fontSize: 11, fontWeight: '700', lineHeight: 14 },
-  calendarTimelineBlockTime: { color: 'rgba(255,255,255,0.86)', fontSize: 10, fontWeight: '500', lineHeight: 13 },
+  calendarTimelineBlockTitle: { color: textColors.primary, fontSize: 11, fontWeight: '700', lineHeight: 14 },
+  calendarTimelineBlockTime: { color: textColors.primary, fontSize: 10, fontWeight: '500', lineHeight: 13 },
   calendarTimelineNow: { backgroundColor: '#E05263', height: 2, left: 0, position: 'absolute', right: 0, zIndex: 3 },
   calendarTimelineNowDot: { backgroundColor: '#E05263', borderRadius: 4, height: 8, left: -4, position: 'absolute', top: -3, width: 8 },
-  calendarAgendaContent: { paddingBottom: 110, paddingHorizontal: 16 },
+  calendarAgendaContent: { paddingBottom: 110 + TAB_BAR_CORNER, paddingHorizontal: 16 },
   calendarAgendaHeader: { alignItems: 'center', flexDirection: 'row', gap: 8, paddingBottom: 8, paddingTop: 18 },
   calendarAgendaHeaderText: { color: textColors.primary, fontSize: 14, fontWeight: '700' },
   calendarAgendaHeaderToday: { color: bauhausColors.blueText },
@@ -75,7 +76,7 @@ export const calendarStyles = StyleSheet.create({
   calendarDayHolidayName: { color: '#E05263', fontSize: 10, fontWeight: '600', lineHeight: 13, textAlign: 'center' },
   calendarWeekTextSaturday: { color: SATURDAY_BLUE },
   calendarWeekText: { color: textColors.muted, flex: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  calendarGrid: { borderColor: '#dfe5ec', flex: 1, minHeight: 0 },
+  calendarGrid: { borderColor: '#dfe5ec', flex: 1, marginBottom: TAB_BAR_CORNER, minHeight: 0 },
   calendarGridWeekRow: { flex: 1, flexDirection: 'row' },
   calendarGridDayFill: { flex: 1, height: '100%' },
   calendarDayCell: { alignItems: 'stretch', backgroundColor: '#ffffff', borderBottomWidth: 1, borderColor: '#E9E9EC', borderRadius: 0, borderRightWidth: 1, justifyContent: 'flex-start', minHeight: 0, paddingHorizontal: 4, paddingTop: 8, position: 'relative', width: '14.285%' },
@@ -91,7 +92,7 @@ export const calendarStyles = StyleSheet.create({
   calendarEventLineStackCompact: { marginTop: 4, minHeight: 0 },
   calendarEventLine: { height: 15, justifyContent: 'center', overflow: 'hidden', paddingHorizontal: 3, zIndex: 2 },
   calendarEventLineSpacer: { height: 15 },
-  calendarEventLineText: { color: '#ffffff', fontSize: 10, fontWeight: '700', lineHeight: 13 },
+  calendarEventLineText: { color: textColors.primary, fontSize: 10, fontWeight: '700', lineHeight: 13 },
   calendarEventMoreText: { color: textColors.muted, fontSize: 10, fontWeight: '600', lineHeight: 12, paddingHorizontal: 2 },
   calendarSheetBackdrop: { backgroundColor: '#ffffff', flex: 1, position: 'relative' },
   calendarSheetKeyboardArea: { flex: 1 },
@@ -278,7 +279,7 @@ export const calendarStyles = StyleSheet.create({
   // 펼친 두 버튼은 + 버튼(58) 위로 쌓입니다. bottom은 + 버튼과 같은 값(시트를 따라 움직임)을 받습니다.
   calendarUndoAction: { color: '#9CC3FF', fontSize: 14, fontWeight: '700' },
   calendarUndoText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
-  calendarUndoToast: { alignItems: 'center', alignSelf: 'center', backgroundColor: 'rgba(20, 24, 33, 0.86)', borderRadius: 12, bottom: 24, flexDirection: 'row', gap: 16, left: 24, paddingHorizontal: 16, paddingVertical: 12, position: 'absolute', right: 24, justifyContent: 'space-between', zIndex: 30 },
+  calendarUndoToast: { alignItems: 'center', alignSelf: 'center', backgroundColor: 'rgba(20, 24, 33, 0.86)', borderRadius: 12, bottom: 24 + TAB_BAR_CORNER, flexDirection: 'row', gap: 16, left: 24, paddingHorizontal: 16, paddingVertical: 12, position: 'absolute', right: 24, justifyContent: 'space-between', zIndex: 30 },
   // 일정 입력 하단 바: 지도 선택의 아래 칸(calendarMapPickerConfirmBar) 모양을 그대로 쓰되, 떠 있지 않고 화면 흐름 안에 둡니다.
   calendarEditorBottomBar: { position: 'relative' },
   calendarEditorSaveText: { paddingHorizontal: 12 },

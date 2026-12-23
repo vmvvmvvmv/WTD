@@ -14,6 +14,7 @@ const dot = (x: number, y: number, r: number, fill = '#FFFFFF') => `<circle cx="
 const peachDot = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${PEACH}" stroke="${INK}" stroke-width="1.1"/>`;
 
 const YELLOW = '#FFC94D';
+const MOON = 'M13 4A8.4 8.4 0 1 0 20.4 14.4A6.45 6.45 0 1 1 13 4Z';
 // 구름: 어긋난 파란 면 위에 fill 색 구름 + 남색 선. tx·ty로 위치를 옮긴다.
 const cloud = (tx: number, ty: number, fill: string, scale = 1) => `<g transform="translate(${tx} ${ty}) scale(${scale})"><path d="${CLOUD}" fill="${ROYAL}" transform="translate(-0.9 0.9)"/><path d="${CLOUD}" fill="${fill}" stroke="${INK}" stroke-width="${1.2 / scale}" stroke-linejoin="round"/></g>`;
 const drop = (x: number, y: number) => `<path d="M${x} ${y}c.8 1.2 1.3 2 1.3 2.7a1.3 1.3 0 0 1-2.6 0c0-.7.5-1.5 1.3-2.7Z" fill="${ROYAL}" stroke="${INK}" stroke-width="1"/>`;
@@ -36,6 +37,8 @@ const ICON_BODIES = {
   activityTransit: `${inked('M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2Z')}${outlined('M7 6.4h10a1 1 0 0 1 1 1v3.6H6V7.4a1 1 0 0 1 1-1Z')}${peachDot(7.6, 14, 1)}${peachDot(16.4, 14, 1)}<rect x="6" y="17" width="3" height="3" rx="1" fill="${INK}"/><rect x="15" y="17" width="3" height="3" rx="1" fill="${INK}"/>${ink('M1.2 9h1.6M.8 12h2', 1)}${spark(21.8, 2.8, 1.2)}`,
   // 날씨: 같은 손그림 스타일. 구름은 흰 면 + 어긋난 파란 면, 해·번개는 노랑.
   clear: `<circle cx="11.1" cy="12.9" r="4.6" fill="${PEACH}"/><circle cx="12" cy="12" r="4.6" fill="${YELLOW}" stroke="${INK}" stroke-width="1.2"/>${ink('M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M5.8 18.2l1.4-1.4M16.8 7.2l1.4-1.4', 1.2)}${spark(21, 3.4, 1.2)}`,
+  // 밤의 맑음: 해와 같은 노랑·살구 그림자의 가는 초승달과 별 두 개
+  clearNight: `<path d="${MOON}" fill="${PEACH}" transform="translate(-0.9 0.9)"/>${outlined(MOON, YELLOW)}${spark(18, 7.6, 2)}${spark(21.6, 3.4, 1.1)}`,
   partlyCloudy: `<circle cx="8.4" cy="8.4" r="3.8" fill="${YELLOW}" stroke="${INK}" stroke-width="1.2"/>${ink('M8.4 2.4v1.4M2.4 8.4h1.4M4.2 4.2l1 1M12.6 4.2l-1 1', 1.1)}${cloud(2.6, 3, '#FFFFFF')}${spark(21.2, 4, 1.2)}`,
   cloudy: `${cloud(-0.6, -3.2, ROYAL, 0.8)}${cloud(1.6, 1.2, '#FFFFFF')}${spark(3.2, 19.5, 1)}`,
   rain: `${cloud(0, -4, '#FFFFFF')}${drop(8, 16.6)}${drop(12.5, 18)}${drop(17, 16.6)}`,
@@ -91,6 +94,9 @@ const GLYPH_BODIES: Record<string, string> = {
   'cloud-offline-outline': `${cloud(0, -1, '#FFFFFF')}${ink('M4 4l16 16', 1.8)}`,
   locate: `${inked('M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')}${outlined('M14.2 12a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z', PEACH)}${ink('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3', 1.6)}`,
   'locate-outline': `${outlined('M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z')}${dot(12, 12, 1.8, ROYAL)}${ink('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3', 1.6)}`,
+  'water-outline': `${inked('M12 3.5C9 7.5 6.3 10.7 6.3 14.2a5.7 5.7 0 0 0 11.4 0C17.7 10.7 15 7.5 12 3.5Z')}<path d="M9 14.5a3 3 0 0 0 2.3 2.8" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" fill="none"/>`,
+  // Ionicons에 없는 이름(바람)
+  wind: ICON_BODIES.wind,
   'umbrella-outline': `${inked('M12 4a8.5 8.5 0 0 1 8.5 8.5h-17A8.5 8.5 0 0 1 12 4Z')}${ink('M12 12.5v6a2 2 0 0 1-4 0', 1.6)}${ink('M12 4v8.5', 1.1)}${drop(19, 16)}`,
   'shield-checkmark-outline': `${inked('M12 3.5 19 6v5.5c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6Z', '#FFFFFF')}${ink('M8.8 12.2l2.2 2.2 4.2-4.4', 1.8)}`,
   // 공유('친구에게 보내기'): 종이비행기 + 날아가는 꼬리선
@@ -103,6 +109,7 @@ const GLYPH_BODIES: Record<string, string> = {
   'home-outline': ICON_BODIES.activityIndoor,
   'walk-outline': ICON_BODIES.activityOutdoor,
   'bus-outline': ICON_BODIES.activityTransit,
+  'shirt-outline': ICON_BODIES.outfit,
   'sunny-outline': ICON_BODIES.clear,
   'rainy-outline': ICON_BODIES.rain,
   'snow-outline': ICON_BODIES.snow,

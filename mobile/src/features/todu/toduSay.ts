@@ -3,16 +3,18 @@
 import { useSyncExternalStore } from 'react';
 
 import type { ToduPlan } from './toduBrief';
-import type { ToduMood } from './toduLine';
+import type { ToduFacts, ToduMood } from './toduLine';
 import type { ToduPropName } from './toduProps';
 
 // props: 날씨 소품(배너가 지금 날씨·기온·미세먼지로 고름)
-// lines: 누를 때마다 돌아가며 하는 날씨 한마디
-type ToduSay = { accent: string; line: string; lines: readonly string[]; mood: ToduMood; props: readonly ToduPropName[] };
+// lines: 혼잣말로 돌아가며 하는 날씨 한마디. facts: 대화에서 쓰는 날씨 사실
+type ToduSay = { accent: string; facts: ToduFacts; line: string; lines: readonly string[]; mood: ToduMood; props: readonly ToduPropName[] };
 export type ToduPrefs = { quiet: boolean; show: boolean };
 // tomorrow: 내일 일정(저녁 예고용)
-type Store = { plans: readonly ToduPlan[]; prefs: ToduPrefs; say: ToduSay | null; tomorrow: readonly ToduPlan[] };
-let current: Store = { plans: [], prefs: { quiet: false, show: true }, say: null, tomorrow: [] };
+// outfit: 오늘 옷차림 한 줄, outing: 나가기 좋은 때 한 줄(홈이 정함, 대화에서 씀)
+type ToduHome = { outfit?: string; outing?: string };
+type Store = { home: ToduHome; plans: readonly ToduPlan[]; prefs: ToduPrefs; say: ToduSay | null; tomorrow: readonly ToduPlan[] };
+let current: Store = { home: {}, plans: [], prefs: { quiet: false, show: true }, say: null, tomorrow: [] };
 const listeners = new Set<() => void>();
 const emit = (next: Store) => { current = next; listeners.forEach((listener) => listener()); };
 
@@ -20,6 +22,12 @@ export function setToduSay(next: ToduSay) {
   const say = current.say;
   if (say && say.accent === next.accent && say.line === next.line && say.mood === next.mood && say.props.join() === next.props.join() && say.lines.join('|') === next.lines.join('|')) return;
   emit({ ...current, say: next });
+}
+
+export function setToduHome(next: ToduHome) {
+  const home = { ...current.home, ...next };
+  if (home.outfit === current.home.outfit && home.outing === current.home.outing) return;
+  emit({ ...current, home });
 }
 
 export function setToduPlans(plans: readonly ToduPlan[], tomorrow: readonly ToduPlan[]) {

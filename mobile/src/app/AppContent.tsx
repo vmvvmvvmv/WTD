@@ -5,7 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
 import { HomeHeader } from '../components/home/HomeHeader';
-import { HomePanel, resetHomeSection } from '../components/home/HomePanel';
+import { HomePanel, openHomeSection, resetHomeSection } from '../components/home/HomePanel';
 import { HomeRegionSearchPanel } from '../components/home/HomeRegionSearchPanel';
 import { useRegionTransition } from '../components/home/useRegionTransition';
 import { FullMapScreen } from '../components/map/FullMapScreen';
@@ -23,10 +23,10 @@ import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
 import { ConfirmHost } from '../components/shared/ConfirmSheet';
 import { LocationGate } from '../components/shared/LocationGate';
-import { CalendarTip, NotifyIntro, tutorialTarget, UsageGuide, WelcomeBanner } from '../components/shared/TutorialTour';
+import { tutorialTarget, UsageGuide, WelcomeBanner } from '../components/shared/TutorialTour';
 import { ScreenTransition, WeatherBackdrop } from '../components/shared/ScreenChrome';
 import { IS_EXPO_GO } from '../config/runtime';
-import { DEFAULT_OUTFIT_SETTINGS } from '../constants/dust';
+import { DEFAULT_OUTFIT_SETTINGS, DEFAULT_REGION_STATE } from '../constants/dust';
 import { useCalendarEvents } from '../features/calendar/useCalendarEvents';
 import { useCalendarLocationForecasts } from '../features/calendar/useCalendarLocationForecasts';
 import { useCalendarReminderSync } from '../features/calendar/useCalendarReminderSync';
@@ -34,9 +34,9 @@ import { useDashboardData } from '../features/dashboard/useDashboardData';
 import { useRegions } from '../features/region/useRegions';
 import { useStations } from '../features/stations/useStations';
 import { AppTabBar } from '../navigation/AppTabBar';
-import { tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../navigation/tabBarAutoHide';
+import { TAB_BAR_CORNER, tabBarOnContentSize, tabBarOnLayout, tabBarOnScroll } from '../navigation/tabBarAutoHide';
 import { useNotificationSettings } from '../notifications/useNotificationSettings';
-import { loadStoredAppState, saveOutfitSettings } from '../storage/appStorage';
+import { loadStoredAppState, saveOutfitSettings, saveTutorialSeen } from '../storage/appStorage';
 import { loadCalendarDefaultLead } from '../features/calendar/calendarDefaultLead';
 import { styles } from '../styles/appStyles';
 import type { CalendarEvent } from '../types/calendar';
@@ -62,6 +62,7 @@ import { TODU_ROOM } from '../features/todu/toduWalk';
 import { useToduStore } from '../features/todu/toduSay';
 
 const REGION_NOTICE_MS = 4000;
+const FIRST_LOCATION_WAIT_MS = 5000;
 
 // 화면 어디를 누르든 토두가 쳐다봄(누른 걸 가로채지 않고 위치만 알림)
 const noteTouch = (event: GestureResponderEvent) => emitTodu({ kind: 'touch', x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
@@ -72,6 +73,7 @@ const noteTouch = (event: GestureResponderEvent) => emitTodu({ kind: 'touch', x:
 
 export function AppContent() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [draftFromTab, setDraftFromTab] = useState<TabKey>('home');
   // 홈 '오늘 일정' 카드의 추가 버튼으로 캘린더를 열면, 오늘 창과 일정 추가 메뉴를 펼친 채로 엽니다.
   // 캘린더 탭에서 일정 입력 창을 열 날짜(홈 '오늘 일정 추가'·날씨 줄의 날짜, 달력 위젯 +).
   const [calendarAddDate, setCalendarAddDate] = useState<string | null>(null);
@@ -79,7 +81,6 @@ export function AppContent() {
   const [calendarOpenDate, setCalendarOpenDate] = useState<string | null>(null);
   // 달력 위젯의 ⚙로 열리는 '위젯 설정' 화면.
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false);
-  const [tabBarTop, setTabBarTop] = useState<number>();
   const toduShown = useToduStore().prefs.show;
   const [showFavoritePicker, setShowFavoritePicker] = useState(false);
   const [showHomeRegionSearch, setShowHomeRegionSearch] = useState(false);
@@ -94,9 +95,9 @@ export function AppContent() {
   const locationDeferredRef = useRef(false);
   const [onboardingBusy, setOnboardingBusy] = useState(false);
   const {
-    calendarTipSeen, closeTutorialForNow, dismissCalendarTip, finishTutorial, finishTutorialWithHint, firstEventPending, hydrate: hydrateTutorial,
+    calendarTipSeen, closeTutorialForNow, dismissCalendarTip, finishTutorialWithHint, firstEventPending, hydrate: hydrateTutorial,
     onEditorClosed, onEventSaved, setTutorialMode, startFirstEvent, tutorialMode,
-  } = useAppTutorial({ notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
+  } = useAppTutorial({ askNotificationPermission: () => askNotificationPermission(), notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
     openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())),
     openCalendarDate: setCalendarOpenDate,
@@ -116,7 +117,7 @@ export function AppContent() {
     updateEvent: updateCalendarEvent,
     updateEventSeries: updateCalendarEventSeries,
   } = useCalendarEvents(hasLoadedCalendarStore, setNotificationMessage);
-  const { ensureMapStations, isLoadingStations, loadStations, mapStations, setStationItems, stationItems } = useStations();
+  const { ensureMapStations, isLoadingStations, loadStations, mapStations, refreshStations, setStationItems, stationItems } = useStations();
   const {
     favoriteRegions,
     gpsRegion,
@@ -224,7 +225,7 @@ export function AppContent() {
   const homePanelTranslateY = useState(() => new Animated.Value(-8))[0];
   const homePanelAnimation = { opacity: homePanelOpacity, translateY: homePanelTranslateY };
 
-  const mapSearch = useMapSearch(mapStations, gpsRegion, hasLoadedRegionStore, activeTab === 'map', todayDateLabel);
+  const mapSearch = useMapSearch(mapStations, gpsRegion, hasLoadedRegionStore, activeTab === 'map');
   const { findStationForRegion, mapMarkerMode, setMapRecentSearches, setMapViewKey } = mapSearch;
   const { handleMapMessage } = useMapTabLifecycle(mapSearch, activeTab, () => switchTab('home'));
 
@@ -247,9 +248,15 @@ export function AppContent() {
     homeSearchCoords && { ...homeSearchCoords, areaName: homeSearchRegion ? `${homeSearchRegion.city} ${homeSearchRegion.region}` : undefined },
   );
 
-  const { calendarDefaultLocation, calendarMapPickerUrl, fullMapUrl, homeMapPreviewUrl } = useAppMapUrls({
-    activeTab, findStationForRegion, gpsRegion, mapMarkerMode, selectedRegion,
+  const { calendarDefaultLocation, calendarMapPickerUrl, homeMapPreviewCoords } = useAppMapUrls({
+    findStationForRegion, gpsRegion, selectedRegion,
   });
+  const homeMapData = {
+    center: homeMapPreviewCoords,
+    isHomeRegion: !!homeSearchRegion && !!selectedRegion && isSameRegion(homeSearchRegion, selectedRegion),
+    onRefreshStations: () => void refreshStations(),
+    stations: mapStations,
+  };
 
   const refreshWidgetAfterOutfitSaveRef = useRef(false);
   const updateOutfitSetting = <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => {
@@ -268,7 +275,9 @@ export function AppContent() {
   // '○○ 기준으로 바꿨어요'는 바꾼 직후에만 필요한 안내라 잠깐 보이고 사라진다(설정 맨 위에 계속 남아 있었음). 위치 오류 안내는 그대로 남김.
   const regionNoticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(regionNoticeTimer.current), []);
+  const regionChanges = useRef(0);
   const applyRegion = (region: RegionState, message?: string) => {
+    regionChanges.current += 1;
     closeHomeRegionPanels();
     if (message) {
       setLocationMessage(message);
@@ -294,19 +303,29 @@ export function AppContent() {
   // 현재 GPS 좌표와 가장 가까운 측정소를 찾아 앱의 기준 지역으로 설정합니다.
   // GPS 좌표는 기기 안에서 측정소를 고르는 데만 쓰고 서버로 보내지 않습니다. 날씨는 지역이 바뀌면 측정소 좌표로 불러옵니다.
   // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
-  const applyNearestGpsRegion = async (fresh = false) => {
-    const region = await locateNearestRegion({ ensureMapStations, fresh });
-    if (region) applyRegion(region, `${region.city} ${regionName(region)} 기준으로 바꿨어요.`);
+  const applyNearestGpsRegion = async (fresh = false, onGranted?: () => void) => {
+    const changes = regionChanges.current;
+    const region = await locateNearestRegion({ ensureMapStations, fresh, onGranted });
+    // 위치를 찾는 사이 다른 지역을 골랐으면 늦게 온 위치로 덮어쓰지 않는다.
+    if (region && changes === regionChanges.current) applyRegion(region, `${region.city} ${regionName(region)} 기준으로 바꿨어요.`);
   };
   // 시작 화면의 버튼: 첫 실행이면 미뤄 둔 위치 확인을 먼저 끝내고(권한 창이 다음 화면과 겹치지 않게) 다음으로 넘어간다.
+  // 권한을 받은 뒤 5초까지만 기다리고, 위치를 그 뒤에 찾으면 그때 지역을 바꾼다.
   const afterDeferredLocation = async (next: () => void) => {
     if (locationDeferredRef.current) {
       locationDeferredRef.current = false;
       setOnboardingBusy(true);
-      await applyNearestGpsRegion().catch(() => {});
+      await new Promise<void>((resolve) => {
+        void applyNearestGpsRegion(false, () => { setTimeout(resolve, FIRST_LOCATION_WAIT_MS); }).catch(() => {}).finally(resolve);
+      });
       setOnboardingBusy(false);
     }
     next();
+  };
+  // 다시 안 띄우는 버튼은 누르는 즉시 저장한다. 위치를 찾는 사이 앱을 꺼도 배너가 또 뜨지 않게.
+  const finishAfterLocation = (next: () => void) => {
+    void saveTutorialSeen();
+    void afterDeferredLocation(next);
   };
 
   // 홈 상단 지역명을 눌렀을 때 즐겨찾기 선택 패널을 여닫습니다.
@@ -400,13 +419,19 @@ export function AppContent() {
       locationDeferredRef.current = true;
       return;
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장값을 불러온 직후 한 번 위치를 찾는 일이라 효과 안에서 시작한다(로딩 표시를 켜는 setState가 함께 불림)
     applyNearestGpsRegion();
     // 저장값을 불러온 뒤 한 번만 찾으므로 applyNearestGpsRegion이 바뀌어도 다시 돌리지 않습니다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasLoadedRegionStore]);
 
   // 현재 탭과 선택 지역에 맞는 데이터를 불러옵니다.
+  // 추천 장소는 지역의 좌표가 있어야 찾는데, 내 위치를 못 찾으면 측정소 목록을 받을 일이 없어 끝까지 안 나왔음.
+  // 홈 날씨를 받은 뒤 목록이 없으면 받아 둠(실패하면 다음에 날씨를 새로 받을 때 다시)
+  useEffect(() => {
+    if (activeTab === 'home' && currentItem && stationItems.length === 0) void ensureMapStations().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, currentItem]);
+
   // 홈은 지역이 바뀌었거나 아직 데이터가 없을 때만 다시 불러옵니다. 다른 탭에서 돌아올 때마다 다시 불러오면
   // 같은 값을 새로 그리느라 화면이 떨려서(오래됐으면 useDashboardData가 10분 기준으로 알아서 새로 불러옴).
   const homeLoadedRegionRef = useRef<typeof selectedRegion | null>(null);
@@ -416,8 +441,8 @@ export function AppContent() {
       if (!currentItem || homeLoadedRegionRef.current !== selectedRegion) loadDashboard();
       homeLoadedRegionRef.current = selectedRegion;
     }
-    if (activeTab === 'map' && stationItems.length === 0) {
-      void loadStations().then((ok) => { if (!ok) setNotificationMessage('측정소 정보를 불러오지 못했어요. 잠시 뒤 지도 탭을 다시 열어 주세요.'); });
+    if (activeTab === 'map') {
+      void refreshStations().then((ok) => { if (!ok) setNotificationMessage('측정소 정보를 불러오지 못했어요. 잠시 뒤 지도 탭을 다시 열어 주세요.'); });
     }
     if (activeTab === 'calendar' && (!currentItem || !prediction || pastItems.length === 0)) loadDashboard();
     // 탭과 지역이 바뀔 때만 불러옵니다(데이터가 바뀔 때마다 다시 부르지 않게).
@@ -477,11 +502,29 @@ export function AppContent() {
     setActiveTab(nextTab);
   }
 
+  // 홈 추천 장소·일정 추천에서 '넣기': 채워진 입력 창을 연다. 저장하지 않고 닫으면 누른 탭으로 돌아온다.
+  function openCalendarDraft(event: CalendarEvent) {
+    setDraftFromTab(activeTab);
+    setCalendarDraftEvent(event);
+    setActiveTab('calendar');
+  }
+
   const tabBar = (
     <AppTabBar
       activeTab={activeTab}
       onNavigate={switchTab}
-      onTopMeasured={setTabBarTop}
+      todu={{
+        events: calendarEvents.filter((event) => event.date === todayDateLabel),
+        onOpen: (place) => {
+          if (place === 'addPlan') { setCalendarOpenDate(todayDateLabel); setActiveTab('calendar'); return; }
+          if (place === 'openPlaces') { switchTab('recommend'); return; }
+          openHomeSection('outfit');
+          setActiveTab('home');
+          // 탭 내용이 바뀐 뒤 옷차림이 보이게 내림
+          setTimeout(() => mainScrollRef.current?.scrollToEnd({ animated: true }), 400);
+        },
+        onUpdateEvent: updateCalendarEvent,
+      }}
     />
   );
 
@@ -499,24 +542,22 @@ export function AppContent() {
       {tutorialMode === 'start' && (
         <WelcomeBanner
           busy={onboardingBusy}
-          motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)}
+          // 날씨를 받기 전에는 흐린 배경이라 햇살 대신 구름만 띄운다.
+          motion={weather?.label ? getHomeWeatherMotionKind(weather.label, weather.windSpeed) : 'cloudy'}
           scene={topScene}
           onClose={() => void afterDeferredLocation(closeTutorialForNow)}
           onGuide={() => setTutorialMode('guide')}
-          onNeverShow={() => void afterDeferredLocation(finishTutorialWithHint)}
+          onNeverShow={() => finishAfterLocation(finishTutorialWithHint)}
         />
       )}
       {tutorialMode === 'guide' && (
         <UsageGuide
           busy={onboardingBusy}
           headerColor={topThemeColor}
-          onBack={() => void afterDeferredLocation(finishTutorialWithHint)}
-          onStart={() => void afterDeferredLocation(startFirstEvent)}
+          onBack={() => finishAfterLocation(finishTutorialWithHint)}
+          onStart={() => finishAfterLocation(startFirstEvent)}
         />
       )}
-      {/* 확인을 누르면 OS 알림 권한 창을 띄우고, 답한 뒤에 일정 알림 예약을 시작한다(useCalendarReminderSync는 이 화면 동안 멈춰 있어 권한 창이 두 번 뜨지 않음). */}
-      {tutorialMode === 'notify' && <NotifyIntro motion={getHomeWeatherMotionKind(weather?.label, weather?.windSpeed)} onDone={() => void askNotificationPermission().then(finishTutorial)} scene={topScene} />}
-      {activeTab === 'calendar' && tutorialMode === 'none' && !calendarTipSeen && !firstEventPending && <CalendarTip onDone={dismissCalendarTip} />}
     </>
   );
 
@@ -543,19 +584,17 @@ export function AppContent() {
           mapSearchOverlayOpacity={mapSearch.mapSearchOverlayOpacity}
           mapSearchOverlayTranslateY={mapSearch.mapSearchOverlayTranslateY}
           mapSearchText={mapSearch.mapSearchText}
-          mapUrl={fullMapUrl}
+          map={homeMapData}
           mapViewKey={mapSearch.mapViewKey}
           mapWebViewRef={mapSearch.mapWebViewRef}
           onBackHome={() => switchTab('home')}
           onClearRecentSearches={() => setMapRecentSearches([])}
           onRemoveRecentSearch={mapSearch.removeMapRecentSearch}
-          onRetryMap={() => setMapViewKey((key) => key + 1)}
           onToggleFavorite={toggleStationFavorite}
           isMapSearching={mapSearch.isMapSearching}
           searchKeywords={mapSearch.searchKeywords}
           searchSuggestions={mapSearch.searchSuggestions}
           selectedStation={mapSearch.selectedStation}
-          selectedStationWeather={mapSearch.selectedStationWeather}
           setIsMapSearchFocused={mapSearch.setIsMapSearchFocused}
           setMapSearchMessage={mapSearch.setMapSearchMessage}
           setMapSearchText={mapSearch.setMapSearchText}
@@ -563,6 +602,7 @@ export function AppContent() {
           setShowSearchSuggestions={mapSearch.setShowSearchSuggestions}
           showSearchSuggestions={mapSearch.showSearchSuggestions}
           switchMapMarkerMode={mapSearch.switchMapMarkerMode}
+          weather={weather}
         />
         </ScreenTransition>
         {tabBar}
@@ -582,10 +622,12 @@ export function AppContent() {
             <CalendarPanel
               openAddDate={calendarAddDate}
               onEventSaved={onEventSaved}
+              onTipDone={tutorialMode === 'none' && !calendarTipSeen && !firstEventPending ? dismissCalendarTip : undefined}
               onEditorClosed={onEditorClosed}
               onOpenedAddDate={() => setCalendarAddDate(null)}
               openDraftEvent={calendarDraftEvent}
               onOpenedDraftEvent={() => setCalendarDraftEvent(null)}
+              onDraftCancelled={() => setActiveTab(draftFromTab)}
               openDate={calendarOpenDate}
               onOpenedDate={() => setCalendarOpenDate(null)}
               events={calendarEvents}
@@ -600,12 +642,9 @@ export function AppContent() {
               onRemoveFollowingEvents={removeFollowingCalendarEvents}
               onUpdateEvent={updateCalendarEvent}
               onUpdateEventSeries={updateCalendarEventSeries}
-              outfitEnabled={outfitSettings.enabled}
               themeColor={topThemeColor}
-              outfitFigure={outfitSettings.figure}
               sensitiveMode={outfitSettings.sensitiveMode}
               whoDust={outfitSettings.whoDustStandard}
-              outfitSensitivity={outfitSettings.sensitivity}
               prediction={prediction}
               todayDateLabel={todayDateLabel}
               weather={weather}
@@ -641,7 +680,7 @@ export function AppContent() {
         onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll}
         scrollEventThrottle={16}
         style={styles.screenTransitionScroll}
-        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, toduShown && activeTab !== 'recommend' && { paddingBottom: 30 + TODU_ROOM }]}
+        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, { paddingBottom: 30 + TAB_BAR_CORNER + (toduShown && activeTab !== 'recommend' ? TODU_ROOM : 0) }]}
         keyboardShouldPersistTaps="handled"
        refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={() => { emitTodu({ kind: 'refresh' }); void loadCurrentDust().then((ok) => { if (ok === false && currentItem) setNotificationMessage('새로 불러오지 못했어요. 이전 값을 보여 주고 있어요.'); }); }} />}
       >
@@ -652,6 +691,7 @@ export function AppContent() {
               error={error}
               favoriteRegions={favoriteRegions}
               gpsRegion={gpsRegion}
+              isDefaultRegion={!gpsRegion && !!locationMessage && isSameRegion(selectedRegion, DEFAULT_REGION_STATE)}
               isSearchOpen={showHomeRegionSearch}
               onApplyRegion={applyRegion}
               onOpenSearch={openHomeRegionSearch}
@@ -701,19 +741,13 @@ export function AppContent() {
         {activeTab === 'home' && (
           <HomePanel
             newsCity={homeSearchRegion?.city}
-            tabBarTop={tabBarTop}
             currentPm10={currentPm10}
             currentPm25={currentPm25}
             currentO3={currentO3}
             calendarEvents={calendarEvents}
             eventLocationForecasts={calendarLocationForecasts}
-            onDeleteCalendarEvent={removeCalendarEvent}
-            onOpenCalendarDraft={(event) => {
-              setCalendarDraftEvent(event);
-              setActiveTab('calendar');
-            }}
+            onOpenCalendarDraft={openCalendarDraft}
             onMoveCalendarEvent={updateCalendarEvent}
-            onDeleteFollowingCalendarEvents={removeFollowingCalendarEvents}
             // 홈 날짜별 예보 아래·일정 가이드 아래 '+ 일정 추가'는 입력 창까지 열지 않고 캘린더의 그 날짜 창까지만 연다(12-19 사용자 결정).
             onAddForDate={(date) => {
               setCalendarOpenDate(date);
@@ -725,7 +759,6 @@ export function AppContent() {
             }}
             onOpenCalendar={() => setActiveTab('calendar')}
             onOpenMap={() => {
-              if (stationItems.length === 0) loadStations();
               setMapViewKey((key) => key + 1);
               setActiveTab('map');
             }}
@@ -737,7 +770,7 @@ export function AppContent() {
             outfitSensitivity={outfitSettings.sensitivity}
             sensitiveMode={outfitSettings.sensitiveMode}
             whoDust={outfitSettings.whoDustStandard}
-            mapPreviewUrl={homeMapPreviewUrl}
+            map={homeMapData}
             hourlyItems={hourlyItems}
             todayDustItems={todayDustItems}
             weatherHourlyItems={weatherHourlyItems}
@@ -757,10 +790,7 @@ export function AppContent() {
         {activeTab === 'recommend' && (
           <RecommendScreen
             city={selectedRegion?.city}
-            onOpenCalendarDraft={(event) => {
-              setCalendarDraftEvent(event);
-              setActiveTab('calendar');
-            }}
+            onOpenCalendarDraft={openCalendarDraft}
             todayDateLabel={todayDateLabel}
             weather={weather}
             weatherHourlyItems={weatherHourlyItems}

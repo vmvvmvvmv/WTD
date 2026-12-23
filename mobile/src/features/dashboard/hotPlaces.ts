@@ -45,6 +45,14 @@ export function guideThemes(all: GuidePlace[], { center, day, home, outdoor, rai
   return indoor.length > 0 || raining ? indoor : pick(all);
 }
 
+// 배너는 테마마다 한 곳만. 장소가 적어 늘 같은 3곳인 테마도 날마다 바뀌게 돌아가며 고름
+// 오늘 문을 닫은 곳은 같은 테마의 다음 장소로 바꾸고, 다 닫았으면 그 테마를 뺌
+export const bannerThemes = (themes: HotTheme[], day: string, isClosed: (place: HotPlace) => boolean = () => false): HotTheme[] => themes.flatMap((theme) => {
+  const first = dayNumber(day) % theme.places.length;
+  const place = [...theme.places.slice(first), ...theme.places.slice(0, first)].find((item) => !isClosed(item));
+  return place ? [{ ...theme, places: [place] }] : [];
+});
+
 // '네이버에서 더 보기': 네이버 지도 검색 화면만 엶(네이버 자료를 받거나 저장하지 않음). 두 낱말짜리 테마는 검색이 잘 되는 말 하나로
 const NAVER_WORDS: Record<string, string> = { '거리·마을': '가볼만한 거리', '바닷가': '해수욕장', '숲·공원': '공원', '자연 명소': '명소', '전망 명소': '전망대', '전시·박물관': '박물관', '전통·역사': '문화유적', '항구·시장': '시장', '호수·계곡': '계곡' };
 // 시·군이 있으면 거기까지('강원 고성군'), 광역시·특별시는 시 전체. 카페만 동 이름까지('부산 대신동 카페')
@@ -60,7 +68,7 @@ export type PlaceInfo = { fee?: string; hours?: string; menu?: string; overview?
 export const tidyInfo = (value?: string) => value?.replace(/\]\s*-\s*/g, '] ').replace(/\s*-\s+/g, ' · ').replace(/^ · /, '').replace(/※/g, ' ※').trim() || undefined;
 const HOURS = /(\d{1,2}):\d{2}\s*~\s*(\d{1,2}):\d{2}/;
 // '매주 수요일'만 있으면 쉬는 날인지 여는 날인지 몰라서 '휴무'를 붙임
-const restLabel = (rest: string) => (/없음/.test(rest) ? '연중무휴' : /휴|쉼/.test(rest) ? rest : `${rest} 휴무`);
+const restLabel = (rest: string) => (/없음/.test(rest) ? '연중무휴' : /상이|다름/.test(rest) ? '쉬는 날 다름' : /휴|쉼/.test(rest) ? rest : `${rest} 휴무`);
 // 목록 줄에 붙일 짧은 한 줄: 운영 시간 · 휴무 · 입장료(첫 금액) 또는 대표 메뉴. 쓸 게 없으면 undefined
 export const placeInfoLine = (info?: PlaceInfo) => {
   if (!info) return undefined;
@@ -72,6 +80,45 @@ export const placeInfoLine = (info?: PlaceInfo) => {
   return parts.length > 0 ? parts.join(' · ') : undefined;
 };
 export type HotPlaceSlot = { date: string; endTime: string; time: string };
+
+// 여는 시각~닫는 시각(분). 시간대가 여럿(여름·겨울, 요일별)이면 그중 가장 늦게 닫는 시각까지 연 것으로 봄. 자정을 넘기면 다음 날 시각에 24시간을 더함
+const openSpan = (info?: PlaceInfo) => {
+  const spans = [...(info?.hours ?? '').matchAll(/(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/g)].map(([, h1, m1, h2, m2]) => {
+    const open = Number(h1) * 60 + Number(m1);
+    const close = Number(h2) * 60 + Number(m2);
+    return { close: close <= open ? close + 1440 : close, open };
+  });
+  return spans.length > 0 && !/24시간|상시\s?개방/.test(info?.hours ?? '') ? { close: Math.max(...spans.map((span) => span.close)), open: spans[0].open } : undefined;
+};
+// 매주 쉬는 요일만 앎('첫째 주 월요일'·'격주'·'월~금' 같은 글은 쉬는 날로 단정하지 않음)
+const restsOn = (rest: string | undefined, day: string) => !!rest && !/없음|무휴|째|번|격주|마지막|~/.test(rest)
+  && rest.split(/[(※]/)[0].includes(`${'일월화수목금토'[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일`);
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+// 장소 줄에 붙일 한마디: 갈 시각(time)에 열려 있으면 '20:00까지', 아직이면 '15:00부터'. 시각을 모르면 placeInfoLine의 첫 가지
+export const placeOpenText = (info: PlaceInfo | undefined, time: string) => {
+  const span = openSpan(info);
+  const close = info?.hours?.match(HOURS)?.[0].split('~')[1].trim();
+  if (!span || !close) return placeInfoLine(info)?.split(' · ')[0];
+  return span.open > toMinutes(time) ? `${toTime(span.open)}부터` : `${close}까지`;
+};
+// time('18:00')부터는 오늘 갈 수 없는 곳인지. until이 있으면 그때까지 안 여는 곳도. 운영 시간을 모르면 false
+export const isClosedToday = (info: PlaceInfo | undefined, day: string, time: string, until?: string) => {
+  const span = openSpan(info);
+  return restsOn(info?.rest, day) || (!!span && (toMinutes(time) >= span.close || (!!until && span.open >= toMinutes(until))));
+};
+// 추천 장소로 만드는 일정: 보통 새 일정과 같은 시각부터 1시간. 그때 문을 안 열었으면 여는 시각으로, 오늘 끝났으면 다음 여는 날로
+export function openSlot(info: PlaceInfo | undefined, { date, time }: { date: string; time: string }): HotPlaceSlot {
+  const span = openSpan(info);
+  let day = date;
+  let start = Math.max(toMinutes(time), span?.open ?? 0);
+  if (isClosedToday(info, date, time)) {
+    // 일주일 안에는 여는 요일이 있음
+    for (let i = 0; i < 7 && (day === date || restsOn(info?.rest, day)); i += 1) day = addDays(day, 1);
+    start = span?.open ?? 540;
+  }
+  return { date: day, endTime: toTime(Math.min(start + 60, span?.close ?? 1439, 1439)), time: toTime(start) };
+}
 
 // 주소 '부산광역시 중구 민주공원길 19' → { city: '부산', region: '중구' } (일정의 'OO 기준' 지역). 주소가 없으면 undefined.
 export function placeArea(address?: string) {
@@ -142,7 +189,7 @@ export function bestOutingDay(days: { day: string; rainy: boolean; temperature?:
   return best?.day ?? null;
 }
 
-// day: 상세에서 고른 날(가기 좋은 날). 없으면 첫 열리는 날
+// day: 상세에서 고른 날(날짜별 날씨). 없으면 첫 열리는 날
 export function festivalEvent(item: FestivalLike, today: string, nowHour: number, hours?: string, day?: string): Omit<CalendarEvent, 'id'> {
   const match = /(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/.exec(hours ?? '');
   const pad = (value: string) => value.padStart(2, '0');

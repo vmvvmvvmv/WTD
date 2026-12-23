@@ -26,7 +26,7 @@ from dust.services.holidays import holidays_for_year
 from dust.services.news import NewsUnavailable, search_weather_news
 from dust.services.places import PlaceSearchFailed, PlaceSearchUnavailable, geocode_address, search_naver_places, search_place_image, search_place_review, tour_place
 from dust.services.stations import dust_cache_version, _find_air_quality_station, _find_current_realtime_value, _load_latest_daily_station_values, _load_realtime_station_values, _load_station_locations, _resolve_station_name, _station_lookup_name
-from dust.services.weather import _latest_weather_by_grid_for_locations, _nearest_asos_station, _serialize_asos_daily_item, _serialize_midterm_forecast, _weather_measurement_to_response
+from dust.services.weather import _latest_weather_by_grid_for_locations, _nearest_asos_station, _serialize_asos_daily_item, _serialize_midterm_forecast, _weather_measurement_to_response, map_weather_forecast
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
@@ -215,6 +215,21 @@ def korea_station_dust(request):
     except Exception:
         logger.exception("Failed to load korea station dust")
         return error_response(500, "전국 측정소 데이터를 불러오지 못했어요.")
+
+
+@api_view(['GET'])
+def map_forecast(request):
+    # 저장된 예보만 읽는다. 전국 값이라 요청마다 같으므로 10분 동안 캐시에 둔다(수집은 1시간마다).
+    try:
+        data = cache.get('map_forecast_v1')
+        if data is None:
+            data = map_weather_forecast(_load_station_locations()[0])
+            if data["times"] and data["stations"]:
+                cache.set('map_forecast_v1', data, 600)
+        return Response(data)
+    except Exception:
+        logger.exception("Failed to load map forecast")
+        return error_response(500, "전국 예보를 불러오지 못했어요.")
 
 
 @api_view(['GET'])

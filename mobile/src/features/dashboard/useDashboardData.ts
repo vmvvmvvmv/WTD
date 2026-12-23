@@ -6,8 +6,10 @@ import type { CurrentDustItem, HourlyDustItem, PastDustItem, PredictionResponse,
 import type { RegionState } from '../../types/region';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
 import { isSameRegion } from '../region/regionUtils';
+import { weatherStateFromHourlyItem } from '../weather/weatherData';
 import { DASHBOARD_CACHE_FRESH_MS, loadDashboardCache, saveDashboardCache } from './dashboardCache';
 import { hasCompleteDashboardCache } from './dashboardCachePolicy';
+import { newerHourItem } from './dashboardData';
 import { fetchDashboardDust, fetchDashboardWeather } from './dashboardService';
 import { COPY } from '../../constants/copy';
 
@@ -109,6 +111,7 @@ export function useDashboardData({
       setPrediction(cachedDashboard.prediction);
       setPastItems(cachedDashboard.pastItems);
       setHourlyItems(cachedDashboard.hourlyItems);
+      setTodayDustItems(cachedDashboard.todayDustItems ?? []);
       setWeatherHourlyItems(cachedDashboard.weatherHourlyItems ?? []);
       setWeatherTodayPastItems(cachedDashboard.weatherTodayPastItems ?? []);
       setWeatherMidTermItems(cachedDashboard.weatherMidTermItems ?? []);
@@ -162,6 +165,7 @@ export function useDashboardData({
         hourlyItems: dust.hourlyItems,
         pastItems: dust.pastItems,
         prediction: dust.prediction,
+        todayDustItems: dust.todayDustItems,
       };
       const storedWeather = await weatherLoadPromise;
       if (storedWeather) {
@@ -216,6 +220,13 @@ export function useDashboardData({
     return () => clearInterval(timer);
   }, [autoRefresh]);
 
+  // 시각이 바뀌면 다시 그려 맨 위 날씨와 '지금' 칸을 함께 넘깁니다(값이 같으면 다시 그리지 않음).
+  const [, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const timer = setInterval(() => setHour(new Date().getHours()), 15 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   return {
     clear,
     currentItem,
@@ -227,7 +238,7 @@ export function useDashboardData({
     pastItems,
     prediction,
     todayDustItems,
-    weather,
+    weather: weatherStateFromHourlyItem(newerHourItem(weather, weatherHourlyItems, new Date())) ?? weather,
     weatherHourlyItems,
     weatherForecastResolved,
     weatherMidTermItems,

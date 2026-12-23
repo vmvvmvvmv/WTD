@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
+// 탭 바 위쪽 모서리 둥글기. 모서리 뒤로 화면이 비치게, 화면이 이만큼 탭 바 아래로 들어감(화면 맨 아래에 붙는 것은 이만큼 띄움).
+export const TAB_BAR_CORNER = 24;
+
 const MOVE = 8; // 이만큼 넘게 움직여야 방향으로 봄(손 떨림 무시)
 const TOP = 12; // 맨 위 근처에선 언제나 보임
 const IDLE_MS = 700; // 스크롤이 이만큼 멈추면 다시 보임

@@ -77,8 +77,9 @@ function HomeRollingValue({ animate, fontSize, lineHeight, style, value }: {
   );
 }
 
-function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false, progress, revealed, unit, value }: HomeCircularGaugeProps & {
+function HomeCircularGauge({ animate, feelsLike, gaugeSize, large = false, pending = false, progress, revealed, unit, value }: HomeCircularGaugeProps & {
   animate: boolean;
+  feelsLike?: number;
   pending?: boolean;
   revealed: boolean;
 }) {
@@ -165,16 +166,19 @@ function HomeCircularGauge({ animate, gaugeSize, large = false, pending = false,
           </View>
           {!pending && <Text style={[styles.homeCircularGaugeUnit, large && styles.homeCircularGaugeUnitLarge, { color: ink.sub }]}>{unit}</Text>}
         </View>
+        {/* 호가 트인 아래쪽 빈 곳 */}
+        {!pending && feelsLike !== undefined && <Text accessibilityLabel={`체감온도 ${feelsLike}도`} maxFontSizeMultiplier={1.1} numberOfLines={1} style={[styles.homeCircularGaugeFeels, { color: ink.main }]}>체감 {feelsLike}°</Text>}
       </View>
     </View>
   );
 }
 
-export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, progress, revealed, slideHeight, status, title, todayRange, tone, unit, value, width }: {
+export function HomeInfoGaugeSlide({ animate, comparison, feelsLike, gaugeSize, pending, progress, revealed, slideHeight, status, title, todayRange, tone, unit, value, width }: {
   animate: boolean;
   pending?: boolean;
   revealed: boolean;
   comparison: string;
+  feelsLike?: number;
   gaugeSize: number;
   label: string;
   progress: number;
@@ -191,7 +195,7 @@ export function HomeInfoGaugeSlide({ animate, comparison, gaugeSize, pending, pr
   return (
     <View style={[styles.homeInfoSlide, styles.homeSplitGaugeSlide, { height: slideHeight, width }]}>
       <View style={[styles.homeSplitGaugeVisual, { width: gaugeSize + 4 }]}>
-        <HomeCircularGauge animate={animate} gaugeSize={gaugeSize} large pending={pending} progress={progress} revealed={revealed} unit={unit} value={value} />
+        <HomeCircularGauge animate={animate} feelsLike={feelsLike} gaugeSize={gaugeSize} large pending={pending} progress={progress} revealed={revealed} unit={unit} value={value} />
       </View>
       <View style={styles.homeSplitGaugeInfo}>
         <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[styles.homeInfoSlideTitle, { color: ink.main }]}>{title}</Text>

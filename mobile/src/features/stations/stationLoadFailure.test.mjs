@@ -9,6 +9,7 @@ const fakes = {
   react: `
 export function useState(initial) { return [typeof initial === 'function' ? initial() : initial, (value) => globalThis.__sets.push(value)]; }
 export function useMemo(fn) { return fn(); }
+export function useRef(current) { return { current }; }
 export function useEffect() {}`,
   'expo-file-system/legacy': `export const documentDirectory = 'file:///app/';`,
   'expo-location': `
