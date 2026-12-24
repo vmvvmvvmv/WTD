@@ -3,6 +3,7 @@ import type { NotificationResponse } from 'expo-notifications';
 
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
+import { clockText } from '../components/calendar/calendarUtils';
 import { calendarEventTimeKey, isAwaitingDelivery, isSnoozeOutdated } from './calendarNotificationSync';
 import { COPY } from '../constants/copy';
 import { badAirAbove } from '../features/airQuality/airQualityGrade';
@@ -90,7 +91,7 @@ async function ensureNotificationPermission(ask = true) {
   return !!requestedStatus.granted || requestedStatus.status === 'granted';
 }
 
-// 사용자가 알림을 켜겠다고 한 순간(사용법에서 이어진 첫 일정 저장, 설정에서 알림 켜기)에만 부른다.
+// 사용자가 알림을 켜겠다고 한 순간(알림을 단 일정 저장, 설정에서 알림 켜기)에만 부른다.
 export async function requestNotificationPermission() {
   if (IS_EXPO_GO) return false;
   return ensureNotificationPermission();
@@ -107,7 +108,7 @@ export async function requestDustPushToken({ ask }: { ask: boolean }) {
 
 // 저장된 목록에 없는 일정 알림을 지운다(예약 도중 앱이 꺼져 남은 것 등). 서버 푸시는 예약 알림이 아니라 영향이 없다.
 // 지운 일정(liveEventIds에 없는 일정)은 다시 울릴 알림과 이미 알림창에 뜬 알림도 함께 지운다(12-19 사용자 결정). null이면 이 정리는 건너뛴다.
-// 날짜·시간을 바꾼 일정의 다시 알림도 지운다(바꾸기 전 시간으로 울리지 않게).
+// 날짜·시간을 바꾼 일정의 다시 알림도 지운다(바꾸기 전 시간으로 울리지 않게). 알림을 끄면(remindersEnabled false) 다시 알림도 모두 지운다.
 export async function cancelCalendarNotificationsExcept(keepIds: string[], liveEvents: CalendarEvent[] | null, remindersEnabled = true) {
   if (IS_EXPO_GO) return;
   const Notifications = await import('expo-notifications');
@@ -124,7 +125,7 @@ export async function cancelCalendarNotificationsExcept(keepIds: string[], liveE
   ]);
   await Promise.all([
     ...scheduled
-      .filter((item) => item.content.data?.calendarEventId && (item.content.data?.snoozed ? isDeleted(item.content.data) || isSnoozeOutdated(item.content.data, liveById) : !keep.has(item.identifier) && !isStillWanted(item.content.data)))
+      .filter((item) => item.content.data?.calendarEventId && (item.content.data?.snoozed ? !remindersEnabled || isDeleted(item.content.data) || isSnoozeOutdated(item.content.data, liveById) : !keep.has(item.identifier) && !isStillWanted(item.content.data)))
       .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
     ...presented
       .filter((item) => isDeleted(item.request.content.data))
@@ -220,7 +221,7 @@ function rainProbabilityText(risk?: CalendarNotificationRisk) {
 
 function rainForecastText(risk?: CalendarNotificationRisk) {
   const probability = rainProbabilityText(risk);
-  const range = risk?.rainTimeRange ?? '';
+  const range = clockText(risk?.rainTimeRange ?? '');
   if (range && probability) return `${range} ${probability}예요`;
   if (range) return `${range} 비가 올 수 있어요`;
   if (probability) return `${probability}예요`;
@@ -233,7 +234,7 @@ function weatherTip(risk?: CalendarNotificationRisk, whoDust = false) {
   if (topRisk === 'coldSnow') return isSnowExpectedForNotification(risk) ? COPY.snow : COPY.cold;
   if (topRisk === 'thunder') return COPY.thunder;
   if (topRisk === 'rain') return `${rainForecastText(risk)}. ${COPY.rain}`;
-  if (topRisk === 'wind') return `${risk?.windTimeRange ? `${risk.windTimeRange} ` : ''}${COPY.wind}`;
+  if (topRisk === 'wind') return `${risk?.windTimeRange ? `${clockText(risk.windTimeRange)} ` : ''}${COPY.wind}`;
   if (topRisk === 'heat') return COPY.heat;
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
   return pm10 !== null && pm10 > badAirAbove('pm10', whoDust) ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.` : '';
@@ -254,19 +255,10 @@ function eventStartDate(event: CalendarEvent) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// '14:00' → '오후 2:00'. 삼성·구글 캘린더 알림처럼 본문 첫 줄에 쓴다.
-function clockLabel(time: string) {
-  const [hour, minute] = time.split(':').map(Number);
-  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
-}
-
 // 본문 첫 줄. 예: '오후 2:00~4:00'. 끝이 다른 날이면 시작만.
 function eventTimeLine(event: CalendarEvent) {
   const sameDayEnd = event.endTime && (!event.endDate || event.endDate === event.date) ? event.endTime : null;
-  const start = clockLabel(event.time);
-  const endLabel = sameDayEnd ? clockLabel(sameDayEnd) : '';
-  const end = endLabel ? `~${endLabel.slice(0, 2) === start.slice(0, 2) ? endLabel.slice(3) : endLabel}` : '';
-  return `${start}${end}`;
+  return clockText(sameDayEnd ? `${event.time}~${sameDayEnd}` : event.time);
 }
 
 async function scheduleLocalNotification({ body, date, event, title }: {
@@ -276,7 +268,8 @@ async function scheduleLocalNotification({ body, date, event, title }: {
   title: string;
 }) {
   if (date.getTime() <= Date.now()) return null;
-  const hasPermission = await ensureNotificationPermission();
+  // 예약은 예보가 올 때마다 다시 돌아서 여기서 권한을 물으면 거절하자마자 또 묻게 된다. 묻는 건 일정을 저장할 때(askAfterSave) 한다.
+  const hasPermission = await ensureNotificationPermission(false);
   if (!hasPermission) throw new Error('알림 권한이 꺼져 있어요.\n휴대폰 설정에서 알림을 켜 주세요.');
   const Notifications = await import('expo-notifications');
   return Notifications.scheduleNotificationAsync({

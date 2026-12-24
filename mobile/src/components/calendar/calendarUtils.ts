@@ -1,6 +1,7 @@
 import type { CalendarEvent } from '../../types/calendar';
 import type { CalendarDailyWeather } from './calendarWeatherRisk';
 
+export const MAX_EVENT_TITLE_LENGTH = 50;
 export const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 export const minuteOptions = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, '0'));
 
@@ -256,4 +257,11 @@ export function eventPrecipitationText(weather: CalendarDailyWeather | undefined
   const overlap = weather.hours.filter((hour) => hour * 60 < endMinutes && (hour + 1) * 60 > startMinutes);
   if (overlap.length) return `일정 시간에 ${word} 예보 · ${Math.min(...overlap)}~${Math.max(...overlap) + 1}시`;
   return `일정 시간엔 ${word} 없어요 · ${weather.time}에 ${word}`;
+}
+
+// 문구 속 시각을 알림용으로: '14:00~16:00' → '오후 2:00~4:00', '11:00~13:00' → '오전 11:00~오후 1:00'.
+export function clockText(text: string) {
+  return text
+    .replace(/(\d{1,2}):(\d{2})/g, (_, hour, minute) => `${Number(hour) < 12 ? '오전' : '오후'} ${Number(hour) % 12 || 12}:${minute}`)
+    .replace(/(오전|오후)( \d+:\d+~)\1 /g, '$1$2');
 }

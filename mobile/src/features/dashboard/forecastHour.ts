@@ -1,7 +1,7 @@
 import type { WeatherHourlyItem } from '../../types/weather';
 import { toNumber } from '../../utils/format';
 import { getWeatherVisualKind } from '../../utils/weather';
-import { rainOutlookText } from './homeMetricPresenter';
+import { isWetHour, rainOutlookText } from './homeMetricPresenter';
 
 // 서버 시간별 날씨를 시간별 예보 줄의 한 칸으로 바꿈(홈 배너·전국 지도 창이 같이 씀).
 export function forecastHour(item: WeatherHourlyItem, index: number, todayDateLabel: string, now: Date) {
@@ -9,16 +9,16 @@ export function forecastHour(item: WeatherHourlyItem, index: number, todayDateLa
   const hour = item.hour?.slice(0, 5) || item.measuredAt?.slice(11, 16) || '--:--';
   const isCurrent = date === todayDateLabel && Number(hour.slice(0, 2)) === now.getHours();
   const rainProbability = toNumber(item.rain_probability);
-  const visualKind = getWeatherVisualKind(item.label);
+  const rainMm = toNumber(item.rain_mm);
   return {
     date,
     hour,
     isCurrent,
     // 비·눈이 예보됐거나 강수확률 60% 이상인 시간은 파란색으로 강조합니다.
-    isRainy: visualKind === 'rain' || visualKind === 'snow' || (rainProbability ?? 0) >= 60 || (toNumber(item.rain_mm) ?? 0) > 0,
+    isRainy: isWetHour({ label: item.label, rainMm, rainProbability }),
     key: `${date || item.measuredAt || 'hour'}-${item.hour || index}`,
     label: item.label || '날씨 확인 중',
-    rainMm: toNumber(item.rain_mm),
+    rainMm,
     rainProbability,
     temperature: toNumber(item.temperature),
     windSpeed: item.wind_speed,

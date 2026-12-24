@@ -80,10 +80,13 @@ test('rainOutlookText says when rain or snow starts or stops within the next 24 
   // 비 예보는 없어도 확률이 30%를 넘으면(옷차림이 우산을 권하는 기준) 소식이 없다고 하지 않는다.
   const chance = (percent) => hours().map((item) => ({ ...item, rainProbability: item.hour === '18:00' ? percent : 0 }));
   assert.equal(rainOutlookText(chance(30), now), '저녁 6시 비 올 확률 30%예요');
-  // 확률이 높아도 그림이 구름인 시간은 비로 치지 않는다: 시간별 예보 그림과 문구가 같게
-  assert.equal(rainOutlookText(chance(60), now), '저녁 6시 비 올 확률 60%예요');
+  // 확률 60%부터는 그림이 구름이어도 온다고 말한다: 시간별 예보의 '18시~19시 비'와 같게
+  assert.equal(rainOutlookText(chance(59), now), '저녁 6시 비 올 확률 59%예요');
+  assert.equal(rainOutlookText(chance(60), now), '저녁 6시쯤부터 비가 와요');
+  const snowLater = hours((hour) => hour === 20, '눈').map((item) => ({ ...item, rainProbability: item.hour === '19:00' ? 60 : 0 }));
+  assert.equal(rainOutlookText(snowLater, now), '저녁 7시쯤부터 눈이 와요');
   const cloudy60 = hours((hour) => hour >= 14 && hour < 16).map((item) => ({ ...item, rainProbability: 60 }));
-  assert.equal(rainOutlookText(cloudy60, now, { label: '비' }), '비는 오후 4시쯤 그쳐요');
+  assert.equal(rainOutlookText(cloudy60, now, { label: '비' }), '내일 오후 1시까지 비가 계속 와요');
   assert.equal(rainOutlookText(chance(20), now), '내일 오후 1시까지 비·눈 소식이 없어요');
 });
 

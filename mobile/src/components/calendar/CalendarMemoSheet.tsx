@@ -1,7 +1,7 @@
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { semanticColors } from '../../theme/semanticColors';
 import type { CalendarEvent } from '../../types/calendar';
 import { AppActionIcon } from '../shared/AppActionIcon';
+import { askConfirm } from '../shared/ConfirmSheet';
 import { useKeyboardHeight } from '../shared/BottomToast';
 import { WeatherIcon } from '../shared/WeatherIcon';
 import type { CalendarLocationForecast } from './calendarForecast';
@@ -43,8 +44,10 @@ export function errorMessage(error: unknown) {
     if (error.status === 429) return '오늘은 다 썼어요.\n내일 다시 써 주세요.';
     // 503: AI 설정이 없거나, 앱 전체가 함께 쓰는 AI 한도가 찬 경우.
     if (error.status === 503) return '지금 AI 사용량이 많아요.\n잠시 뒤 다시 하거나 직접 일정 등록을 써 주세요.';
+    return `일정으로 바꾸지 못했어요. ${COPY.retryLater}`;
   }
-  return `일정으로 바꾸지 못했어요. ${COPY.retryLater}`;
+  // 서버 응답 자체가 없으면 연결 문제로 본다(홈 오류 안내와 같게).
+  return '서버에 연결할 수 없어요.\n인터넷 연결을 확인해 주세요.';
 }
 
 function speechErrorMessage(code: string) {
@@ -188,9 +191,18 @@ export function CalendarMemoSheet({ calendarEvents, isOpen, onAdd, onClose, onEd
       ExpoSpeechRecognitionModule.stop();
       return;
     }
-    const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    const before = await ExpoSpeechRecognitionModule.getPermissionsAsync();
+    const permission = before.granted ? before : await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!permission.granted) {
       setMessage(speechErrorMessage('not-allowed'));
+      // OS가 권한 창을 더 안 띄워 줄 때만 휴대폰 설정으로 보낸다. 방금 권한 창에서 거절했으면 글로만 알린다.
+      if (!before.canAskAgain) {
+        Keyboard.dismiss();
+        askConfirm('마이크 권한이 꺼져 있어요', '휴대폰 설정의 권한에서 마이크를 켜 주세요.', [
+          { style: 'cancel', text: '나중에' },
+          { description: '휴대폰 설정 화면이 열려요', onPress: () => void Linking.openSettings(), text: '마이크 켜기' },
+        ]);
+      }
       return;
     }
     Keyboard.dismiss();

@@ -115,11 +115,11 @@ function todayDustPoints(items: HourlyDustItem[], todayDateLabel: string, key: '
 }
 
 // 비 소식 한 줄(배너 강수량 칸): 지금 비·눈이 오면 언제 그치는지, 아니면 언제부터 오는지 앞으로 24시간 안에서 찾는다.
-// 앞으로는 시간별 예보 칸의 그림(날씨 이름)과 강수량을 따른다. 확률만 높은 시간은 구름 그림이라 비로 치지 않는다. 남은 예보가 세 시간도 안 되면 말하지 않는다(어제와 비교로 돌아감).
+// 날씨 이름·강수량이 비·눈이거나 강수확률이 60% 이상이면 온다고 본다(시간별 예보의 '22시~내일 10시 비'와 같은 기준, 12-24 사용자 결정). 남은 예보가 세 시간도 안 되면 말하지 않는다(어제와 비교로 돌아감).
 type OutlookHour = { date: string; hour: string; label?: string; rainMm?: number; rainProbability?: number };
-function isWetHour({ label, rainMm }: OutlookHour) {
+export function isWetHour({ label, rainMm, rainProbability }: Pick<OutlookHour, 'label' | 'rainMm' | 'rainProbability'>) {
   const kind = getWeatherVisualKind(label);
-  return kind === 'rain' || kind === 'snow' || (rainMm ?? 0) > 0;
+  return kind === 'rain' || kind === 'snow' || (rainMm ?? 0) > 0 || (rainProbability ?? 0) >= 60;
 }
 export function rainOutlookText(items: OutlookHour[], now: Date, current?: { label?: string; rainMm?: number }) {
   const start = new Date(now);
@@ -150,8 +150,13 @@ export function rainOutlookText(items: OutlookHour[], now: Date, current?: { lab
     const stop = ahead.find((item) => !isWetHour(item));
     return stop ? `${topic} ${when(stop)}쯤 그쳐요` : `${when(ahead[ahead.length - 1])}까지 ${subject} 계속 와요`;
   }
-  const first = ahead.find(isWetHour);
-  if (first) return `${when(first)}쯤부터 ${words(first.label)[1]} 와요`;
+  const first = ahead.findIndex(isWetHour);
+  if (first >= 0) {
+    // 첫 칸이 확률만 높은 '흐림'이면 비인지 눈인지는 이어지는 비·눈 칸에서 본다.
+    const dry = ahead.findIndex((item, index) => index > first && !isWetHour(item));
+    const named = ahead.slice(first, dry < 0 ? undefined : dry).find(({ label }) => ['rain', 'snow'].includes(getWeatherVisualKind(label)));
+    return `${when(ahead[first])}쯤부터 ${words(named?.label)[1]} 와요`;
+  }
   // 옷차림은 확률 30%부터 우산을 권한다(서버 rule_engine). '소식이 없어요'라고 하면 서로 어긋나 보여 확률을 말한다.
   const likely = ahead.reduce((best, item) => ((item.rainProbability ?? 0) > (best.rainProbability ?? 0) ? item : best));
   if ((likely.rainProbability ?? 0) >= 30) return `${when(likely)} 비 올 확률 ${likely.rainProbability}%예요`;

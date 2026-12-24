@@ -18,7 +18,7 @@ import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { askConfirm } from '../shared/ConfirmSheet';
 import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
-import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel, weekdaysAfterMove, eventPrecipitationText } from './calendarUtils';
+import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, MAX_EVENT_TITLE_LENGTH, parseDateParts, shortDayLabel, weekdaysAfterMove, eventPrecipitationText } from './calendarUtils';
 import { dailyPrecipitationIndicator, type CalendarDailyWeather } from './calendarWeatherRisk';
 import type { CalendarLocationCandidate } from './calendarLocation';
 import type { CalendarRepeatMode } from './calendarRepeat';
@@ -452,6 +452,8 @@ export function CalendarEventEditor({
             <View style={styles.calendarSheetTitleRow}>
               <View style={[styles.calendarColorDot, { backgroundColor: accentTone }]} />
               <TextInput
+                // 이미 더 긴 제목은 열었다고 잘리지 않게 지금 길이까지 둔다.
+                maxLength={Math.max(MAX_EVENT_TITLE_LENGTH, title.length)}
                 multiline
                 onChangeText={onChangeTitle}
                 placeholder="일정을 입력해 주세요."

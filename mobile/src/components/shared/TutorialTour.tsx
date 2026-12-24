@@ -96,7 +96,7 @@ function Bubble({ children, frame, rect, visible }: { children: ReactNode; frame
   );
 }
 
-// 첫 실행 때 홈 위 가운데에 뜨는 안내 배너. 카드는 지금 날씨 장면 구름 위에 앉은 토두(소품은 홈과 같은 지금 날씨 소품), 아래 '사용법 보기'는 사용법 페이지, '일정 넣기'는 바로 일정 입력 창.
+// 첫 실행 때 홈 위 가운데에 뜨는 안내 배너. 카드는 지금 날씨 장면 구름 위에 앉은 토두(소품은 홈과 같은 지금 날씨 소품), 아래 '사용법 보기'는 사용법 페이지, '일정 추가'는 바로 일정 입력 창.
 // 카드 밑 '다시 보지 않기'는 다시 안 띄우고, '닫기'는 이번만 닫아 다음 실행 때 또 뜬다. 위치 권한은 처음 실행할 때 사용법 말고 다른 하나를 누른 뒤에 묻는다.
 export function WelcomeBanner({ busy, motion, onAdd, onClose, onGuide, onNeverShow, scene }: {
   busy: boolean; motion: HomeWeatherMotionKind; onAdd: () => void; onClose: () => void; onGuide: () => void; onNeverShow: () => void; scene: WeatherScene;
@@ -122,7 +122,7 @@ export function WelcomeBanner({ busy, motion, onAdd, onClose, onGuide, onNeverSh
                 </Pressable>
                 <View style={styles.bannerDivider} />
                 <Pressable accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
-                  <Text style={styles.bannerActionText}>일정 넣기</Text><DoodleIcon color={bauhausColors.white} name="chevron-forward" size={20} />
+                  <Text style={styles.bannerActionText}>일정 추가</Text><DoodleIcon color={bauhausColors.white} name="chevron-forward" size={20} />
                 </Pressable>
               </>
             )}

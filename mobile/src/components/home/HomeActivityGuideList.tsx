@@ -28,7 +28,7 @@ const showSource = () => askConfirm('가 볼 만한 곳', '한국관광공사 �
 // 끝난 일정의 캡슐. 남은 일정은 캘린더와 같은 종류 색(날씨는 안의 그림이 말해 줌)
 const DONE_COLOR = '#E9EBEF';
 
-// 홈 '일정 가이드' 탭: 나쁜 날씨 한 줄(있을 때만) → 기상·수면과 그 사이 일정마다 캡슐 하나(누르면 캘린더의 오늘 창에서 고치기·지우기), 일정이 없으면 점선 캡슐 '일정 넣기' → 추천 일정.
+// 홈 '일정 가이드' 탭: 나쁜 날씨 한 줄(있을 때만) → 기상·수면과 그 사이 일정마다 캡슐 하나(누르면 캘린더의 오늘 창에서 고치기·지우기), 일정이 없으면 점선 캡슐 '일정 추가' → 추천 일정.
 // 산책하기 좋은 시간도 추천 장소도 일정도 없으면 오늘 날씨 안내.
 
 export function HomeActivityGuideList({
@@ -47,6 +47,7 @@ export function HomeActivityGuideList({
   onOpenCalendar,
   placeTime,
   rainNote,
+  suggestWalk,
   todayCalendarEvents,
   todayDateLabel,
   tomorrow,
@@ -75,6 +76,8 @@ export function HomeActivityGuideList({
   placeTime: string;
   // 지금 비가 오면 '비는 아침 8시쯤 그쳐요'. 있으면 추천은 실내만(guideThemes)
   rainNote?: string;
+  // 아직 넣은 일정이 하나도 없으면 산책하기 좋은 시간을 하루 틀에 보여 줌
+  suggestWalk?: boolean;
   todayCalendarEvents: CalendarEvent[];
   todayDateLabel: string;
   // 자정을 넘긴 수면 시각의 날씨
@@ -199,7 +202,7 @@ export function HomeActivityGuideList({
   return (
     <View style={[styles.dayFlow, hidden && styles.homeSectionHidden]}>
       {!!headNote && <Text style={styles.dayGuideNote}>{headNote}</Text>}
-      <DayFrame events={mine.map((row) => ({ ...row.hours, id: row.event.id, node: eventRow(row) }))} onAdd={onAddToday ?? onOpenCalendar} today={{ date: todayDateLabel, hours: dayHours }} tomorrow={tomorrow} whoDust={whoDust} />
+      <DayFrame events={mine.map((row) => ({ ...row.hours, id: row.event.id, node: eventRow(row) }))} onAdd={onAddToday ?? onOpenCalendar} walk={suggestWalk ? bestOutingWindow : null} today={{ date: todayDateLabel, hours: dayHours }} tomorrow={tomorrow} whoDust={whoDust} />
       {!hasEvents && !places && !bestOutingWindow && defaultActivityGuides.map((guide) => (
         <View accessibilityLabel={`${guide.title}. ${guide.detail}`} accessible key={guide.key} style={styles.dayGuideDefault}>
           <View style={styles.dayFlowTitleRow}>

@@ -31,6 +31,9 @@ export function worstDust(hours: OutingHour[], { end, start }: { end: number; st
   return values.length > 0 ? Math.max(...values) : undefined;
 }
 
+// 산책 추천 이름: '아침 산책 추천'. 시작 시각으로 부름
+export const walkTitle = (startHour: number) => `${startHour < 11 ? '아침' : startHour < 17 ? '낮' : startHour < 20 ? '저녁' : '밤'} 산책 추천`;
+
 // 캡슐 높이: 한 시간 52, 두 시간 86. 아주 짧거나 긴 일정은 읽기 좋은 범위에서 멈춤
 export const capsuleHeight = ({ end, start }: { end: number; start: number }) => Math.round(Math.min(120, Math.max(50, 18 + (end - start) * 34)));
 

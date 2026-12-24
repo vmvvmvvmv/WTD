@@ -356,6 +356,7 @@ export function HomePanel({
           onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, openSlot(place.info, walkFrom ? { date: todayDateLabel, time: walkFrom } : nextWholeHourDateTime(todayDateLabel)), !place.indoor, makeCalendarId(), outfitFallbackLocation)) : undefined}
           onOpenCalendar={onOpenCalendar}
           todayCalendarEvents={todayCalendarEvents}
+          suggestWalk={!!calendarEvents && calendarEvents.length === 0}
         />
 
 

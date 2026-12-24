@@ -43,9 +43,10 @@ export const WIDGET_LOOKS_STORAGE_KEY = 'dust.widget-looks';
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   enabled: true,
   calendarReminders: true,
-  weatherMorningAlerts: true,
-  dustSpikeAlerts: true,
-  weatherWarningAlerts: true,
+  // 서버가 보내는 알림 셋은 사용자가 직접 켤 때만(NotificationChoiceSheet·설정). 켜면 알림용 주소·지역·일정 시간이 서버에 저장된다.
+  weatherMorningAlerts: false,
+  dustSpikeAlerts: false,
+  weatherWarningAlerts: false,
   statusBarWeather: false,
   // TODO: Favorites-included notifications are marked for possible removal.
   includeFavorites: true,

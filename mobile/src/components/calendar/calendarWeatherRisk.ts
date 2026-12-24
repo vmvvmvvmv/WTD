@@ -11,7 +11,7 @@ import { closestToNoon } from '../../utils/weather';
 export type CalendarWeatherRiskIndicator = {
   icon: keyof typeof Ionicons.glyphMap;
   imageKind?: WeatherIconKind;
-  key: 'thunder' | 'snowCold' | 'heat' | 'rain' | 'wind' | 'caution';
+  key: 'thunder' | 'snow' | 'cold' | 'heat' | 'rain' | 'wind' | 'caution';
   label: string;
   priority: number;
   tone: string;
@@ -37,12 +37,9 @@ function hasRain(risk?: CalendarRiskResult) {
     || (typeof risk?.rainMm === 'number' && risk.rainMm > 0);
 }
 
-function hasSnowOrCold(risk?: CalendarRiskResult) {
+function hasSnow(risk?: CalendarRiskResult) {
   const label = risk?.weatherLabel ?? '';
-  return label.includes('\uB208')
-    || label.toLowerCase().includes('snow')
-    || (typeof risk?.temperatureMin === 'number' && risk.temperatureMin <= 0)
-    || (typeof risk?.temperatureMin !== 'number' && typeof risk?.temperature === 'number' && risk.temperature <= 0);
+  return label.includes('눈') || label.toLowerCase().includes('snow');
 }
 
 function hasWind(risk?: CalendarRiskResult) {
@@ -56,13 +53,24 @@ function hasHeat(risk?: CalendarRiskResult) {
 
 export function weatherRiskIndicators(risk?: CalendarRiskResult): CalendarWeatherRiskIndicator[] {
   const indicators: CalendarWeatherRiskIndicator[] = [];
-  if (hasSnowOrCold(risk)) {
+  if (hasSnow(risk)) {
     indicators.push({
       icon: 'snow-outline',
       imageKind: 'snow',
-      key: 'snowCold',
-      label: '\uB208\u00B7\uC800\uC628 \uC8FC\uC758',
+      key: 'snow',
+      label: '눈 예상',
       priority: 50,
+      tone: semanticColors.weather.danger.tone,
+    });
+  }
+  // 눈과 따로 둔다. 묶으면 맑고 춥기만 한 날에도 눈 그림이 붙는다.
+  const lowTemperature = risk?.temperatureMin ?? risk?.temperature;
+  if (typeof lowTemperature === 'number' && lowTemperature <= 0) {
+    indicators.push({
+      icon: 'thermometer-outline',
+      key: 'cold',
+      label: `저온 주의 ${Math.round(lowTemperature)}°C`,
+      priority: 35,
       tone: semanticColors.weather.danger.tone,
     });
   }
@@ -200,7 +208,7 @@ export function dailyPrecipitationIndicator(weather?: CalendarDailyWeather): Cal
     return { icon: 'thunderstorm-outline', imageKind: 'thunder', key: 'thunder', label: `${when}천둥·번개 예상`, priority: 40, tone: semanticColors.weather.danger.tone };
   }
   if (weather.kind === 'snow') {
-    return { icon: 'snow-outline', imageKind: 'snow', key: 'snowCold', label: `${when}눈 예상`, priority: 50, tone: semanticColors.weather.danger.tone };
+    return { icon: 'snow-outline', imageKind: 'snow', key: 'snow', label: `${when}눈 예상`, priority: 50, tone: semanticColors.weather.danger.tone };
   }
   return { icon: 'rainy-outline', imageKind: 'rain', key: 'rain', label: `${when}비 예상`, priority: 30, tone: semanticColors.weather.normal.tone };
 }

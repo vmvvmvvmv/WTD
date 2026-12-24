@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
@@ -21,7 +21,8 @@ import { WidgetSettingsScreen } from '../components/settings/WidgetSettingsScree
 import { refreshStatusBarWeather, refreshWidget } from '../widget/refreshWidget';
 import { setWidgetPreviewScene } from '../widget/widgetPreviewScene';
 import { BottomToast } from '../components/shared/BottomToast';
-import { ConfirmHost } from '../components/shared/ConfirmSheet';
+import { askConfirm, ConfirmHost } from '../components/shared/ConfirmSheet';
+import { NotificationChoiceSheet } from '../components/shared/NotificationChoiceSheet';
 import { LocationGate } from '../components/shared/LocationGate';
 import { tutorialTarget, UsageGuide, WelcomeBanner } from '../components/shared/TutorialTour';
 import { ScreenTransition, WeatherBackdrop } from '../components/shared/ScreenChrome';
@@ -74,6 +75,8 @@ const noteTouch = (event: GestureResponderEvent) => emitTodu({ kind: 'touch', x:
 export function AppContent() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [draftFromTab, setDraftFromTab] = useState<TabKey>('home');
+  // 설정을 연 탭(홈·일정 추천). 설정에서 뒤로 가면 여기로 돌아간다.
+  const [settingsFromTab, setSettingsFromTab] = useState<TabKey>('home');
   // 홈 '오늘 일정' 카드의 추가 버튼으로 캘린더를 열면, 오늘 창과 일정 추가 메뉴를 펼친 채로 엽니다.
   // 캘린더 탭에서 일정 입력 창을 열 날짜(홈 '오늘 일정 추가'·날씨 줄의 날짜, 달력 위젯 +).
   const [calendarAddDate, setCalendarAddDate] = useState<string | null>(null);
@@ -97,7 +100,7 @@ export function AppContent() {
   const {
     calendarTipSeen, closeTutorialForNow, dismissCalendarTip, finishTutorialWithHint, firstEventPending, hydrate: hydrateTutorial,
     onEditorClosed, onEventSaved, setTutorialMode, startFirstEvent, tutorialMode,
-  } = useAppTutorial({ askNotificationPermission: () => askNotificationPermission(), notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
+  } = useAppTutorial({ askNotifications: () => askNotificationChoice(), notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
     openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())),
     openCalendarDate: setCalendarOpenDate,
@@ -177,9 +180,10 @@ export function AppContent() {
   const themedStatusArea = <View style={{ backgroundColor: topThemeColor, height: safeAreaInsets.top }} />;
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
   const {
-    askPermission: askNotificationPermission,
+    askChoice: askNotificationChoice,
+    choiceSheet: notificationChoiceSheet,
     permissionAllowed: notificationsAllowed,
-    warnIfBlocked: warnIfNotificationsBlocked,
+    askAfterSave: askNotificationsAfterSave,
     settings: notificationSettings,
     hydrate: hydrateNotificationSettings,
     isSaving: isSavingNotificationSettings,
@@ -305,12 +309,28 @@ export function AppContent() {
   // 현재 GPS 좌표와 가장 가까운 측정소를 찾아 앱의 기준 지역으로 설정합니다.
   // GPS 좌표는 기기 안에서 측정소를 고르는 데만 쓰고 서버로 보내지 않습니다. 날씨는 지역이 바뀌면 측정소 좌표로 불러옵니다.
   // fresh: 홈 지역 검색의 현재 위치 버튼처럼 직접 누른 경우. 그새 움직였으면 새 위치의 지역으로 바뀐다.
-  const applyNearestGpsRegion = async (fresh = false, onGranted?: () => void) => {
+  const applyNearestGpsRegion = async (fresh = false, onGranted?: () => void, onBlocked?: () => void) => {
     const changes = regionChanges.current;
-    const region = await locateNearestRegion({ ensureMapStations, fresh, onGranted });
+    const region = await locateNearestRegion({ ensureMapStations, fresh, onBlocked, onGranted });
     // 위치를 찾는 사이 다른 지역을 골랐으면 늦게 온 위치로 덮어쓰지 않는다.
     if (region && changes === regionChanges.current) applyRegion(region, `${region.city} ${regionName(region)} 기준으로 바꿨어요.`);
   };
+  // 현재 위치 버튼. 권한이 막혀 있으면 휴대폰 설정으로 보내고, 켜고 돌아오면 바로 현재 위치를 찾는다.
+  const pressCurrentLocation = (fresh: boolean) => applyNearestGpsRegion(fresh, undefined, () => askConfirm('위치 권한이 꺼져 있어요', '휴대폰 설정의 권한에서 위치를 켜 주세요.', [
+    { style: 'cancel', text: '나중에' },
+    {
+      description: '휴대폰 설정 화면이 열려요',
+      onPress: () => {
+        const subscription = AppState.addEventListener('change', (state) => {
+          if (state !== 'active') return;
+          subscription.remove();
+          void applyNearestGpsRegion(true);
+        });
+        void Linking.openSettings();
+      },
+      text: '위치 켜기',
+    },
+  ], 'location'));
   // 시작 화면의 버튼: 첫 실행이면 미뤄 둔 위치 확인을 먼저 끝내고(권한 창이 다음 화면과 겹치지 않게) 다음으로 넘어간다.
   // 권한을 받은 뒤 5초까지만 기다리고, 위치를 그 뒤에 찾으면 그때 지역을 바꾼다.
   const afterDeferredLocation = async (next: () => void) => {
@@ -496,12 +516,28 @@ export function AppContent() {
     return () => subscription.remove();
   }, [activeTab, showFavoritePicker, showHomeRegionSearch]);
 
+  // Android 뒤로가기: 일정 추천에서 연 설정은 일정 추천으로(그 밖엔 useAppNavigationEvents가 홈으로 보냄).
+  useEffect(() => {
+    if (activeTab !== 'account' || settingsFromTab !== 'recommend') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      Keyboard.dismiss();
+      setActiveTab('recommend');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [activeTab, settingsFromTab]);
+
   function switchTab(nextTab: TabKey) {
     if (nextTab === activeTab) return;
     Keyboard.dismiss();
     // 홈에서 캘린더·설정으로 가면 돌아왔을 때 홈을 처음 상태로(큰 지도는 홈 안의 화면이라 유지)
     if (nextTab !== 'home' && nextTab !== 'map') resetHomeSection();
     setActiveTab(nextTab);
+  }
+
+  function openSettings() {
+    setSettingsFromTab(activeTab);
+    switchTab('account');
   }
 
   // 홈 추천 장소·일정 추천에서 '넣기': 채워진 입력 창을 연다. 저장하지 않고 닫으면 누른 탭으로 돌아온다.
@@ -539,6 +575,7 @@ export function AppContent() {
     <>
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
       <ConfirmHost />
+      {notificationChoiceSheet && <NotificationChoiceSheet {...notificationChoiceSheet} />}
       {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
       <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
       {tutorialMode === 'start' && (
@@ -639,12 +676,12 @@ export function AppContent() {
               currentPm10={currentPm10}
               hourlyItems={hourlyItems}
               mapPickerUrl={calendarMapPickerUrl}
-              onAddEvent={(event) => { addCalendarEvent(event); void warnIfNotificationsBlocked([event]); }}
-              onAddEvents={(events) => { addCalendarEvents(events); void warnIfNotificationsBlocked(events); }}
+              onAddEvent={(event) => { addCalendarEvent(event); void askNotificationsAfterSave([event]); }}
+              onAddEvents={(events) => { addCalendarEvents(events); void askNotificationsAfterSave(events); }}
               onRemoveEvent={removeCalendarEvent}
               onRemoveFollowingEvents={removeFollowingCalendarEvents}
-              onUpdateEvent={(event) => { updateCalendarEvent(event); void warnIfNotificationsBlocked([event]); }}
-              onUpdateEventSeries={(event) => { updateCalendarEventSeries(event); void warnIfNotificationsBlocked([event]); }}
+              onUpdateEvent={(event) => { updateCalendarEvent(event); void askNotificationsAfterSave([event]); }}
+              onUpdateEventSeries={(event) => { updateCalendarEventSeries(event); void askNotificationsAfterSave([event]); }}
               themeColor={topThemeColor}
               sensitiveMode={outfitSettings.sensitiveMode}
               whoDust={outfitSettings.whoDustStandard}
@@ -698,7 +735,7 @@ export function AppContent() {
               isSearchOpen={showHomeRegionSearch}
               onApplyRegion={applyRegion}
               onOpenSearch={openHomeRegionSearch}
-              onOpenSettings={() => switchTab('account')}
+              onOpenSettings={openSettings}
               onRemoveFavorite={removeFavoriteRegion}
               onRetry={() => void loadDashboard(true)}
               onToggleFavoritePicker={toggleFavoritePicker}
@@ -718,7 +755,7 @@ export function AppContent() {
                 isSearching={homeRegionSearch.isSearching}
                 keywords={homeRegionSearch.keywords}
                 locationMessage={locationMessage}
-                onUseCurrentLocation={() => applyNearestGpsRegion(true)}
+                onUseCurrentLocation={() => pressCurrentLocation(true)}
                 onChangeText={setHomeRegionSearchText}
                 onSelectResult={selectHomeRegionSuggestion}
                 onToggleFavorite={toggleStationFavorite}
@@ -732,14 +769,19 @@ export function AppContent() {
         ) : (
           <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }]}>
             <View style={styles.tabPageTitleRow}>
-              {/* 설정은 홈 톱니바퀴로 들어오는 화면이라 홈으로 돌아가기 */}
+              {/* 설정은 톱니바퀴를 누른 화면(홈·일정 추천)으로 돌아가기 */}
               {activeTab === 'account' && (
-                <Pressable accessibilityLabel="홈으로 돌아가기" accessibilityRole="button" hitSlop={10} onPress={() => switchTab('home')} style={({ pressed }) => pressed && styles.pressedFeedback}>
+                <Pressable accessibilityLabel={settingsFromTab === 'recommend' ? '일정 추천으로 돌아가기' : '홈으로 돌아가기'} accessibilityRole="button" hitSlop={10} onPress={() => switchTab(settingsFromTab)} style={({ pressed }) => pressed && styles.pressedFeedback}>
                   <DoodleIcon color={topInk.main} name="chevron-back" noSpark size={24} />
                 </Pressable>
               )}
               <Text style={[styles.tabPageTitle, { color: topInk.main }]}>{activeTab === 'recommend' ? '일정 추천' : '설정'}</Text>
             </View>
+            {activeTab === 'recommend' && (
+              <Pressable accessibilityLabel="설정 열기" accessibilityRole="button" hitSlop={8} onPress={openSettings} style={({ pressed }) => [styles.homeSettingsButton, pressed && styles.pressedFeedback]}>
+                <DoodleIcon color={topInk.main} name="settings" noSpark size={23} />
+              </Pressable>
+            )}
           </View>
         )}
         {activeTab === 'home' && (
@@ -828,7 +870,7 @@ export function AppContent() {
             }}
             onUpdateOutfitSetting={updateOutfitSetting}
             onOpenTutorial={() => setTutorialMode('guide')}
-            onUseCurrentLocation={() => applyNearestGpsRegion()}
+            onUseCurrentLocation={() => pressCurrentLocation(false)}
             selectedRegion={selectedRegion}
           />
         )}

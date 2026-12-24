@@ -59,9 +59,11 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
   // silent: 앱을 열 때 조용히 갱신한다. 권한을 묻지 않고, 화면 문구·로딩 표시도 바꾸지 않는다.
   // fresh: 사용자가 직접 현재 위치를 눌렀을 때. 10분 안의 마지막 위치를 재쓰지 않고 지금 위치를 새로 읽는다.
   // onGranted: 위치 권한이 있는 게 확인된 때(권한 창에 답한 시간을 빼고 기다린 시간을 잴 때 씀).
-  const locateNearestRegion = async ({ ensureMapStations, fresh = false, onGranted, silent = false }: {
+  // onBlocked: OS가 권한 창을 더 안 띄워 줘서 휴대폰 설정에서만 켤 수 있을 때. 방금 권한 창에서 거절한 때는 부르지 않는다.
+  const locateNearestRegion = async ({ ensureMapStations, fresh = false, onBlocked, onGranted, silent = false }: {
     ensureMapStations: () => Promise<StationDustItem[]>;
     fresh?: boolean;
+    onBlocked?: () => void;
     onGranted?: () => void;
     silent?: boolean;
   }): Promise<RegionState | null> => {
@@ -73,14 +75,15 @@ export function useRegions(hasLoadedStore: boolean, notify: (message: string) =>
       if (silent && !currentPermission.granted) return null;
       const permission = currentPermission.granted ? currentPermission : await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
-        setLocationMessage('위치 권한이 없어서 기본 지역으로 보여 드려요.\n설정에서 위치 권한을 켜 주세요.');
+        setLocationMessage('위치 권한이 꺼져 있어요.\n휴대폰 설정에서 켜 주세요.');
+        if (!currentPermission.canAskAgain) onBlocked?.();
         return null;
       }
       onGranted?.();
 
       setLocationMessage('현재 위치를 찾고 있어요.');
       if (!(await Location.hasServicesEnabledAsync())) {
-        setLocationMessage('위치 서비스가 꺼져 있어서 기본 지역으로 보여 드려요.\n휴대폰 위치를 켜 주세요.');
+        setLocationMessage('위치 서비스가 꺼져 있어요.\n휴대폰 위치를 켜 주세요.');
         return null;
       }
 

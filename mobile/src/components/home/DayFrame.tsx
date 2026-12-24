@@ -2,27 +2,30 @@ import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { dustGradeLabel, type OutingHour } from '../../features/dashboard/bestOutingWindow';
-import { dayOrder } from '../../features/dashboard/dayCapsules';
+import { type BestOutingWindow, bestOutingWindowText, dustGradeLabel, type OutingHour } from '../../features/dashboard/bestOutingWindow';
+import { dayOrder, walkTitle } from '../../features/dashboard/dayCapsules';
 import { loadDayFrame, saveDayFrame } from '../../storage/appStorage';
 import { DEFAULT_DAY_FRAME } from '../../storage/parseStoredValues';
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
 import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { getWeatherVisualKind } from '../../utils/weather';
+import { eventTone } from '../calendar/calendarUtils';
 import { TimeWheelPicker } from '../calendar/editor/TimeWheelPicker';
 import { WeatherIcon } from '../shared/WeatherIcon';
 import { nightIconKind } from './hourGraph';
 
 type Field = 'wake' | 'sleep';
-const TITLES: Record<Field, string> = { sleep: '잠자기', wake: '일어나기' };
+const TITLES: Record<Field, string> = { sleep: '취침', wake: '기상' };
 
-// 하루의 틀: 기상 → 내 일정(없으면 점선 캡슐 '일정 넣기') → 수면, 시간 순서대로. 기상·수면은 일정이 아니라 화면에만 보이고, 누르면 시각을 바꿈
-export function DayFrame({ events, onAdd, today, tomorrow, whoDust }: {
+// 하루의 틀: 기상 → 내 일정(없으면 점선 캡슐 '일정 추가', 캘린더에 일정이 하나도 없으면 그 위에 오늘 산책하기 좋은 시간을 흐리게) → 수면, 시간 순서대로. 기상·수면은 일정이 아니라 화면에만 보이고, 누르면 시각을 바꿈
+export function DayFrame({ events, onAdd, today, tomorrow, walk, whoDust }: {
   events: { end: number; id: string; node: ReactNode; start: number }[];
   onAdd?: () => void;
   today: { date: string; hours: OutingHour[] };
   tomorrow: { date: string; hours: OutingHour[] };
+  // 오늘 남은 시간 중 산책하기 좋은 때. 없으면 추천 줄도 없음
+  walk?: BestOutingWindow | null;
   whoDust?: boolean;
 }) {
   const insets = useSafeAreaInsets();
@@ -71,6 +74,9 @@ export function DayFrame({ events, onAdd, today, tomorrow, whoDust }: {
       </Pressable>
     );
   };
+  const hourText = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+  const walkTime = walk ? `${hourText(walk.startHour)}~${hourText(walk.endHour)}` : '';
+  const walkMeta = walk ? bestOutingWindowText(walk, whoDust).details : '';
   const link = (height: number, dashes = 1) => (
     <View style={[styles.dayCapsuleLink, { height }]}>{Array.from({ length: dashes }, (_, dash) => <View key={dash} style={styles.dayCapsuleDash} />)}</View>
   );
@@ -86,9 +92,22 @@ export function DayFrame({ events, onAdd, today, tomorrow, whoDust }: {
       {events.length === 0 && <>
       {row('wake')}
       {link(12)}
-      <Pressable accessibilityLabel="오늘 일정 넣기" accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.dayCapsuleRow, pressed && styles.pressedFeedback]}>
+      {walk && (
+        <>
+          <View accessibilityLabel={[walkTitle(walk.startHour), walkTime, walkMeta].filter(Boolean).join(', ')} accessible style={[styles.dayCapsuleRow, local.walk]}>
+            <View style={[styles.dayCapsule, local.walkCapsule]}><WeatherIcon kind={nightIconKind(getWeatherVisualKind(walk.weatherLabel), today.date, walk.startHour)} size={30} /></View>
+            <View style={styles.dayCapsuleBody}>
+              <Text style={styles.dayCapsuleTime}>{walkTime}</Text>
+              <Text style={styles.dayCapsuleTitle}>{walkTitle(walk.startHour)}</Text>
+              {!!walkMeta && <Text style={styles.dayCapsuleMeta}>{walkMeta}</Text>}
+            </View>
+          </View>
+          {link(12)}
+        </>
+      )}
+      <Pressable accessibilityLabel="오늘 일정 추가" accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.dayCapsuleRow, pressed && styles.pressedFeedback]}>
         <View style={[styles.dayCapsule, styles.dayCapsuleEmpty]}><Text style={[styles.dayCapsulePlus, { color: accentTone }]}>+</Text></View>
-        <View style={styles.dayCapsuleBody}><Text style={[styles.dayCapsuleTitle, { color: accentTone }]}>일정 넣기</Text></View>
+        <View style={styles.dayCapsuleBody}><Text style={[styles.dayCapsuleTitle, { color: accentTone }]}>일정 추가</Text></View>
       </Pressable>
       {link(12)}
       {row('sleep')}
@@ -120,6 +139,9 @@ const local = StyleSheet.create({
   backdrop: { backgroundColor: 'rgba(15, 20, 30, 0.45)', flex: 1 },
   cancel: { alignItems: 'center', justifyContent: 'center', minHeight: 52 },
   cancelText: { color: textColors.secondary, fontSize: 15, fontWeight: '600' },
+  // 진짜 일정과 헷갈리지 않게 흐리게
+  walk: { opacity: 0.6 },
+  walkCapsule: { backgroundColor: eventTone({ activityType: 'outdoor' }), minHeight: 72 },
   handle: { alignSelf: 'center', backgroundColor: bauhausColors.border, borderRadius: 3, height: 5, marginBottom: 16, width: 38 },
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: { backgroundColor: bauhausColors.white, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 10 },

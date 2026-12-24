@@ -6,7 +6,7 @@ import type { CalendarEvent } from '../types/calendar';
 import { COPY } from '../constants/copy';
 import { shortHolidayName } from '../features/calendar/holidayData';
 import { airQualityThresholds, badAirAbove } from '../features/airQuality/airQualityGrade';
-import { buildMonthCells, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
+import { buildMonthCells, clockText, eventTone, formatDate, isDateInEventRange, monthLabel } from '../components/calendar/calendarUtils';
 
 // 날씨·시간마다 바뀌는 배경 그림(assets/widget). 글자 색은 배경 밝기에 맞춘다(밝은 그림엔 진한 글자).
 export type WidgetBackground = 'clear' | 'night' | 'nightCloudy' | 'cloudy' | 'rain' | 'snow';
@@ -80,7 +80,7 @@ export function statusBarWeatherContent(data: Pick<WidgetData, 'dustLabel' | 'ne
   const weather = [typeof data.temperature === 'number' ? `${Math.round(data.temperature)}°` : '', data.weatherLabel].filter(Boolean).join(' ');
   const event = data.nextEvent;
   return {
-    body: event ? `${[event.time, event.title].filter(Boolean).join(' ')} · ${event.riskLine}` : COPY.noEventsToday,
+    body: event ? `${[clockText(event.time), event.title].filter(Boolean).join(' ')} · ${event.riskLine}` : COPY.noEventsToday,
     // 시각은 폰이 알림 옆에 따로 적어 준다. 머리글을 짧게 둬야 접힌 알림에서 제목이 안 잘린다.
     subtitle: data.regionLabel,
     title: [weather, `미세먼지 ${data.dustLabel}`].filter(Boolean).join(' · '),
