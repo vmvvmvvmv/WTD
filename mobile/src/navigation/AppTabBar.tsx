@@ -72,7 +72,8 @@ export function AppTabBar({
           pointerEvents="box-none"
           style={[styles.tabBar, { marginTop: -CALENDAR_RAISE - TAB_BAR_CORNER, paddingBottom: Math.max(8, insets.bottom), transform: [{ translateY: barDrop }] }]}
         >
-          <View pointerEvents="none" style={[styles.tabBarSurface, { backgroundColor: accentSoftTone }]} />
+          {/* 지도에서는 예보 시간 서랍(MapTimeRuler)이 막대와 한 덩어리로 보이게 그림자 없이 */}
+          <View pointerEvents="none" style={[styles.tabBarSurface, { backgroundColor: accentSoftTone }, activeTab === 'map' && { boxShadow: 'none' }]} />
           {tabRoutes.map((route) => {
             const isActive = route.key === activeTab;
 

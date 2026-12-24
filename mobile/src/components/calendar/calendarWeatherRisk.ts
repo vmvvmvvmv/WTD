@@ -129,7 +129,8 @@ export function topWeatherRiskForDate(date: string, events: CalendarEvent[], ris
 // 일정이 없어도 달력 칸 구석에 보여 줄 그날 날씨(오늘부터 예보가 있는 날까지).
 // 비·눈·천둥처럼 한 시간이라도 있으면 그걸, 아니면 낮 12시에 가장 가까운 하늘 상태를 고른다(홈 날짜별 예보·날짜 창과 같은 기준). 시간별 예보가 없는 날은 중기예보(오전·오후)로 본다.
 // 비·눈이 오는 날은 언제 오는지도 함께 준다(예: "14~18시", 중기예보는 "오전"·"오후").
-export type CalendarDailyWeather = { kind: WeatherIconKind; time?: string };
+// hours: 비·눈이 오는 시각(시간별 예보가 있을 때). 일정 시간과 겹치는지 볼 때 쓴다.
+export type CalendarDailyWeather = { kind: WeatherIconKind; time?: string; hours?: number[] };
 
 const DAILY_WEATHER_ORDER: WeatherIconKind[] = ['thunder', 'snow', 'rain', 'cloudy', 'partlyCloudy', 'clear'];
 const PRECIPITATION: WeatherIconKind[] = ['thunder', 'snow', 'rain'];
@@ -151,7 +152,10 @@ function precipitationTime(slots: DailySlot[]) {
 function dailyWeather(slots: DailySlot[]): CalendarDailyWeather | undefined {
   const kinds = slots.map((slot) => slot.kind);
   const precipitation = PRECIPITATION.find((kind) => kinds.includes(kind));
-  if (precipitation) return { kind: precipitation, time: precipitationTime(slots) };
+  if (precipitation) {
+    const hours = slots.filter((slot) => PRECIPITATION.includes(slot.kind)).map((slot) => slot.hour).filter((hour): hour is number => Number.isFinite(hour));
+    return { kind: precipitation, time: precipitationTime(slots), ...(hours.length ? { hours } : {}) };
+  }
   // 중기예보는 오후를 낮으로 본다.
   const noon = closestToNoon(slots, (slot) => (slot.half ? (slot.half === '오후' ? 12 : 9) : slot.hour ?? 0));
   return noon && { kind: noon.kind };

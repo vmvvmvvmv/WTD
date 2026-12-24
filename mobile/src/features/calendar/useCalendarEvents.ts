@@ -84,6 +84,7 @@ export function useCalendarEvents(hasLoadedStore: boolean, notify: (message: str
           locationSource: updatedEvent.locationSource,
           memo: updatedEvent.memo,
           notificationHoursBefore: updatedEvent.notificationHoursBefore,
+          notificationExtraHoursBefore: updatedEvent.notificationExtraHoursBefore,
           sensitive: updatedEvent.sensitive,
           time: updatedEvent.time,
           title: updatedEvent.title,

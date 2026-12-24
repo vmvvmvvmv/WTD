@@ -605,7 +605,7 @@ export function CalendarPanel({
         onChangeEndTime={draft.setEndTime}
         onChangeLocation={draft.setLocation}
         onChangeMemo={draft.setMemo}
-        onChangeNotificationHoursBefore={draft.setNotificationHoursBefore}
+        onChangeNotificationLeads={draft.setNotificationLeads}
         onChangeSelectedLocation={draft.setSelectedLocation}
         onChangeRepeatEndDate={draft.setRepeatEndDate}
         onChangeRepeatMode={draft.setRepeatMode}
@@ -620,7 +620,7 @@ export function CalendarPanel({
         repeatEndDate={draft.repeatEndDate}
         repeatMode={draft.repeatMode}
         repeatWeekdays={draft.repeatWeekdays}
-        notificationHoursBefore={draft.notificationHoursBefore}
+        notificationLeads={draft.notificationLeads}
         startDate={draft.startDate}
         startTime={draft.startTime}
         title={draft.title}

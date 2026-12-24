@@ -3,9 +3,10 @@ import type { NotificationResponse } from 'expo-notifications';
 
 import { EAS_PROJECT_ID, IS_EXPO_GO } from '../config/runtime';
 import type { CalendarEvent } from '../types/calendar';
-import { calendarEventTimeKey, isSnoozeOutdated } from './calendarNotificationSync';
+import { calendarEventTimeKey, isAwaitingDelivery, isSnoozeOutdated } from './calendarNotificationSync';
 import { COPY } from '../constants/copy';
 import { badAirAbove } from '../features/airQuality/airQualityGrade';
+import { eventLeads } from '../features/calendar/notificationLeads';
 
 export type CalendarNotificationRisk = {
   pm10?: number;
@@ -69,6 +70,13 @@ export async function configureDustNotifications() {
   }
 }
 
+// 권한 창을 띄우지 않고 지금 상태만 본다. canAsk가 false면 OS가 권한 창을 더 안 띄워 주므로 휴대폰 설정에서 켜야 한다.
+export async function readNotificationPermission() {
+  const Notifications = await import('expo-notifications');
+  const permission = await Notifications.getPermissionsAsync();
+  return { allowed: permission.granted, canAsk: permission.canAskAgain };
+}
+
 // ask가 false면 이미 받은 권한만 보고, OS 권한 창을 띄우지 않는다(앱이 스스로 도는 동기화용).
 async function ensureNotificationPermission(ask = true) {
   await configureDustNotifications();
@@ -100,20 +108,23 @@ export async function requestDustPushToken({ ask }: { ask: boolean }) {
 // 저장된 목록에 없는 일정 알림을 지운다(예약 도중 앱이 꺼져 남은 것 등). 서버 푸시는 예약 알림이 아니라 영향이 없다.
 // 지운 일정(liveEventIds에 없는 일정)은 다시 울릴 알림과 이미 알림창에 뜬 알림도 함께 지운다(12-19 사용자 결정). null이면 이 정리는 건너뛴다.
 // 날짜·시간을 바꾼 일정의 다시 알림도 지운다(바꾸기 전 시간으로 울리지 않게).
-export async function cancelCalendarNotificationsExcept(keepIds: string[], liveEvents: CalendarEvent[] | null) {
+export async function cancelCalendarNotificationsExcept(keepIds: string[], liveEvents: CalendarEvent[] | null, remindersEnabled = true) {
   if (IS_EXPO_GO) return;
   const Notifications = await import('expo-notifications');
   const keep = new Set(keepIds);
   const live = liveEvents ? new Set(liveEvents.map((event) => event.id)) : null;
   const liveById = new Map((liveEvents ?? []).map((event) => [event.id, event]));
   const isDeleted = (data?: Record<string, unknown> | null) => !!live && typeof data?.calendarEventId === 'string' && !live.has(data.calendarEventId);
+  // 늦어지는 중인 알림은 일정이 그대로이고 알림이 켜져 있을 때만 남긴다.
+  const isStillWanted = (data?: Record<string, unknown> | null) => remindersEnabled && isAwaitingDelivery(data) && !isDeleted(data) && !isSnoozeOutdated(data, liveById)
+    && !(typeof data?.calendarEventId === 'string' && liveById.has(data.calendarEventId) && typeof liveById.get(data.calendarEventId)?.notificationHoursBefore !== 'number');
   const [scheduled, presented] = await Promise.all([
     Notifications.getAllScheduledNotificationsAsync(),
     live ? Notifications.getPresentedNotificationsAsync().catch(() => []) : [],
   ]);
   await Promise.all([
     ...scheduled
-      .filter((item) => item.content.data?.calendarEventId && (item.content.data?.snoozed ? isDeleted(item.content.data) || isSnoozeOutdated(item.content.data, liveById) : !keep.has(item.identifier)))
+      .filter((item) => item.content.data?.calendarEventId && (item.content.data?.snoozed ? isDeleted(item.content.data) || isSnoozeOutdated(item.content.data, liveById) : !keep.has(item.identifier) && !isStillWanted(item.content.data)))
       .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
     ...presented
       .filter((item) => isDeleted(item.request.content.data))
@@ -124,7 +135,9 @@ export async function cancelCalendarNotificationsExcept(keepIds: string[], liveE
 export async function cancelCalendarEventNotifications(notificationIds: string[]) {
   if (IS_EXPO_GO) return;
   const Notifications = await import('expo-notifications');
-  await Promise.all(notificationIds.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+  // 늦어지는 중인 것은 여기서 남기고, 지울지는 cancelCalendarNotificationsExcept가 일정을 보고 정한다.
+  const waiting = new Set((await Notifications.getAllScheduledNotificationsAsync()).filter((item) => isAwaitingDelivery(item.content.data)).map((item) => item.identifier));
+  await Promise.all(notificationIds.filter((id) => !waiting.has(id)).map((id) => Notifications.cancelScheduledNotificationAsync(id)));
 }
 
 // 알림창 날씨(안드로이드만): 같은 id로 다시 보내면 떠 있는 알림 하나만 바뀐다.
@@ -214,7 +227,7 @@ function rainForecastText(risk?: CalendarNotificationRisk) {
   return '비가 올 수 있어요';
 }
 
-// 날씨가 궂을 때만 붙이는 안내(12-19 사용자 결정 B안: 삼성 캘린더처럼 이름·시간만, 궂을 때만 안내). 괜찮으면 빈 문자열.
+// 날씨가 궂을 때의 안내. 괜찮으면 빈 문자열이고, 본문에는 weatherSummary를 대신 쓴다.
 function weatherTip(risk?: CalendarNotificationRisk, whoDust = false) {
   const topRisk = notificationRiskKinds(risk)[0];
   if (topRisk === 'coldSnow') return isSnowExpectedForNotification(risk) ? COPY.snow : COPY.cold;
@@ -224,6 +237,12 @@ function weatherTip(risk?: CalendarNotificationRisk, whoDust = false) {
   if (topRisk === 'heat') return COPY.heat;
   const pm10 = typeof risk?.pm10 === 'number' ? Math.round(risk.pm10) : null;
   return pm10 !== null && pm10 > badAirAbove('pm10', whoDust) ? `미세먼지 ${pm10}㎍/m³예요.\n마스크를 챙기면 좋아요.` : '';
+}
+
+// 괜찮은 날의 한 줄. 예: '맑음 · 6°'(12-24 사용자 결정: 알림에 날씨를 항상 넣음).
+function weatherSummary(risk?: CalendarNotificationRisk) {
+  const temperature = typeof risk?.temperature === 'number' ? `${Math.round(risk.temperature)}°` : '';
+  return [risk?.weatherLabel, temperature].filter(Boolean).join(' · ');
 }
 
 // 알림은 예약할 때 본 예보로 문구를 미리 써 둔다. 알림이 울릴 때까지 오래 남아 있으면 그사이 예보가 바뀔 수 있어서,
@@ -264,7 +283,7 @@ async function scheduleLocalNotification({ body, date, event, title }: {
     content: {
       body,
       categoryIdentifier: CALENDAR_CATEGORY_ID,
-      data: { calendarEventDate: event.date, calendarEventId: event.id, calendarEventTime: calendarEventTimeKey(event), targetTab: 'calendar' },
+      data: { calendarEventDate: event.date, calendarEventId: event.id, calendarEventTime: calendarEventTimeKey(event), targetTab: 'calendar', triggerAt: date.getTime() },
       title,
     },
     trigger: {
@@ -299,13 +318,17 @@ export async function scheduleCalendarEventNotifications(event: CalendarEvent, r
   if (!eventStart) return [];
   const notificationIds: string[] = [];
 
-  if (typeof event.notificationHoursBefore === 'number') {
-    const requestedTriggerDate = new Date(eventStart.getTime() - event.notificationHoursBefore * 60 * 60 * 1000);
-    const isLeadTimeAlreadyPast = requestedTriggerDate.getTime() <= Date.now() && eventStart.getTime() > Date.now();
-    const triggerDate = isLeadTimeAlreadyPast ? eventStart : requestedTriggerDate;
-    const isForecastStaleAtTrigger = triggerDate.getTime() - Date.now() > FRESH_FORECAST_WINDOW_MS;
+  // 지난 알림 시각은 건너뛴다. 모두 지났는데 일정이 아직이면 시작할 때 한 번 알린다.
+  // shortcut: 일정 60개 × 알림 5개까지 예약(Android 한도 500). iOS(64개)를 낼 때는 알림 수 기준으로 잘라야 한다.
+  const requested = eventLeads(event).map((hours) => eventStart.getTime() - hours * 60 * 60 * 1000);
+  const upcoming = requested.filter((time) => time > Date.now());
+  const triggers = upcoming.length || !requested.length ? upcoming : [eventStart.getTime()];
+
+  for (const time of triggers) {
+    const triggerDate = new Date(time);
+    const isForecastStaleAtTrigger = time - Date.now() > FRESH_FORECAST_WINDOW_MS;
     const notificationId = await scheduleLocalNotification({
-      body: [eventTimeLine(event), isForecastStaleAtTrigger ? '' : weatherTip(risk, whoDust)].filter(Boolean).join('\n'),
+      body: [eventTimeLine(event), isForecastStaleAtTrigger ? '' : weatherTip(risk, whoDust) || weatherSummary(risk)].filter(Boolean).join('\n'),
       date: triggerDate,
       event,
       // 제목은 입력한 일정 이름 그대로(12-19 사용자 결정, 삼성 캘린더처럼). 언제인지는 본문 첫 줄에.

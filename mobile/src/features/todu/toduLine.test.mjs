@@ -37,11 +37,15 @@ test('모든 모습에 문장이 있다', () => {
 });
 
 test('누를 때 한마디: 지금 기온·어제 비교·내일 기온·비 소식 다음에 기분 문장', () => {
-  const lines = toduTapLines('cloudy', toduFacts({ now: 7.6, rainOutlook: '내일 오전 9시쯤부터 비가 와요', tomorrow: [3, 5.4, 4], yesterday: 9.4 }));
+  const lines = toduTapLines('cloudy', toduFacts({ now: 7.6, rainOutlook: '내일 오전 9시쯤부터 비가 와요', tomorrow: { temperatures: [3, 5.4, 4] }, yesterday: 9.4 }));
   assert.equal(lines[0], '지금 8°예요. 어제보다 2° 추워요');
   assert.equal(lines[1], '내일은 3~5°래요. 목도리 챙겨요');
   assert.equal(lines[2], '내일 오전 9시쯤부터 비가 와요');
   assert.ok(lines.length > 3);
+  // 기온만이 아니라 하늘이 어떤지 먼저
+  const facts = toduFacts({ now: 7, sky: 'clear', today: { sky: 'cloudy', temperatures: [2, 8] }, tomorrow: { rainy: 'rain', sky: 'clear', temperatures: [4, 12] }, yesterday: 5 });
+  assert.deepEqual(facts, { compare: '어제보다 2° 따뜻해요', day: '낮엔 흐리고 최고 8°예요', now: '지금 맑고 7°예요', tomorrow: '내일은 비 소식이 있고 4~12°래요' });
+  assert.equal(toduFacts({ now: 7, sky: 'unknown' }).now, '지금 7°예요');
   // 날씨 값을 모르면 기분 문장만
   assert.equal(toduTapLines('clear', {})[0], toduLine({ day: 0, hour: 12, mood: 'clear' }));
 });

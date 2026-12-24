@@ -1,7 +1,10 @@
 [Unit]
 Description=WeatherToDo morning weather notifications
+OnFailure=weathertodo-alert@%N.service
 
 [Service]
 Type=oneshot
 User=ubuntu
 ExecStart=/home/ubuntu/WTD/backend/deploy/morning_notifications.sh
+# 멈춘 채 잠금을 쥐고 매시 수집을 모두 막지 않게 끊는다. 앞 수집을 기다리는 시간(최대 50분)도 들어간다.
+TimeoutStartSec=90min

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from django.db import OperationalError
@@ -7,6 +8,7 @@ from django.db import OperationalError
 from dust.models import NotificationDevice
 
 MYSQL_DEADLOCK = 1213
+EXPO_TOKEN = re.compile(r"Expo(?:nent)?PushToken\[[^\[\]\s]+\]")
 
 
 def clean_notification_regions(regions: Any, fallback_city: str, fallback_region: str) -> list[dict[str, str]]:
@@ -89,6 +91,9 @@ def upsert_notification_device(payload: Any) -> NotificationDevice:
     region = str(payload.get("region") or "").strip()
     if not token:
         raise ValueError("expoPushToken이 필요해요.")
+    # 가짜 토큰이 켜진 기기로 쌓여 알림 때마다 실패하지 않게 Expo 토큰 모양만 받는다.
+    if not EXPO_TOKEN.fullmatch(token):
+        raise ValueError("expoPushToken 형식이 올바르지 않아요.")
     if not city or not region:
         raise ValueError("city와 region이 필요해요.")
     # DB 칸 길이를 넘으면 저장할 때 500이 나므로 먼저 막는다.

@@ -7,6 +7,8 @@ import re
 from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.core.cache import cache
+from django.db import connection
+from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from dust.api_errors import error_response
@@ -39,6 +41,18 @@ _SCRIPT_JSON_ESCAPES = str.maketrans({'<': '\\u003C', '>': '\\u003E', '&': '\\u0
 def _script_json(value):
     """Serialize a value for inline <script> so request input cannot close the tag."""
     return json.dumps(value, ensure_ascii=False).translate(_SCRIPT_JSON_ESCAPES)
+
+
+def health(request):
+    """바깥 업타임 체크용(토큰 없이 공개). DB까지 되는지 보고, 안 되면 503."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        logger.exception("Health check failed")
+        return JsonResponse({"ok": False}, status=503)
+    return JsonResponse({"ok": True})
 
 
 def mobile_map(request):
@@ -279,9 +293,10 @@ def midterm_weather(request):
 PLACE_SEARCH_CACHE_SECONDS = 600
 PLACE_SEARCH_IP_LIMIT = 120
 PLACE_SEARCH_QUERY_MAX = 60
+PAST_DUST_FETCH_DAYS = 31
 
 
-def _place_search_allowed(request):
+def _place_search_allowed(request, kind="place"):
     from django.db import transaction
     from django.db.models import F
     from dust.memo_views import _client_ip
@@ -292,7 +307,7 @@ def _place_search_allowed(request):
     # 메모리 캐시면 gunicorn 워커마다 따로 세서 한도가 새었다(test_concurrency). AI 하루 한도와 같은 표·방식을 쓰고,
     # 열쇠에 10분 창 번호를 넣어 창마다 따로 센다. IP 원문은 남기지 않는다(비밀키를 섞은 해시만).
     window = int(timezone.now().timestamp() // PLACE_SEARCH_CACHE_SECONDS)
-    day, digest = timezone.localdate(), _digest("place", f"{_client_ip(request)}:{window}")
+    day, digest = timezone.localdate(), _digest(kind, f"{_client_ip(request)}:{window}")
     LlmDailyUsage.objects.get_or_create(day=day, client_digest=digest)
     rows = LlmDailyUsage.objects.filter(day=day, client_digest=digest)
     with transaction.atomic():
@@ -720,6 +735,9 @@ def past_dust(request):
 
     if not city or not district:
         return error_response(400, "city와 region 파라미터가 필요해요.")
+    # DB 칸 길이를 넘으면 저장할 때 500이 나므로 먼저 막는다.
+    if len(city) > 40 or len(district) > 80:
+        return error_response(400, "city나 region 값이 너무 길어요.")
 
     station_name = _resolve_station_name(city, district)
 
@@ -741,14 +759,20 @@ def past_dust(request):
     should_fetch_api = (
         parsed_start
         and parsed_end
+        and parsed_start <= parsed_end
         and (
             not merged_items
             or latest_merged_date is None
             or latest_merged_date < parsed_end
         )
+        # 남이 아무 지역·기간이나 넣어 에어코리아 하루 한도를 쓰지 못하게, 아는 측정소만 IP 제한 안에서 묻는다.
+        # 걸려도 오류를 내지 않고 저장된 값만 돌려준다.
+        and _find_air_quality_station(canonical_sido_name(city), station_name) is not None
+        and _place_search_allowed(request, "past_dust")
     )
     if should_fetch_api:
-        api_items, _ = _fetch_past_dust_items_by_station(station_name, parsed_start, parsed_end, allow_api=True)
+        fetch_start = max(parsed_start, parsed_end - timedelta(days=PAST_DUST_FETCH_DAYS - 1))
+        api_items, _ = _fetch_past_dust_items_by_station(station_name, fetch_start, parsed_end, allow_api=True)
         if api_items:
             saved_count = _store_past_dust_items(city, district, station_name, api_items)
             stored_items = _load_stored_past_dust(city, district, station_name, effective_start_date, effective_end_date)

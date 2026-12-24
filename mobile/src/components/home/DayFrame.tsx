@@ -38,6 +38,7 @@ export function DayFrame({ events, onAdd, today, tomorrow, whoDust }: {
     setEditing(null);
   };
 
+  const now = new Date();
   const row = (field: Field) => {
     const time = frame[field];
     // 수면이 기상보다 이르면 자정을 넘긴 것이라 내일 날씨
@@ -50,13 +51,15 @@ export function DayFrame({ events, onAdd, today, tomorrow, whoDust }: {
     const dust = dustGradeLabel(at?.pm10, whoDust);
     const meta = [at?.weatherLabel, dust && `미세먼지 ${dust}`].filter(Boolean).join(' · ');
     const timeText = nextDay ? `내일 ${time}` : time;
+    // 이미 지난 기상·수면은 지난 일정처럼 흐리게.
+    const passed = !nextDay && new Date(`${today.date}T${time}:00`) < now;
     return (
       <Pressable
         accessibilityHint="시각을 바꿔요"
         accessibilityLabel={[TITLES[field], timeText, meta, temperature].filter(Boolean).join(', ')}
         accessibilityRole="button"
         onPress={() => setEditing({ field, time })}
-        style={({ pressed }) => [styles.dayCapsuleRow, pressed && styles.pressedFeedback]}
+        style={({ pressed }) => [styles.dayCapsuleRow, passed && styles.dayCapsuleDone, pressed && styles.pressedFeedback]}
       >
         <View style={[styles.dayCapsule, styles.dayCapsuleQuiet]}><WeatherIcon kind={kind} size={30} /></View>
         <View style={styles.dayCapsuleBody}>

@@ -21,6 +21,8 @@ type Props = {
   isSearching: boolean;
   // 검색어로 시작하는 지역 이름(추천 검색어). 누르면 그 이름으로 다시 찾는다.
   keywords: string[];
+  // 현재 위치 찾기의 진행·실패 문구. 설정 화면과 같은 값.
+  locationMessage: string;
   // 지금 위치를 새로 읽어 가장 가까운 지역으로 바꾼다. 이미 현재 위치 기준이어도 누를 수 있다(그새 움직였을 수 있어서).
   onUseCurrentLocation: () => void;
   onChangeText: (value: string) => void;
@@ -42,6 +44,7 @@ export function HomeRegionSearchPanel({
   isLocating,
   isSearching,
   keywords,
+  locationMessage,
   onUseCurrentLocation,
   onChangeText,
   onSelectResult,
@@ -87,6 +90,7 @@ export function HomeRegionSearchPanel({
         </View>
       </View>
       <View style={styles.homeRegionSearchBody}>
+      {!!locationMessage && <Text accessibilityLiveRegion="polite" style={styles.homeRegionSearchEmpty}>{locationMessage}</Text>}
       {isLoadingStations && (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={accentTone} />

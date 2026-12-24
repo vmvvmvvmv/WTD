@@ -20,7 +20,8 @@ def alert_admins(key: str, title: str, body: str) -> int:
     raw = os.getenv("ADMIN_EXPO_PUSH_TOKENS") or os.getenv("ADMIN_PUSH_TOKENS", "")
     tokens = [token.strip() for token in raw.split(",") if token.strip()]
     # cache.add는 키가 없을 때만 넣으므로, 이미 보낸 문제면 False가 돌아온다.
-    if not tokens or not cache.add(f"admin_alert:{key}", True, REPEAT_SECONDS):
+    # Redis가 멈추면 None이 온다(IGNORE_EXCEPTIONS). 그때는 알림을 잃지 않게 보낸다.
+    if not tokens or cache.add(f"admin_alert:{key}", True, REPEAT_SECONDS) is False:
         return 0
     sent = 0
     for token in tokens:

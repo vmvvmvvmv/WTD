@@ -7,8 +7,11 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import TemplateView
 
+from dust.views import health
+
 
 urlpatterns = [
+    path('health/', health),
     path('dust/', include('dust.urls')),
     path('outfit/', include('dust.outfit_urls')),
     # 스토어와 앱에서 누구나 열 수 있어야 하는 공개 페이지(앱 접근 토큰 검사 대상 아님).

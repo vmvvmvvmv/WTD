@@ -13,6 +13,7 @@ import {
   normalizeTime,
 } from './calendarUtils';
 import { calendarDefaultLead } from '../../features/calendar/calendarDefaultLead';
+import { eventLeads, leadFields, normalizeLeads } from '../../features/calendar/notificationLeads';
 import { locationCandidateFromEvent, type CalendarLocationCandidate } from './calendarLocation';
 
 type SaveParams = {
@@ -50,7 +51,7 @@ export function useCalendarEventDraft(initialDate: string, defaultLocation?: Cal
   const [repeatMode, setRepeatMode] = useState<CalendarRepeatMode>('none');
   const [repeatEndDate, setRepeatEndDate] = useState(nextDefaultRepeatEndDate(initialDate));
   const [repeatWeekdays, setRepeatWeekdays] = useState<number[]>(defaultRepeatWeekdays(initialDate));
-  const [notificationHoursBefore, setNotificationHoursBefore] = useState<number | null>(calendarDefaultLead());
+  const [notificationLeads, setNotificationLeads] = useState<number[]>(() => normalizeLeads([calendarDefaultLead()]));
 
   const openEditor = (date: string) => {
     const defaultStart = nextWholeHourDateTime(date);
@@ -72,7 +73,7 @@ export function useCalendarEventDraft(initialDate: string, defaultLocation?: Cal
     setRepeatMode('none');
     setRepeatEndDate(nextDefaultRepeatEndDate(date));
     setRepeatWeekdays(defaultRepeatWeekdays(date));
-    setNotificationHoursBefore(calendarDefaultLead());
+    setNotificationLeads(normalizeLeads([calendarDefaultLead()]));
     setIsEditorOpen(true);
   };
 
@@ -105,7 +106,7 @@ export function useCalendarEventDraft(initialDate: string, defaultLocation?: Cal
     setRepeatMode(isSeries ? (event.repeatMode as CalendarRepeatMode) : 'none');
     setRepeatEndDate(isSeries && event.repeatEndDate ? event.repeatEndDate : nextDefaultRepeatEndDate(eventDate));
     setRepeatWeekdays(isSeries && event.repeatWeekdays?.length ? event.repeatWeekdays : defaultRepeatWeekdays(eventDate));
-    setNotificationHoursBefore(typeof event.notificationHoursBefore === 'number' ? event.notificationHoursBefore : null);
+    setNotificationLeads(eventLeads(event));
     setIsEditorOpen(true);
   };
 
@@ -142,7 +143,7 @@ export function useCalendarEventDraft(initialDate: string, defaultLocation?: Cal
       locationRegion: normalizedLocation?.region,
       locationSource: normalizedLocation?.source,
       memo: detailMemo,
-      notificationHoursBefore,
+      ...leadFields(notificationLeads),
       sensitive,
       time: normalizeTime(startTime),
       title: nextTitle,
@@ -185,7 +186,7 @@ export function useCalendarEventDraft(initialDate: string, defaultLocation?: Cal
     isEditorOpen,
     location,
     memo,
-    notificationHoursBefore,
+    notificationLeads,
     openEditor,
     openEditorForEvent,
     openEditorWithValues,
@@ -201,7 +202,7 @@ export function useCalendarEventDraft(initialDate: string, defaultLocation?: Cal
     setEndTime,
     setLocation,
     setMemo,
-    setNotificationHoursBefore,
+    setNotificationLeads,
     setRepeatEndDate,
     // 반복 방식을 바꾸면 그 방식의 기본 종료일로 맞춘다(매년 30년, 매월 120개월).
     setRepeatMode: (mode: CalendarRepeatMode) => {

@@ -1,0 +1,10 @@
+[Unit]
+# 다른 서비스가 OnFailure=weathertodo-alert@%N.service 로 부른다. 실패한 작업 이름을 관리자 폰으로 알린다.
+Description=Alert admins that %i failed
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/WTD/backend
+ExecStart=/home/ubuntu/WTD/backend/venv/bin/python manage.py alert_failure %i
+TimeoutStartSec=5min

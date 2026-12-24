@@ -178,6 +178,8 @@ export function AppContent() {
   const calendarLocationForecasts = useCalendarLocationForecasts(calendarEvents, hasLoadedRegionStore, todayDateLabel);
   const {
     askPermission: askNotificationPermission,
+    permissionAllowed: notificationsAllowed,
+    warnIfBlocked: warnIfNotificationsBlocked,
     settings: notificationSettings,
     hydrate: hydrateNotificationSettings,
     isSaving: isSavingNotificationSettings,
@@ -215,7 +217,7 @@ export function AppContent() {
     weather,
     weatherHourlyItems,
     weatherMidTermItems,
-  }, statusBarWeatherOn);
+  }, statusBarWeatherOn, notificationsAllowed);
   // 스크롤 제어와 탭 이동 감지를 위한 ref입니다.
   const mainScrollRef = useRef<ScrollViewInstance>(null);
   const previousTabRef = useRef<TabKey>(activeTab);
@@ -545,6 +547,7 @@ export function AppContent() {
           // 날씨를 받기 전에는 흐린 배경이라 햇살 대신 구름만 띄운다.
           motion={weather?.label ? getHomeWeatherMotionKind(weather.label, weather.windSpeed) : 'cloudy'}
           scene={topScene}
+          onAdd={() => finishAfterLocation(startFirstEvent)}
           onClose={() => void afterDeferredLocation(closeTutorialForNow)}
           onGuide={() => setTutorialMode('guide')}
           onNeverShow={() => finishAfterLocation(finishTutorialWithHint)}
@@ -636,12 +639,12 @@ export function AppContent() {
               currentPm10={currentPm10}
               hourlyItems={hourlyItems}
               mapPickerUrl={calendarMapPickerUrl}
-              onAddEvent={addCalendarEvent}
-              onAddEvents={addCalendarEvents}
+              onAddEvent={(event) => { addCalendarEvent(event); void warnIfNotificationsBlocked([event]); }}
+              onAddEvents={(events) => { addCalendarEvents(events); void warnIfNotificationsBlocked(events); }}
               onRemoveEvent={removeCalendarEvent}
               onRemoveFollowingEvents={removeFollowingCalendarEvents}
-              onUpdateEvent={updateCalendarEvent}
-              onUpdateEventSeries={updateCalendarEventSeries}
+              onUpdateEvent={(event) => { updateCalendarEvent(event); void warnIfNotificationsBlocked([event]); }}
+              onUpdateEventSeries={(event) => { updateCalendarEventSeries(event); void warnIfNotificationsBlocked([event]); }}
               themeColor={topThemeColor}
               sensitiveMode={outfitSettings.sensitiveMode}
               whoDust={outfitSettings.whoDustStandard}
@@ -714,6 +717,7 @@ export function AppContent() {
                 isLocating={isLocating}
                 isSearching={homeRegionSearch.isSearching}
                 keywords={homeRegionSearch.keywords}
+                locationMessage={locationMessage}
                 onUseCurrentLocation={() => applyNearestGpsRegion(true)}
                 onChangeText={setHomeRegionSearchText}
                 onSelectResult={selectHomeRegionSuggestion}
@@ -806,7 +810,9 @@ export function AppContent() {
             isSavingNotificationSettings={isSavingNotificationSettings}
             locationMessage={locationMessage}
             notificationsUnavailable={IS_EXPO_GO}
-            notificationSettings={notificationSettings}
+            // 휴대폰에서 알림이 막혀 있으면 앱에서 켜 두었어도 꺼짐으로 보여 준다(누르면 켜는 길을 안내).
+            notificationSettings={{ ...notificationSettings, enabled: notificationSettings.enabled && notificationsAllowed }}
+            notificationsBlocked={!notificationsAllowed}
             outfitSettings={outfitSettings}
             onRemoveFavorite={removeFavoriteRegion}
             onToggleNotificationSetting={updateNotificationSetting}

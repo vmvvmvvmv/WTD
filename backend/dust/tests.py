@@ -694,7 +694,7 @@ class BadInputReturns400Tests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_notification_register_rejects_bad_body(self):
-        for body in ([], None, {'expoPushToken': 'x' * 300, 'city': '서울', 'region': '강남구'}, {'expoPushToken': 'ExponentPushToken[a]', 'city': '서울' * 30, 'region': '강남구'}):
+        for body in ([], None, {'expoPushToken': 'fake', 'city': '서울', 'region': '강남구'}, {'expoPushToken': f"ExponentPushToken[{'x' * 300}]", 'city': '서울', 'region': '강남구'}, {'expoPushToken': 'ExponentPushToken[a]', 'city': '서울' * 30, 'region': '강남구'}):
             response = self.client.post('/dust/notifications/register/', body, content_type='application/json')
             self.assertEqual(response.status_code, 400, str(body)[:60])
 
@@ -991,6 +991,94 @@ class AdminAlertTests(SimpleTestCase):
             self.assertEqual(admin_alerts.alert_admins('freshness:x', 't', 'b'), 0)
         push.assert_called_once()
         cache.delete('admin_alert:freshness:x')
+
+    @patch.dict('os.environ', {'ADMIN_EXPO_PUSH_TOKENS': 'ExponentPushToken[admin]'})
+    def test_alert_is_sent_when_redis_is_down(self):
+        from dust import admin_alerts
+        with patch.object(admin_alerts, 'send_expo_push') as push, patch.object(admin_alerts.cache, 'add', return_value=None):
+            self.assertEqual(admin_alerts.alert_admins('x', 't', 'b'), 1)
+        push.assert_called_once()
+
+    def test_db_failure_alerts_admins(self):
+        from django.core.management import call_command
+        from django.db import OperationalError
+        module = 'dust.management.commands.check_data_freshness'
+        with patch(f'{module}.inspect_data_freshness', side_effect=OperationalError('down')), patch(f'{module}.alert_admins') as alert:
+            with self.assertRaises(OperationalError):
+                call_command('check_data_freshness')
+        alert.assert_called_once()
+
+    def test_failed_unit_name_is_in_the_alert(self):
+        from io import StringIO
+        from django.core.management import call_command
+        with patch('dust.management.commands.alert_failure.alert_admins', return_value=1) as alert:
+            call_command('alert_failure', 'weathertodo-backup', stdout=StringIO())
+        self.assertIn('weathertodo-backup', alert.call_args.args[2])
+
+
+class HealthTests(TestCase):
+    @patch.dict('os.environ', {'APP_TEST_TOKEN': 'secret-token'})
+    def test_reports_db_state_without_token(self):
+        from django.db import OperationalError
+        self.assertEqual(self.client.get('/health/').status_code, 200)
+        with patch('dust.views.connection.cursor', side_effect=OperationalError('private detail')), self.assertLogs('dust.views', level='ERROR'):
+            response = self.client.get('/health/')
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('private detail', response.content.decode())
+
+
+class MorningRetryTests(SimpleTestCase):
+    def _run(self, results, *args):
+        from io import StringIO
+        from django.core.management import call_command
+        module = 'dust.management.commands.send_dust_notifications'
+        with patch(f'{module}.send_weather_morning_notifications', side_effect=results) as send, patch(f'{module}.sleep'):
+            try:
+                call_command('send_dust_notifications', *args, stdout=StringIO())
+                error = None
+            except Exception as exc:
+                error = exc
+        return send.call_count, error
+
+    def test_retries_failures_then_reports_them(self):
+        from django.core.management.base import CommandError
+        from dust.weather_morning_notifications import WeatherMorningResult as Result
+        self.assertEqual(self._run([Result(sent=3)]), (1, None))
+        self.assertEqual(self._run([Result(sent=2, failed=1), Result(sent=1)]), (2, None))
+        calls, error = self._run([Result(failed=1)] * 3)
+        self.assertEqual(calls, 3)
+        self.assertIsInstance(error, CommandError)
+        self.assertEqual(self._run([Result(failed=1)], '--force')[0], 1)  # 다시 돌리면 모두에게 또 간다.
+
+
+@patch.dict('os.environ', {'APP_TEST_TOKEN': ''})
+class PastDustFetchGuardTests(TestCase):
+    """저장값이 없을 때 에어코리아에 묻는 조건: 아는 측정소, 31일까지, IP 제한 안."""
+
+    def _get(self, region='시험동', start='20200101'):
+        from dust.models import AirQualityStation
+        AirQualityStation.objects.get_or_create(sido='부산', name='시험동', defaults={'lat': 35.1, 'lng': 129.0})
+        with patch('dust.views._fetch_past_dust_items_by_station', return_value=([], None)) as fetch:
+            response = self.client.get('/dust/past/', {'city': '부산', 'region': region, 'startDate': start, 'endDate': '20261007'})
+        return response, fetch
+
+    def test_known_station_is_fetched_with_limited_range(self):
+        from datetime import date
+        response, fetch = self._get()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(fetch.call_args.args, ('시험동', date(2026, 9, 7), date(2026, 10, 7)))
+
+    def test_unknown_region_and_ip_limit_skip_the_fetch(self):
+        response, fetch = self._get(region='없는곳')
+        self.assertEqual(response.status_code, 200)
+        fetch.assert_not_called()
+        with patch('dust.views.PLACE_SEARCH_IP_LIMIT', 0):
+            response, fetch = self._get()
+        self.assertEqual(response.status_code, 200)
+        fetch.assert_not_called()
+
+    def test_too_long_region_is_rejected(self):
+        self.assertEqual(self._get(region='시험동' * 40)[0].status_code, 400)
 
 
 class ExpoAccessTokenTests(SimpleTestCase):

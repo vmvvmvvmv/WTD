@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppState, Linking } from 'react-native';
 
+import { askConfirm } from '../components/shared/ConfirmSheet';
 import { registerNotificationDevice } from '../api/dustEndpoints';
 import { DEFAULT_NOTIFICATION_SETTINGS } from '../constants/dust';
 import { IS_EXPO_GO } from '../config/runtime';
 import { askExactAlarmIfNeeded } from './exactAlarm';
-import { requestDustPushToken, requestNotificationPermission } from './expoPush';
+import { readNotificationPermission, requestDustPushToken, requestNotificationPermission } from './expoPush';
 import { saveNotificationSettings, saveNotificationToken } from '../storage/appStorage';
 import type { CalendarEvent } from '../types/calendar';
 import { regionName } from '../features/region/regionUtils';
 import type { RegionState } from '../types/region';
 import type { NotificationSettings } from '../types/settings';
+
+const askToOpenSettings = () => askConfirm('알림이 꺼져 있어요', '이대로는 일정 알림이 오지 않아요.\n휴대폰 설정에서 알림을 켜 주세요.', [
+  { style: 'cancel', text: '나중에' },
+  { description: '휴대폰 설정 화면이 열려요', onPress: () => void Linking.openSettings(), text: '알림 켜기' },
+], 'notification');
 
 export function useNotificationSettings(
   hasLoadedStore: boolean,
@@ -22,13 +29,32 @@ export function useNotificationSettings(
   const [settings, setSettings] = useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
   const [serverPushToken, setServerPushToken] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  // 알림 권한을 새로 받았을 때 서버 등록을 다시 돌리려고 올리는 숫자(권한은 상태로 알 수 없어서).
-  const [permissionAskCount, setPermissionAskCount] = useState(0);
+  // 휴대폰의 알림 권한. 확인하기 전에는 있다고 본다(설정 화면이 잠깐 꺼짐으로 보이지 않게).
+  // 권한 창을 닫거나 휴대폰 설정에서 돌아오면 다시 본다. 새로 받으면 서버 등록과 일정 알림 예약이 다시 돈다.
+  const [permissionAllowed, setPermissionAllowed] = useState(true);
+  useEffect(() => {
+    if (IS_EXPO_GO) return;
+    const check = () => void readNotificationPermission().then(({ allowed }) => setPermissionAllowed(allowed)).catch(() => {});
+    check();
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    return () => subscription.remove();
+  }, []);
   // 사용자가 알림을 켜겠다고 했을 때만 OS 권한 창을 띄운다. 끝나면 서버 등록을 다시 돌린다.
   const askPermission = async () => {
     const granted = await requestNotificationPermission().catch(() => false);
-    setPermissionAskCount((count) => count + 1);
+    setPermissionAllowed(granted);
     return granted;
+  };
+  // 알림을 단 일정을 저장했는데 권한이 막혀 있으면 알려 준다. OS 권한 창이 뜰 수 있으면 예약할 때 그 창이 뜨니 묻지 않는다.
+  // 거절해도 앱을 켤 때마다 한 번만 묻는다.
+  const askedThisRunRef = useRef(false);
+  const warnIfBlocked = async (saved: CalendarEvent[]) => {
+    if (IS_EXPO_GO || askedThisRunRef.current || !settings.enabled || !settings.calendarReminders) return;
+    if (!saved.some((event) => typeof event.notificationHoursBefore === 'number')) return;
+    const permission = await readNotificationPermission().catch(() => null);
+    if (!permission || permission.allowed || permission.canAsk || askedThisRunRef.current) return;
+    askedThisRunRef.current = true;
+    askToOpenSettings();
   };
   // 설정을 빠르게 바꿔도 서버에 마지막 설정이 남도록 등록 요청을 하나씩 순서대로 보낸다.
   const registerQueueRef = useRef<Promise<unknown>>(Promise.resolve());
@@ -61,8 +87,10 @@ export function useNotificationSettings(
     notify('');
     setSettings(nextSettings);
     // 서버 알림(아침 날씨·미세먼지·특보)이나 알림 전체를 켜면 여기서 권한을 묻는다. 일정 알림은 예약할 때 묻는다.
-    if (value === true && (key === 'enabled' || key === 'weatherMorningAlerts' || key === 'dustSpikeAlerts' || key === 'weatherWarningAlerts')) void askPermission();
-    if (key === 'calendarReminders') {
+    if (value === true && (key === 'weatherMorningAlerts' || key === 'dustSpikeAlerts' || key === 'weatherWarningAlerts')) void askPermission();
+    if (key === 'enabled' && value) {
+      void askPermission().then((granted) => (granted ? notify('알림을 켰어요.') : askToOpenSettings()));
+    } else if (key === 'calendarReminders') {
       notify(value ? '일정 알림을 켰어요.' : '일정 알림을 껐어요.');
       if (value) askExactAlarmIfNeeded();
     } else if (key === 'weatherMorningAlerts') {
@@ -74,7 +102,7 @@ export function useNotificationSettings(
     } else if (key === 'statusBarWeather') {
       notify(value ? '알림창 날씨를 켰어요.' : '알림창 날씨를 껐어요.');
     } else {
-      notify(value ? '알림을 켰어요.' : '알림을 껐어요.');
+      notify('알림을 껐어요.');
     }
     setIsSaving(false);
   };
@@ -134,11 +162,11 @@ export function useNotificationSettings(
     };
 
     void syncServerDevice();
-  }, [events, hasLoadedStore, permissionAskCount, selectedRegion, serverPushToken, settings.dustSpikeAlerts, settings.enabled, settings.weatherMorningAlerts, settings.weatherWarningAlerts, todayDateLabel]);
+  }, [events, hasLoadedStore, permissionAllowed, selectedRegion, serverPushToken, settings.dustSpikeAlerts, settings.enabled, settings.weatherMorningAlerts, settings.weatherWarningAlerts, todayDateLabel]);
 
   useEffect(() => {
     if (hasLoadedStore) void saveNotificationSettings(settings);
   }, [hasLoadedStore, settings]);
 
-  return { askPermission, settings, hydrate, isSaving, setFixedRegion, updateSetting };
+  return { askPermission, permissionAllowed, warnIfBlocked, settings, hydrate, isSaving, setFixedRegion, updateSetting };
 }

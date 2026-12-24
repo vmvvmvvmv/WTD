@@ -1,5 +1,6 @@
 // 토두(홈 배너의 고양이 친구)의 모습과 한마디. 문장은 앱 안에 미리 만들어 두고 날씨·시간으로 고른다(AI 호출 없음).
 // 말투: 장난스러운 고양이, 해요체, 한 줄.
+import type { WeatherIconKind } from '../../components/shared/WeatherIcon';
 import type { WeatherScene } from '../../theme/weatherTheme';
 
 export type ToduMood = WeatherScene | 'wind' | 'thunder';
@@ -31,24 +32,30 @@ export function toduLine({ day, hour, mood, rainOutlook }: { day: number; hour: 
   return lines[day % lines.length];
 }
 
-export type ToduFacts = { now?: string; rain?: string; tomorrow?: string };
-// 날씨 사실 한 줄씩: 지금 기온(어제와 비교)·내일 기온·비 소식
-export function toduFacts({ now, rainOutlook, tomorrow = [], yesterday }: { now?: number; rainOutlook?: string; tomorrow?: readonly number[]; yesterday?: number }): ToduFacts {
+const SKY: Partial<Record<WeatherIconKind, string>> = { clear: '맑고 ', clearNight: '맑고 ', cloudy: '흐리고 ', partlyCloudy: '구름 끼고 ', rain: '비 오고 ', snow: '눈 오고 ', thunder: '천둥 치고 ', wind: '바람 세고 ' };
+
+export type ToduFacts = { compare?: string; day?: string; now?: string; rain?: string; tomorrow?: string };
+type ToduDaySky = { rainy?: 'rain' | 'snow' | null; sky?: WeatherIconKind; temperatures?: readonly number[] };
+// 날씨 사실 한 줄씩: 지금 날씨와 기온·어제와 비교·오늘 낮·내일·비 소식. 날씨를 먼저, 기온은 뒤에 말한다.
+// today는 낮이 아직 남았을 때만 넘긴다. rainy: 그날 한 시간이라도 비·눈이 오는지
+export function toduFacts({ now, rainOutlook, sky, today, tomorrow, yesterday }: { now?: number; rainOutlook?: string; sky?: WeatherIconKind; today?: ToduDaySky; tomorrow?: ToduDaySky; yesterday?: number }): ToduFacts {
   const facts: ToduFacts = {};
   if (now !== undefined) {
     const diff = yesterday === undefined ? null : Math.round(now - yesterday);
-    const compare = diff === null ? '' : diff === 0 ? '. 어제랑 비슷해요' : `. 어제보다 ${Math.abs(diff)}° ${diff > 0 ? '따뜻해요' : '추워요'}`;
-    facts.now = `지금 ${Math.round(now)}°예요${compare}`;
+    if (diff !== null) facts.compare = diff === 0 ? '어제랑 비슷해요' : `어제보다 ${Math.abs(diff)}° ${diff > 0 ? '따뜻해요' : '추워요'}`;
+    facts.now = `지금 ${(sky && SKY[sky]) ?? ''}${Math.round(now)}°예요`;
   }
-  if (tomorrow.length) {
-    const low = Math.round(Math.min(...tomorrow));
-    const high = Math.round(Math.max(...tomorrow));
-    facts.tomorrow = `내일은 ${low}~${high}°래요${high <= 5 ? '. 목도리 챙겨요' : ''}`;
+  if (today?.temperatures?.length) facts.day = `낮엔 ${(today.sky && SKY[today.sky]) ?? ''}최고 ${Math.round(Math.max(...today.temperatures))}°예요`;
+  if (tomorrow?.temperatures?.length) {
+    const low = Math.round(Math.min(...tomorrow.temperatures));
+    const high = Math.round(Math.max(...tomorrow.temperatures));
+    const sky = tomorrow.rainy ? `${tomorrow.rainy === 'snow' ? '눈' : '비'} 소식이 있고 ` : (tomorrow.sky && SKY[tomorrow.sky]) ?? '';
+    facts.tomorrow = `내일은 ${sky}${low}~${high}°래요${high <= 5 ? '. 목도리 챙겨요' : ''}`;
   }
   if (rainOutlook) facts.rain = rainOutlook;
   return facts;
 }
 
 // 토두가 돌아가며 하는 날씨 한마디: 날씨 사실, 그다음 기분 문장들.
-export const toduTapLines = (mood: ToduMood, { now, rain, tomorrow }: ToduFacts) =>
-  [...[now, tomorrow, rain].filter((line) => line !== undefined), ...LINES[mood]];
+export const toduTapLines = (mood: ToduMood, { compare, now, rain, tomorrow }: ToduFacts) =>
+  [...[now && compare ? `${now}. ${compare}` : now, tomorrow, rain].filter((line) => line !== undefined), ...LINES[mood]];

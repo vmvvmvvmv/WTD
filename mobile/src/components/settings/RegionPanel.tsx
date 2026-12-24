@@ -34,6 +34,7 @@ export function RegionPanel({
   isLocating,
   isSavingNotificationSettings,
   locationMessage,
+  notificationsBlocked,
   notificationsUnavailable,
   notificationRegionSearch,
   notificationSettings,
@@ -51,6 +52,7 @@ export function RegionPanel({
   isLocating: boolean;
   isSavingNotificationSettings: boolean;
   locationMessage: string;
+  notificationsBlocked: boolean;
   notificationsUnavailable: boolean;
   notificationRegionSearch: {
     isSearching: boolean;
@@ -219,7 +221,7 @@ export function RegionPanel({
         </View>
         {/* 다른 설정 줄과 같은 모양으로 두어 누를 수 있는 곳임을 보이게 한다. 누르면 아래에 고르는 줄이 펼쳐진다. */}
         <Pressable
-          accessibilityLabel={`알림 지역 ${notificationRegion.city} ${regionName(notificationRegion)}, ${fixedNotificationRegion ? '고정' : '현재 위치 따라감'}. 바꾸기`}
+          accessibilityLabel={`알림 지역 ${notificationRegion.city} ${regionName(notificationRegion)}, ${fixedNotificationRegion ? '고정' : gpsRegion ? '현재 위치 따라감' : '홈 지역 따라감'}. 바꾸기`}
           accessibilityRole="button"
           accessibilityState={{ expanded: isPickingNotificationRegion }}
           onPress={() => setIsPickingNotificationRegion((open) => !open)}
@@ -228,7 +230,7 @@ export function RegionPanel({
           <View style={styles.notificationLabelGroup}>
             <Text style={styles.notificationLabel}>알림 지역</Text>
             <Text style={styles.notificationDescription}>
-              {fixedNotificationRegion ? '이 지역으로 고정했어요' : '앱을 켠 곳(현재 위치)을 따라가요'}
+              {fixedNotificationRegion ? '이 지역으로 고정했어요' : gpsRegion ? '앱을 켠 곳(현재 위치)을 따라가요' : '홈에서 보는 지역을 따라가요'}
             </Text>
           </View>
           <Text numberOfLines={1} style={[styles.notificationLabel, { color: accentTone, flexShrink: 1 }]}>{notificationRegion.city} {regionName(notificationRegion)}</Text>
@@ -298,12 +300,12 @@ export function RegionPanel({
                 >
                   <View style={styles.notificationRegionChoiceText}>
                     <Text style={[styles.notificationRegionChoiceLabel, isChosen && { color: accentTone }]}>
-                      {region ? `${region.city} ${regionName(region)}` : '현재 위치 따라가기'}
+                      {region ? `${region.city} ${regionName(region)}` : gpsRegion ? '현재 위치 따라가기' : '홈 지역 따라가기'}
                     </Text>
                     <Text style={styles.notificationRegionChoiceHint}>
                       {region
                         ? '이 지역으로 고정해요.\n다른 곳에서 앱을 켜도 바뀌지 않아요.'
-                        : `앱을 켠 곳을 알림 지역으로 써요${followRegion ? ` (지금 ${regionName(followRegion)})` : ''}.`}
+                        : `${gpsRegion ? '앱을 켠 곳' : '홈에서 보는 지역'}을 알림 지역으로 써요${followRegion ? ` (지금 ${regionName(followRegion)})` : ''}.`}
                     </Text>
                   </View>
                   {isChosen && <DoodleIcon name="checkmark" size={20} />}
@@ -314,7 +316,7 @@ export function RegionPanel({
         )}
         <NotificationToggleRow
           disabled={isSavingNotificationSettings || notificationsUnavailable}
-          description="모든 알림을 한 번에 켜고 끄기"
+          description={notificationsBlocked ? '휴대폰에서 알림이 꺼져 있어요' : '모든 알림을 한 번에 켜고 끄기'}
           label={'알림 받기'}
           value={notificationSettings.enabled}
           onValueChange={(value) => onToggleNotificationSetting('enabled', value)}
@@ -477,7 +479,7 @@ function CalendarDefaultLeadOptions() {
   return (
     <View style={styles.outfitSensitivitySection}>
       <Text style={styles.outfitSensitivityLabel}>새 일정 알림 기본값</Text>
-      <View style={styles.outfitSensitivityOptions}>
+      <View style={[styles.calendarDurationRow, { marginTop: 8 }]}>
         {CALENDAR_DEFAULT_LEAD_OPTIONS.map((option) => {
           const selected = value === option.value;
           return (
@@ -489,9 +491,9 @@ function CalendarDefaultLeadOptions() {
                 setValue(option.value);
                 setCalendarDefaultLead(option.value);
               }}
-              style={({ pressed }) => [styles.outfitSensitivityButton, selected && styles.outfitSensitivityButtonSelected, selected && { borderBottomColor: accentTone }, pressed && styles.pressedFeedback]}
+              style={({ pressed }) => [styles.calendarDurationChip, { minHeight: 40 }, selected && { backgroundColor: accentTone, borderColor: accentTone }, pressed && styles.pressedFeedback]}
             >
-              <Text style={[styles.outfitSensitivityButtonText, selected && { color: accentTone }]}>{option.label}</Text>
+              <Text style={[styles.calendarDurationChipText, { fontSize: 14 }, selected && styles.calendarChipTextSelected]}>{option.label}</Text>
             </Pressable>
           );
         })}
