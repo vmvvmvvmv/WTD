@@ -12,11 +12,12 @@ const PER_THEME = 3;
 const DAILY_POOL = 12;
 const CAFE = '카페';
 const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000) || 0;
-// 앞순위 DAILY_POOL곳 안에서 날마다 다른 3곳(보여 주는 순서는 순위대로)
+// 앞순위 DAILY_POOL곳 안에서 날마다 다른 3곳(순위대로)을 앞에 두고, 나머지는 순위대로 뒤에
 const dailyPlaces = <T,>(places: T[], day: string) => {
   const pool = places.slice(0, DAILY_POOL);
-  if (pool.length <= PER_THEME) return pool;
-  return Array.from({ length: PER_THEME }, (_, index) => (dayNumber(day) * PER_THEME + index) % pool.length).sort((a, b) => a - b).map((index) => pool[index]);
+  if (pool.length <= PER_THEME) return places;
+  const today = Array.from({ length: PER_THEME }, (_, index) => (dayNumber(day) * PER_THEME + index) % pool.length).sort((a, b) => a - b).map((index) => pool[index]);
+  return [...today, ...places.filter((place) => !today.includes(place))];
 };
 // home: 내 위치 지역이면 가까운 곳 먼저, 검색한 지역이면 방문 순위 먼저(카페는 순위가 없어 함께 간 횟수).
 // outdoor가 아니면 실내만. 실내가 없는 지역은 비가 안 올 때(밤·미세먼지)만 바깥도 보여 줌.
@@ -45,13 +46,16 @@ export function guideThemes(all: GuidePlace[], { center, day, home, outdoor, rai
   return indoor.length > 0 || raining ? indoor : pick(all);
 }
 
-// 배너는 테마마다 한 곳만. 장소가 적어 늘 같은 3곳인 테마도 날마다 바뀌게 돌아가며 고름
-// 오늘 문을 닫은 곳은 같은 테마의 다음 장소로 바꾸고, 다 닫았으면 그 테마를 뺌
-export const bannerThemes = (themes: HotTheme[], day: string, isClosed: (place: HotPlace) => boolean = () => false): HotTheme[] => themes.flatMap((theme) => {
-  const first = dayNumber(day) % theme.places.length;
-  const place = [...theme.places.slice(first), ...theme.places.slice(0, first)].find((item) => !isClosed(item));
-  return place ? [{ ...theme, places: [place] }] : [];
-});
+// 옆으로 넘겨 보는 순서: 테마마다 한 곳씩 돌아가며 끝까지(한 칸에 한 곳). 장소가 적어 늘 같은 3곳인 테마도 첫 장소가 날마다 바뀜
+// 오늘 문을 닫은 곳은 빼고 같은 테마의 다음 장소로 채움
+export const bannerThemes = (themes: HotTheme[], day: string, isClosed: (place: HotPlace) => boolean = () => false): HotTheme[] => {
+  const open = themes.map(({ places }) => {
+    const today = places.slice(0, PER_THEME);
+    const first = dayNumber(day) % today.length;
+    return [...today.slice(first), ...today.slice(0, first), ...places.slice(PER_THEME)].filter((place) => !isClosed(place));
+  });
+  return Array.from({ length: Math.max(0, ...open.map((places) => places.length)) }, (_, round) => themes.flatMap((theme, index) => (open[index][round] ? [{ ...theme, places: [open[index][round]] }] : []))).flat();
+};
 
 // '네이버에서 더 보기': 네이버 지도 검색 화면만 엶(네이버 자료를 받거나 저장하지 않음). 두 낱말짜리 테마는 검색이 잘 되는 말 하나로
 const NAVER_WORDS: Record<string, string> = { '거리·마을': '가볼만한 거리', '바닷가': '해수욕장', '숲·공원': '공원', '자연 명소': '명소', '전망 명소': '전망대', '전시·박물관': '박물관', '전통·역사': '문화유적', '항구·시장': '시장', '호수·계곡': '계곡' };

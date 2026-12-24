@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, Text, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
@@ -23,7 +23,7 @@ import { COPY } from '../../constants/copy';
 import { DayFrame } from './DayFrame';
 import { PlaceDetail } from './PlaceDetail';
 
-const showSource = () => askConfirm('가 볼 만한 곳', '한국관광공사 관광정보와 방문 데이터 기준이에요.\n운영 시간은 현지 사정에 따라 다를 수 있어요.', [{ style: 'cancel', text: '확인' }]);
+const showSource = () => askConfirm('방문해볼만한 곳', '한국관광공사 관광정보와 방문 데이터 기준이에요.\n운영 시간은 현지 사정에 따라 다를 수 있어요.', [{ style: 'cancel', text: '확인' }]);
 
 // 끝난 일정의 캡슐. 남은 일정은 캘린더와 같은 종류 색(날씨는 안의 그림이 말해 줌)
 const DONE_COLOR = '#E9EBEF';
@@ -42,6 +42,7 @@ export function HomeActivityGuideList({
   hotLoading,
   hotRegion,
   onAddHotPlace,
+  onMoreHotPlaces,
   onMoveCalendarEvent,
   onAddToday,
   onOpenCalendar,
@@ -61,13 +62,15 @@ export function HomeActivityGuideList({
   bestOutingWindow: BestOutingWindow | null;
   defaultActivityGuides: ReturnType<typeof buildDefaultActivityGuides>;
   hidden: boolean;
-  // 테마마다 그날의 한 곳
+  // 한 칸에 한 곳. 테마를 돌아가며 이어짐
   hotGroups?: HotTheme[];
   // 장소 목록이나 운영 시간을 받는 중
   hotLoading?: boolean;
   // '네이버에서 더 보기' 검색에 넣을 지역
   hotRegion?: { city?: string; name?: string; region?: string };
   onAddHotPlace?: (place: HotPlace) => void;
+  // 장소를 끝까지 넘겼을 때
+  onMoreHotPlaces?: () => void;
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
   // 캘린더의 오늘 창을 엶(없으면 캘린더로 이동)
   onAddToday?: () => void;
@@ -99,11 +102,19 @@ export function HomeActivityGuideList({
   const headNote = [badTime, rainNote].filter(Boolean).join(' · ');
 
   const places = groups.length > 0 ? (
-    <ScrollView contentContainerStyle={styles.dayFlowPlaceStripContent} horizontal showsHorizontalScrollIndicator={false} style={styles.dayFlowPlaceStrip}>
-      {groups.map(({ kind, places: [place] }) => {
+    <FlatList
+      contentContainerStyle={styles.dayFlowPlaceStripContent}
+      data={groups}
+      horizontal
+      // 지역이 바뀌면 처음부터
+      key={groups[0].places[0].id}
+      keyExtractor={(group) => group.places[0].id}
+      onEndReached={onMoreHotPlaces}
+      onEndReachedThreshold={1}
+      renderItem={({ item: { kind, places: [place] } }) => {
         const openText = placeOpenText(place.info, placeTime);
         return (
-          <View key={place.id} style={styles.dayFlowPlace}>
+          <View style={styles.dayFlowPlace}>
             <Pressable
               accessibilityLabel={[place.label, kind, formatDistanceKm(place.distanceKm), placeInfoLine(place.info)].filter(Boolean).join(', ')}
               accessibilityHint="자세히 봐요"
@@ -131,8 +142,10 @@ export function HomeActivityGuideList({
             </View>
           </View>
         );
-      })}
-    </ScrollView>
+      }}
+      showsHorizontalScrollIndicator={false}
+      style={styles.dayFlowPlaceStrip}
+    />
   ) : hotLoading ? <Text style={styles.dayFlowMeta}>찾는 중…</Text> : null;
 
   const eventRow = ({ event, hours, item }: (typeof mine)[number]) => {
@@ -226,9 +239,9 @@ export function HomeActivityGuideList({
       {places && (
         <View style={styles.dayFlowPlaces}>
           <View style={styles.dayFlowTitleRow}>
-            <Text style={styles.dayFlowTitle}>{rainNote || (groups.length > 0 && groups.every((group) => group.places[0].indoor)) ? '실내 가 볼 만한 곳' : '가 볼 만한 곳'}</Text>
+            <Text style={styles.dayFlowTitle}>{rainNote || (groups.length > 0 && groups.every((group) => group.places[0].indoor)) ? '방문해볼만한 실내 장소' : '방문해볼만한 곳'}</Text>
             {/* 고른 기준은 눌렀을 때만 */}
-            <Pressable accessibilityLabel="가 볼 만한 곳을 고른 기준 보기" accessibilityRole="button" hitSlop={14} onPress={showSource} style={({ pressed }) => pressed && styles.pressedFeedback}>
+            <Pressable accessibilityLabel="방문해볼만한 곳을 고른 기준 보기" accessibilityRole="button" hitSlop={14} onPress={showSource} style={({ pressed }) => pressed && styles.pressedFeedback}>
               <DoodleIcon name="information-circle" noSpark size={15} />
             </Pressable>
           </View>

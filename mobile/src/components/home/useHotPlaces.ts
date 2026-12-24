@@ -10,14 +10,17 @@ const remember = <T,>(cache: Map<string, Promise<T>>, key: string, load: () => P
   if (!cache.has(key)) cache.set(key, load().catch((error) => { cache.delete(key); throw error; }));
   return cache.get(key)!;
 };
+// 처음에 함께 보여 줄 수, 끝까지 넘길 때마다 더 받을 수
+const FIRST = 4;
+const MORE = 6;
 // 실패하면 3초, 6초 … 48초 뒤 다시
 const retryDelay = (attempt: number) => 3000 * 2 ** Math.min(attempt, 4);
 
 type Options = { center?: { lat: number; lng: number } | null; day: string; home: boolean; outdoor: boolean; raining: boolean; time: string; until?: string };
 
-// 추천 가이드의 테마와 장소(테마마다 한 곳): 지역 목록을 한 번 받아 폰에서 고름(guideThemes). 운영 시간·소개는 보이는 장소만 뒤이어 받음.
+// 추천 가이드의 장소: 지역 목록을 한 번 받아 폰에서 고름(guideThemes). 운영 시간·소개는 보이는 장소만 뒤이어 받고, 끝까지 넘기면 loadMore로 이어서.
 // loading은 처음 받는 동안과 운영 시간을 확인하는 동안. 한 번이라도 실패하면 오늘 날씨 안내를 보여 주며 뒤에서 다시 받음
-export function useHotThemes({ center, day, home, outdoor, raining, time, until }: Options): { loading: boolean; themes: HotTheme[] } {
+export function useHotThemes({ center, day, home, outdoor, raining, time, until }: Options): { loadMore: () => void; loading: boolean; themes: HotTheme[] } {
   const { lat, lng } = center ?? {};
   const key = lat !== undefined && lng !== undefined ? `${lat},${lng}` : '';
   const [lists, setLists] = useState<Record<string, GuidePlace[]>>({});
@@ -38,7 +41,9 @@ export function useHotThemes({ center, day, home, outdoor, raining, time, until 
   }, [all, attempt, key, lat, lng]);
   const candidates = useMemo(() => (all && lat !== undefined && lng !== undefined ? guideThemes(all, { center: { lat, lng }, day, home, outdoor, raining }) : []), [all, day, home, lat, lng, outdoor, raining]);
   // 운영 시간을 받아 보니 오늘 끝난 곳이면 같은 테마의 다음 장소로(그 장소의 운영 시간도 이어서 받음)
-  const themes = useMemo(() => bannerThemes(candidates, day, (place) => isClosedToday(infos[place.id], day, time, until)), [candidates, day, infos, time, until]);
+  const [more, setMore] = useState({ count: 0, key: '' });
+  const limit = FIRST + (more.key === key ? more.count : 0);
+  const themes = useMemo(() => bannerThemes(candidates, day, (place) => isClosedToday(infos[place.id], day, time, until)).slice(0, limit), [candidates, day, infos, limit, time, until]);
   const shownIds = themes.map((theme) => theme.places[0].id).join();
   useEffect(() => {
     let alive = true;
@@ -66,10 +71,14 @@ export function useHotThemes({ center, day, home, outdoor, raining, time, until 
     if (shownIds) loadInfos(shownIds.split(','), 0);
     return () => { alive = false; clearTimeout(timer); };
   }, [shownIds]);
-  // 운영 시간을 확인하기 전에 보여 주면 닫은 곳이 잠깐 나왔다 바뀌어서, 보여 줄 곳을 다 확인할 때까지는 '찾는 중'
-  const checked = themes.every((theme) => infos[theme.places[0].id]);
+  // 운영 시간을 확인하기 전에 보여 주면 닫은 곳이 잠깐 나왔다 바뀌어서, 확인한 곳까지만 보여 줌. 처음 몇 곳을 다 확인할 때까지는 '찾는 중'
+  const unchecked = themes.findIndex((theme) => !infos[theme.places[0].id]);
+  const ready = unchecked < 0 ? themes.length : unchecked;
+  const checked = ready >= Math.min(FIRST, themes.length);
   return {
+    // 받는 중에 또 불려도 보이는 곳보다 MORE곳까지만 앞서 받음
+    loadMore: () => { if (ready + MORE > limit) setMore({ count: ready + MORE - FIRST, key }); },
     loading: !!key && ((!all && attempt === 0) || !checked),
-    themes: useMemo(() => (checked ? themes : []).map((theme) => ({ ...theme, places: theme.places.map((place) => ({ ...place, info: infos[place.id] })) })), [checked, infos, themes]),
+    themes: useMemo(() => (checked ? themes.slice(0, ready) : []).map((theme) => ({ ...theme, places: theme.places.map((place) => ({ ...place, info: infos[place.id] })) })), [checked, infos, ready, themes]),
   };
 }

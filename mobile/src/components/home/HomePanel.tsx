@@ -263,7 +263,7 @@ export function HomePanel({
   // 추천 장소 일정은 산책하기 좋은 시간에(이미 시작됐으면 다음 정시)
   const walkFrom = walkWithPlace && hourText(Math.max(walkWithPlace.startHour, Math.min(23, now.getHours() + 1)));
   const placeTime = walkFrom ?? hourText(now.getHours() + 1);
-  const { loading: hotLoading, themes: hotRows } = useHotThemes({
+  const { loadMore: loadMoreHot, loading: hotLoading, themes: hotRows } = useHotThemes({
     center: hotPlaceCenter, day: todayDateLabel, home: !!hotPlaceIsHome, outdoor: !!walkWithPlace, raining: !!rainNote,
     // 산책 시간에 붙일 곳은 그 시간에 여는 곳만. 아니면 지금 나서서 닿을 다음 정시(밤 11시 넘으면 24:00)부터 여는 곳
     time: placeTime,
@@ -360,6 +360,7 @@ export function HomePanel({
           onAddToday={onAddToday}
           hotGroups={hotRows}
           hotLoading={hotLoading}
+          onMoreHotPlaces={loadMoreHot}
           hotRegion={outfitFallbackLocation}
           rainNote={rainNote}
           onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, openSlot(place.info, walkFrom ? { date: todayDateLabel, time: walkFrom } : nextWholeHourDateTime(todayDateLabel)), !place.indoor, makeCalendarId(), outfitFallbackLocation)) : undefined}
