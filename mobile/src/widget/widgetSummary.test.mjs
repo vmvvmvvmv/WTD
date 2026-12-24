@@ -127,6 +127,8 @@ test('알림창 날씨는 제목에 기온·날씨·먼지, 본문에 다음 일
     statusBarWeatherContent({ dustLabel: '보통', regionLabel: '역삼동', weatherLabel: '' }),
     { body: '오늘 일정이 없어요', subtitle: '역삼동', title: '미세먼지 보통' },
   );
+  // 있던 일정이 모두 끝났으면 '없어요'라고 하지 않는다.
+  assert.equal(statusBarWeatherContent({ dustLabel: '보통', eventsDone: true, regionLabel: '역삼동', weatherLabel: '' }).body, '오늘 일정이 끝났어요');
 });
 
 test('알림 시각은 오전·오후로 쓰고 같은 쪽이면 한 번만 쓴다', async () => {

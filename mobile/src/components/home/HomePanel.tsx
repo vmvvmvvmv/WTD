@@ -7,7 +7,7 @@ import type { CalendarEvent } from '../../types/calendar';
 import type { HourlyDustItem, PastDustItem, PredictionResponse } from '../../types/dust';
 import type { OutfitFigure, OutfitRecommendation, OutfitSensitivity } from '../../types/outfit';
 import type { WeatherHourlyItem, WeatherMidTermItem, WeatherState } from '../../types/weather';
-import { findBestOutingWindow, firstOpenHour, outingHours } from '../../features/dashboard/bestOutingWindow';
+import { findBestOutingWindow, firstOpenHour, outingHours, withoutNowRainChance } from '../../features/dashboard/bestOutingWindow';
 import { badTimeText } from '../../features/dashboard/dayCapsules';
 import { buildDefaultActivityGuides } from '../../features/dashboard/defaultActivityGuides';
 import { buildHomeActivityGuideItems, type HomeActivityGuideItem } from '../../features/dashboard/homeActivityGuidePresenter';
@@ -151,6 +151,8 @@ export function HomePanel({
   const activeHomeSectionIndex = Math.max(0, homeSectionTabs.findIndex((tab) => tab.key === activeHomeSection));
   const now = new Date();
   const nowHour = firstOpenHour(now);
+  const clockHour = now.getHours();
+  const rainTextItems = useMemo(() => withoutNowRainChance(weatherHourlyItems, todayDateLabel, clockHour), [clockHour, todayDateLabel, weatherHourlyItems]);
   const dayHours = useMemo(() => outingHours({
     dustItems: [...(todayDustItems ?? []), ...hourlyItems],
     fallbackPm10: currentPm10,
@@ -159,6 +161,13 @@ export function HomePanel({
     weatherItems: [...(weatherTodayPastItems ?? []), ...weatherHourlyItems],
     whoDust,
   }), [currentPm10, hourlyItems, sensitiveMode, todayDateLabel, todayDustItems, weatherHourlyItems, weatherTodayPastItems, whoDust]);
+  const badTime = useMemo(() => badTimeText(outingHours({
+    dustItems: [...(todayDustItems ?? []), ...hourlyItems],
+    fallbackPm10: currentPm10,
+    todayDateLabel,
+    weatherItems: rainTextItems,
+    whoDust,
+  }), nowHour), [currentPm10, hourlyItems, nowHour, rainTextItems, todayDateLabel, todayDustItems, whoDust]);
   const bestOutingWindow = useMemo(() => findBestOutingWindow({ hours: dayHours, nowHour }), [dayHours, nowHour]);
   const todayCalendarEvents = useMemo(() => (calendarEvents ?? [])
     .filter((event) => isDateInEventRange(todayDateLabel, event))
@@ -238,10 +247,10 @@ export function HomePanel({
       nowHour,
       sensitive: sensitiveMode,
       todayDateLabel,
-      weatherItems: weatherHourlyItems,
+      weatherItems: rainTextItems,
       whoDust,
     })),
-    [activityGuideRows.length, bestOutingWindow, currentPm10, nowHour, sensitiveMode, todayDateLabel, weatherHourlyItems, whoDust],
+    [activityGuideRows.length, bestOutingWindow, currentPm10, nowHour, rainTextItems, sensitiveMode, todayDateLabel, whoDust],
   );
   // 추천 가이드: 일정이 있든 없든 테마마다 한 곳. 산책 좋은 시간이 있으면 바깥 명소, 없으면 실내.
   // 지금 비·눈이 오면 갈 곳 위에 '비는 아침 8시쯤 그쳐요' 한 줄을 두고 실내를 먼저 보여 줌(배너 비 효과와 같은 기준)
@@ -341,7 +350,7 @@ export function HomePanel({
           dayHours={frameHours}
           tomorrow={{ date: tomorrowDateLabel, hours: tomorrowHours }}
           whoDust={whoDust}
-          badTime={rainNote ? undefined : badTimeText(dayHours, nowHour)}
+          badTime={rainNote ? undefined : badTime}
           bestOutingWindow={bestOutingWindow}
           placeTime={placeTime}
           todayDateLabel={todayDateLabel}

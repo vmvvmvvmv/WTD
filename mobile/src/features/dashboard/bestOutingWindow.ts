@@ -34,6 +34,11 @@ const GOOD_SCORE = 62;
 // 배너·일정 가이드·산책 시간·옷차림(서버)이 모두 이 기준이라 '3시 비'와 '6시부터 비'가 엇갈리지 않음.
 export const firstOpenHour = (now: Date) => now.getHours() + (now.getMinutes() >= 30 ? 1 : 0);
 
+// '비가 온다'고 말하는 글에 쓰는 예보: 이번 시각은 강수확률을 빼서 안 오는데 지금부터 비로 나오지 않게 한다(forecastHour의 현재 칸과 같은 기준).
+// 산책 시간 추천에는 쓰지 않는다(비 올 확률이 높은 지금을 나가기 좋다고 하지 않게).
+export const withoutNowRainChance = (items: WeatherHourlyItem[], todayDateLabel: string, clockHour: number) => items
+  .map((item) => (dateOf(item) === todayDateLabel && hourOf(item) === clockHour ? { ...item, rain_probability: undefined } : item));
+
 function hourOf(item: { hour?: string; measuredAt?: string }) {
   const text = item.hour?.slice(0, 2) || item.measuredAt?.slice(11, 13);
   const hour = Number(text);

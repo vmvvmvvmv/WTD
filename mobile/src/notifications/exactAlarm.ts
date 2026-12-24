@@ -10,7 +10,7 @@ const ExactAlarm = Platform.OS === 'android'
 
 export const canScheduleExactAlarms = () => ExactAlarm?.canSchedule() ?? true;
 
-// 일정 알림이 필요할 때(알림 시간을 고르거나 일정 알림을 켤 때) 권한이 없으면 묻는다. 거절해도 앱을 켤 때마다 한 번만 묻는다.
+// 일정 알림이 필요할 때(알림 시간을 고르거나 일정 알림을 켜거나 알림 단 일정을 저장할 때) 권한이 없으면 묻는다. 거절해도 앱을 켤 때마다 한 번만 묻는다.
 let askedThisRun = false;
 export function askExactAlarmIfNeeded() {
   if (askedThisRun || canScheduleExactAlarms()) return;

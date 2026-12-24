@@ -15,7 +15,8 @@ export function forecastHour(item: WeatherHourlyItem, index: number, todayDateLa
     hour,
     isCurrent,
     // 비·눈이 예보됐거나 강수확률 60% 이상인 시간은 파란색으로 강조합니다.
-    isRainy: isWetHour({ label: item.label, rainMm, rainProbability }),
+    // 현재 칸은 확률로 정하지 않는다(안 오는데 '현재~ 비'로 나오지 않게).
+    isRainy: isWetHour({ label: item.label, rainMm, rainProbability: isCurrent ? undefined : rainProbability }),
     key: `${date || item.measuredAt || 'hour'}-${item.hour || index}`,
     label: item.label || '날씨 확인 중',
     rainMm,

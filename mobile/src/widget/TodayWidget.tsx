@@ -3,7 +3,7 @@ import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from 'r
 import type { WidgetData } from './widgetData';
 import { widgetIconSvg, type WidgetIconName } from './widgetIcons';
 import { widgetSceneArt } from './widgetSceneArt';
-import { WIDGET_TEXT, type WidgetBackground } from './widgetSummary';
+import { noNextEventText, WIDGET_TEXT, type WidgetBackground } from './widgetSummary';
 import { EVENT_TEXT_COLOR } from '../components/calendar/calendarUtils';
 import type { WidgetMonthTheme } from '../storage/appStorage';
 import { WEATHER_SCENE_COLORS } from '../theme/weatherTheme';
@@ -88,7 +88,7 @@ function WideLayout({ data, text }: { data: WidgetData; text: Palette }) {
               <TextWidget style={{ color: text.main, fontSize: 24, fontWeight: '700' }} text={event.time} />
             </IconRow>
           )}
-          <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700', textAlign: 'right' }} text={event?.title ?? COPY.noEventsToday} truncate="END" />
+          <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700', textAlign: 'right' }} text={event?.title ?? noNextEventText(data)} truncate="END" />
           <IconRow color={text} icon={event?.riskIcon ?? 'time'} size={16}>
             <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700', textAlign: 'right' }} text={event?.riskLine ?? COPY.addEvent} />
           </IconRow>
@@ -117,7 +117,7 @@ function SmallLayout({ data, text }: { data: WidgetData; text: Palette }) {
       </FlexWidget>
       <FlexWidget {...eventClick(event)} style={{ width: 'match_parent' }}>
         <IconRow color={text} icon={event?.riskIcon ?? 'time'} size={16}>
-          <TextWidget maxLines={1} style={{ color: text.main, fontSize: 12, fontWeight: '700' }} text={event ? `${event.time} ${event.title}` : COPY.noEventsToday} truncate="END" />
+          <TextWidget maxLines={1} style={{ color: text.main, fontSize: 12, fontWeight: '700' }} text={event ? `${event.time} ${event.title}` : noNextEventText(data)} truncate="END" />
         </IconRow>
       </FlexWidget>
     </FlexWidget>
@@ -136,7 +136,7 @@ function LineLayout({ data, text }: { data: WidgetData; text: Palette }) {
         <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 11, fontWeight: '700' }} text={dustText(data)} />
       </FlexWidget>
       <FlexWidget {...eventClick(event)} style={{ alignItems: 'flex-end', flex: 1, flexDirection: 'column', marginLeft: 8 }}>
-        <TextWidget maxLines={1} style={{ color: text.main, fontSize: 13, fontWeight: '700', textAlign: 'right' }} text={event ? `${event.time} ${event.title}` : COPY.noEventsToday} truncate="END" />
+        <TextWidget maxLines={1} style={{ color: text.main, fontSize: 13, fontWeight: '700', textAlign: 'right' }} text={event ? `${event.time} ${event.title}` : noNextEventText(data)} truncate="END" />
         <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 11, fontWeight: '700', textAlign: 'right' }} text={event?.riskLine ?? COPY.addEvent} truncate="END" />
       </FlexWidget>
     </FlexWidget>
@@ -159,7 +159,7 @@ function TallLayout({ data, text }: { data: WidgetData; text: Palette }) {
             <TextWidget style={{ color: text.main, fontSize: 20, fontWeight: '700' }} text={event.time} />
           </IconRow>
         )}
-        <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700' }} text={event?.title ?? COPY.noEventsToday} truncate="END" />
+        <TextWidget maxLines={1} style={{ color: text.main, fontSize: 14, fontWeight: '700' }} text={event?.title ?? noNextEventText(data)} truncate="END" />
         <IconRow color={text} icon={event?.riskIcon ?? 'time'} size={16}>
           <TextWidget maxLines={1} style={{ color: text.sub, fontSize: 12, fontWeight: '700' }} text={event?.riskLine ?? COPY.addEvent} truncate="END" />
         </IconRow>

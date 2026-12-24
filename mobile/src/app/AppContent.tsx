@@ -98,7 +98,7 @@ export function AppContent() {
   const locationDeferredRef = useRef(false);
   const [onboardingBusy, setOnboardingBusy] = useState(false);
   const {
-    calendarTipSeen, closeTutorialForNow, dismissCalendarTip, finishTutorialWithHint, firstEventPending, hydrate: hydrateTutorial,
+    calendarTipSeen, closeTutorialForNow, dismissCalendarTip, finishTutorial, finishTutorialWithHint, firstEventPending, hydrate: hydrateTutorial,
     onEditorClosed, onEventSaved, setTutorialMode, startFirstEvent, tutorialMode,
   } = useAppTutorial({ askNotifications: () => askNotificationChoice(), notify: setNotificationMessage, openCalendarAdd: () => setCalendarAddDate(toIsoDate(new Date())), switchTab: (tab) => switchTab(tab) });
   useAppNavigationEvents(activeTab, setActiveTab, setNotificationMessage, {
@@ -594,7 +594,8 @@ export function AppContent() {
         <UsageGuide
           busy={onboardingBusy}
           headerColor={topThemeColor}
-          onBack={() => finishAfterLocation(finishTutorialWithHint)}
+          // 설정에서 연 사람에게는 '설정에서 볼 수 있어요'라고 알려 주지 않는다.
+          onBack={() => finishAfterLocation(activeTab === 'account' ? finishTutorial : finishTutorialWithHint)}
           onStart={() => finishAfterLocation(startFirstEvent)}
         />
       )}
