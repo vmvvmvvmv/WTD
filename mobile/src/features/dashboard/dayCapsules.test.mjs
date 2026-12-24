@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { badTimeText, capsuleHeight, dayOrder, eventHours, worstDust } = await import('./dayCapsules.ts');
+const { badTimeText, capsuleHeight, dayOrder, eventHours, walkTitle, worstDust } = await import('./dayCapsules.ts');
 
 const day = (bad = {}) => Array.from({ length: 24 }, (_, hour) => ({ badReason: bad[hour], comfort: 0, hour, level: bad[hour] ? 'bad' : 'good', score: 100 }));
 const rain = (from, to) => Object.fromEntries(Array.from({ length: to - from }, (_, index) => [from + index, '비']));
@@ -22,6 +22,10 @@ test('일정이 오늘 차지하는 시각만 본다', () => {
   assert.deepEqual(hours({ time: '23:30' }), [23.5, 24]);
   assert.deepEqual(hours({ endDate: '2026-12-23', endTime: '10:00' }), [14.5, 24]);
   assert.deepEqual(hours({ date: '2026-12-21', endDate: today, endTime: '10:00' }), [0, 10]);
+});
+
+test('산책 추천은 시작 시각에 맞는 이름으로 부른다', () => {
+  assert.deepEqual([6, 10, 11, 16, 17, 19, 20].map((hour) => walkTitle(hour).split(' ')[0]), ['아침', '아침', '낮', '낮', '저녁', '저녁', '밤']);
 });
 
 test('캡슐은 긴 일정일수록 길고 범위를 벗어나지 않는다', () => {

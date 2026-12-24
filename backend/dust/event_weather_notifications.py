@@ -15,7 +15,7 @@ from dust.models import DustNotificationLog, NotificationDevice, WeatherMidTermF
 from dust.services.stations import _current_station_location
 from dust.weather_morning_notifications import (
     RAIN_PROBABILITY_THRESHOLD, SOON_QUIET_HOURS, ExpoDeviceNotRegistered, WeatherMorningResult,
-    _event_hours, _event_start, _hour, _is_rain, _is_snow, _station_for_region, claim_notification, send_expo_push,
+    SOON_BRING, _event_hours, _event_start, _hour, _is_rain, _is_snow, _station_for_region, bring_text, claim_notification, hour_text, send_expo_push,
     weather_points_for_region,
 )
 
@@ -66,6 +66,14 @@ def _push(device: NotificationDevice, title: str, body: str, data: dict, write: 
     device.last_sent_at = timezone.now()
     device.save(update_fields=["last_sent_at", "updated_at"])
     return "sent"
+
+
+def build_change_message(region: str, changes: list[tuple[datetime, str]], today: date) -> tuple[str, str]:
+    """예: '내일 오후 2시 일정에 비 예보가 생겼어요.' / '우산을 챙기면 좋아요.'"""
+    changes = sorted(changes)
+    lines = [f"{_day_word(start.date(), today)} {hour_text(start.hour, start.minute)} 일정에 {hazard} 예보가 생겼어요." for start, hazard in changes[:3]]
+    snow = any(hazard == "눈" for _start, hazard in changes)
+    return region, "\n".join(lines + [bring_text(SOON_BRING["snow" if snow else "rain"])])
 
 
 def event_weather_changes(device: NotificationDevice, now: datetime, points_for_day: Callable[[date], list], remember: bool = True) -> list[tuple[datetime, str]]:
@@ -123,16 +131,7 @@ def send_event_weather_change_notifications(now: datetime | None = None, dry_run
         if not changes:
             skipped += 1
             continue
-        today = local_now.date()
-        lines = [f"{_day_word(start.date(), today)} {start:%H:%M} 일정 시간에 {hazard} 소식이 새로 들어왔습니다." for start, hazard in sorted(changes)[:3]]
-        body = "\n".join(lines) + ("\n우산 챙기시면 좋겠습니다." if any(hazard == "비" for _start, hazard in changes) else "\n길이 미끄러울 수 있으니 조심하셔야겠습니다.")
-        hazards = "·".join(dict.fromkeys(hazard for _start, hazard in sorted(changes)))
-        place = f"{device.city} {device.region}"
-        # 접힌 알림에서도 다 보이게 짧은 말머리 + 핵심만, 지역은 본문 앞에(12-19 사용자 결정). 예: '[일정] 내일 14시 비', 여럿이면 '[일정] 2개 비·눈'.
-        first_start, first_hazard = min(changes)
-        title = (f"[일정] {_day_word(first_start.date(), today)} {_hour_word(first_start)} {first_hazard}" if len(changes) == 1
-                 else f"[일정] {len(changes)}개 {hazards}")
-        body = f"{place} | {body}"
+        title, body = build_change_message(f"{device.city} {device.region}", changes, local_now.date())
         if dry_run:
             write(f"[dry-run] {title} - {body}")
             sent += 1
@@ -169,21 +168,14 @@ def _midterm_hazard(row: WeatherMidTermForecast, hour: int) -> str | None:
     return None
 
 
-def _hour_word(start: datetime) -> str:
-    """14:00 → '14시', 14:30 → '14시 30분'."""
-    return f"{start.hour}시" + (f" {start.minute}분" if start.minute else "")
-
-
 def build_weekly_message(region: str, results: list[tuple[datetime, str | None]]) -> tuple[str, str]:
     """results: 다음 주 일정마다 (시작, '비'|'눈'|None). (제목, 본문)."""
     wet = [(start, hazard) for start, hazard in sorted(results) if hazard]
     names = "·".join(dict.fromkeys(hazard for _start, hazard in wet))
-    title = f"[주간] 일정 {len(wet)}개 {names}" if wet else "[주간] 일정 비·눈 없음"
     if not wet:
-        return title, f"{region} | 다음 주 일정 {len(results)}개 모두 비·눈 소식은 없겠습니다."
-    lines = [f"{region} | 다음 주에는 일정 {len(results)}개 가운데 {len(wet)}개에 비나 눈 소식이 있겠습니다."]
-    lines.append(" · ".join(f"{WEEKDAYS[start.weekday()]} {start:%H:%M} {hazard}" for start, hazard in wet[:4]) + (" 등" if len(wet) > 4 else ""))
-    return title, "\n".join(lines)
+        return region, f"다음 주 일정 {len(results)}개 모두 비·눈 예보가 없어요."
+    times = ", ".join(f"{WEEKDAYS[start.weekday()]} {hour_text(start.hour, start.minute)} {hazard}" for start, hazard in wet[:4]) + (" 등" if len(wet) > 4 else "")
+    return region, f"다음 주 일정 {len(results)}개 중 {len(wet)}개에 {names} 예보가 있어요.\n{times}"
 
 
 def send_weekly_event_weather_summary(now: datetime | None = None, dry_run: bool = False, force: bool = False, write: Callable[[str], None] | None = None) -> WeatherMorningResult:

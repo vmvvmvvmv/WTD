@@ -14,8 +14,8 @@ export function useEffect() {}`,
   'expo-file-system/legacy': `export const documentDirectory = 'file:///app/';`,
   'expo-location': `
 export const Accuracy = { Balanced: 3 };
-export async function getForegroundPermissionsAsync() { return { granted: true, status: 'granted' }; }
-export async function requestForegroundPermissionsAsync() { return { granted: true, status: 'granted' }; }
+export async function getForegroundPermissionsAsync() { return globalThis.__denied ?? { granted: true, status: 'granted' }; }
+export async function requestForegroundPermissionsAsync() { return globalThis.__denied ? { ...globalThis.__denied, canAskAgain: false } : { granted: true, status: 'granted' }; }
 export async function hasServicesEnabledAsync() { return true; }
 export async function getLastKnownPositionAsync() { return { coords: { latitude: 37.5, longitude: 127.0 } }; }
 export async function getCurrentPositionAsync() { return null; }`,
@@ -66,4 +66,18 @@ test('현재 위치 찾기: 측정소 목록을 못 받으면 영어 오류 대�
   const messages = globalThis.__sets.filter((value) => typeof value === 'string');
   assert.ok(messages.some((message) => message.startsWith('측정소 목록을 불러오지 못했어요.')), messages.join(' | '));
   assert.ok(!messages.some((message) => message.includes('Network request failed')));
+});
+
+test('위치 권한: 더 물을 수 없을 때만 휴대폰 설정으로 안내하고, 방금 거절한 때는 안내하지 않는다', async () => {
+  const { locateNearestRegion } = useRegions(true, () => undefined);
+  for (const canAskAgain of [true, false]) {
+    globalThis.__denied = { canAskAgain, granted: false, status: 'denied' };
+    globalThis.__sets = [];
+    let blocked = 0;
+    const result = await locateNearestRegion({ ensureMapStations: async () => [station], onBlocked: () => { blocked += 1; } });
+    assert.equal(result, null);
+    assert.equal(blocked, canAskAgain ? 0 : 1);
+    assert.ok(globalThis.__sets.includes('위치 권한이 꺼져 있어요.\n휴대폰 설정에서 켜 주세요.'));
+  }
+  globalThis.__denied = undefined;
 });

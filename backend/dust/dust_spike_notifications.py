@@ -53,12 +53,10 @@ def build_dust_spike_message(region: str, sido: str, measurement, forecast: tupl
         if names:
             worst = max((_pm_grade(v, b, vb) for v, b, vb in ((measurement.pm10_value, BAD_PM10, VERY_BAD_PM10), (measurement.pm25_value, BAD_PM25, VERY_BAD_PM25)) if v is not None and _pm_grade(v, b, vb)), key=lambda grade: grade == "매우 나쁨")
             label = "·".join(names)
-            what = "" if label == "미세먼지" else f"{label} "  # 말머리가 이미 '미세먼지'라 겹치지 않게
-            return f"[미세먼지] {what}'{worst}'", f"{region} | 현재 {label} 농도가 '{worst}' 수준입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."
+            return region, f"지금 {label}가 {'매우 ' if worst == '매우 나쁨' else ''}나빠요.\n마스크를 챙기면 좋아요."
     grade, _announced = forecast
     if grade in ("나쁨", "매우나쁨"):
-        grade_text = "매우 나쁨" if grade == "매우나쁨" else "나쁨"
-        return f"[미세먼지] 예보 '{grade_text}'", f"{sido} | 오늘 미세먼지 예보는 '{grade_text}'입니다. 외출하실 때는 마스크 챙기시는 게 좋겠습니다."
+        return region, f"오늘 {sido} 미세먼지가 {'매우 ' if grade == '매우나쁨' else ''}나쁠 수 있어요.\n마스크를 챙기면 좋아요."
     return None
 
 

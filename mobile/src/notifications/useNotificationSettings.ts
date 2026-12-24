@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { askConfirm } from '../components/shared/ConfirmSheet';
+import type { NotificationChoice } from '../components/shared/NotificationChoiceSheet';
 import { registerNotificationDevice } from '../api/dustEndpoints';
 import { DEFAULT_NOTIFICATION_SETTINGS } from '../constants/dust';
 import { IS_EXPO_GO } from '../config/runtime';
@@ -40,21 +41,55 @@ export function useNotificationSettings(
     return () => subscription.remove();
   }, []);
   // 사용자가 알림을 켜겠다고 했을 때만 OS 권한 창을 띄운다. 끝나면 서버 등록을 다시 돌린다.
+  const askedThisRunRef = useRef(false);
   const askPermission = async () => {
+    askedThisRunRef.current = true;
     const granted = await requestNotificationPermission().catch(() => false);
     setPermissionAllowed(granted);
     return granted;
   };
-  // 알림을 단 일정을 저장했는데 권한이 막혀 있으면 알려 준다. OS 권한 창이 뜰 수 있으면 예약할 때 그 창이 뜨니 묻지 않는다.
+  // 받을 알림을 고르는 시트(NotificationChoiceSheet). '허용하기'를 누르면 고른 대로 켜고 OS 권한 창을 띄운다. 답을 마치면 끝나는 Promise.
+  const [choosing, setChoosing] = useState(false);
+  const choiceDoneRef = useRef<(() => void) | null>(null);
+  const askChoice = () => {
+    askedThisRunRef.current = true;
+    return new Promise<void>((resolve) => {
+      choiceDoneRef.current = resolve;
+      setChoosing(true);
+    });
+  };
+  const answerChoice = async (choice: NotificationChoice | null) => {
+    setChoosing(false);
+    if (choice) {
+      setSettings((current) => ({ ...current, ...choice, enabled: true }));
+      await askPermission();
+    }
+    choiceDoneRef.current?.();
+    choiceDoneRef.current = null;
+  };
+  // 서버에 등록한 적이 없으면 서버 알림은 꺼진 채로 보여 주고 직접 켜게 한다.
+  const choiceSheet = choosing ? {
+    initial: {
+      calendarReminders: settings.calendarReminders,
+      dustSpikeAlerts: !!serverPushToken && settings.dustSpikeAlerts,
+      weatherMorningAlerts: !!serverPushToken && settings.weatherMorningAlerts,
+      weatherWarningAlerts: !!serverPushToken && settings.weatherWarningAlerts,
+    },
+    onAllow: (choice: NotificationChoice) => void answerChoice(choice),
+    onLater: () => void answerChoice(null),
+  } : null;
+  // 알림을 단 일정을 저장했는데 권한이 없으면 묻는다. OS가 권한 창을 더 안 띄워 주면 휴대폰 설정으로 안내한다.
+  // 안드로이드 12 이하는 권한이 처음부터 있어서, 첫 일정이고 서버 알림이 모두 꺼져 있으면 권한이 있어도 고르게 한다.
   // 거절해도 앱을 켤 때마다 한 번만 묻는다.
-  const askedThisRunRef = useRef(false);
-  const warnIfBlocked = async (saved: CalendarEvent[]) => {
+  const askAfterSave = async (saved: CalendarEvent[]) => {
     if (IS_EXPO_GO || askedThisRunRef.current || !settings.enabled || !settings.calendarReminders) return;
     if (!saved.some((event) => typeof event.notificationHoursBefore === 'number')) return;
     const permission = await readNotificationPermission().catch(() => null);
-    if (!permission || permission.allowed || permission.canAsk || askedThisRunRef.current) return;
+    const firstEvent = events.length === 0 && !settings.weatherMorningAlerts && !settings.dustSpikeAlerts && !settings.weatherWarningAlerts;
+    if (!permission || (permission.allowed && !firstEvent) || askedThisRunRef.current) return;
     askedThisRunRef.current = true;
-    askToOpenSettings();
+    if (permission.allowed || permission.canAsk) await askChoice();
+    else askToOpenSettings();
   };
   // 설정을 빠르게 바꿔도 서버에 마지막 설정이 남도록 등록 요청을 하나씩 순서대로 보낸다.
   const registerQueueRef = useRef<Promise<unknown>>(Promise.resolve());
@@ -86,8 +121,8 @@ export function useNotificationSettings(
     setIsSaving(true);
     notify('');
     setSettings(nextSettings);
-    // 서버 알림(아침 날씨·미세먼지·특보)이나 알림 전체를 켜면 여기서 권한을 묻는다. 일정 알림은 예약할 때 묻는다.
-    if (value === true && (key === 'weatherMorningAlerts' || key === 'dustSpikeAlerts' || key === 'weatherWarningAlerts')) void askPermission();
+    // 서버 알림(아침 날씨·미세먼지·특보)이나 알림 전체를 켜면 여기서 권한을 묻는다.
+    if (value === true && (key === 'calendarReminders' || key === 'weatherMorningAlerts' || key === 'dustSpikeAlerts' || key === 'weatherWarningAlerts')) void askPermission();
     if (key === 'enabled' && value) {
       void askPermission().then((granted) => (granted ? notify('알림을 켰어요.') : askToOpenSettings()));
     } else if (key === 'calendarReminders') {
@@ -168,5 +203,5 @@ export function useNotificationSettings(
     if (hasLoadedStore) void saveNotificationSettings(settings);
   }, [hasLoadedStore, settings]);
 
-  return { askPermission, permissionAllowed, warnIfBlocked, settings, hydrate, isSaving, setFixedRegion, updateSetting };
+  return { askAfterSave, askChoice, choiceSheet, permissionAllowed, settings, hydrate, isSaving, setFixedRegion, updateSetting };
 }

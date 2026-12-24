@@ -28,6 +28,7 @@ test('메모 일정은 찾은 장소의 좌표를 붙이고, 못 찾으면 이�
   assert.equal(missing.locationLat, undefined);
 
   assert.equal(memoEventToCalendarEvent(base).location, undefined);
+  assert.equal(memoEventToCalendarEvent({ ...base, title: '가'.repeat(300) }).title.length, 50);
   assert.notEqual(memoEventToCalendarEvent(base).id, memoEventToCalendarEvent(base).id);
 });
 

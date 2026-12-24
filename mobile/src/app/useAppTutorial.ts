@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { saveCalendarTipSeen, saveTutorialSeen } from '../storage/appStorage';
 import type { TabKey } from '../types/navigation';
 
-// 첫 시작 흐름: 홈 위 가운데 안내 배너('start') → '사용법 보기'면 사용법 페이지('guide') → "일정 추가"면 캘린더의 일정 입력 창을 열고,
-// 거기서 저장하면 OS 알림 권한 창('notify', 답할 때까지 일정 알림 예약을 멈춤). 배너의 '다시 보지 않기'는 끝(저장), '닫기'는 이번만 닫아 다음 실행 때 또 뜸. 캘린더 말풍선은 첫 일정을 넣지 않은 사람에게만 캘린더를 처음 열 때 보여 줍니다. 저장된 값은 앱 시작 때 hydrate로 채웁니다.
-export function useAppTutorial({ askNotificationPermission, notify, openCalendarAdd, switchTab }: {
-  askNotificationPermission: () => Promise<unknown>;
+// 첫 시작 흐름: 홈 위 가운데 안내 배너('start') → '사용법 보기'면 사용법 페이지('guide') → "일정 추가"(배너의 '일정 추가'도 같음)면 캘린더의 일정 입력 창을 열고,
+// 거기서 저장하면 받을 알림 고르기 시트와 OS 알림 권한 창('notify', 답할 때까지 일정 알림 예약을 멈춤). 배너의 '다시 보지 않기'는 끝(저장), '닫기'는 이번만 닫아 다음 실행 때 또 뜸. 캘린더 말풍선은 첫 일정을 넣지 않은 사람에게만 캘린더를 처음 열 때 보여 줍니다. 저장된 값은 앱 시작 때 hydrate로 채웁니다.
+export function useAppTutorial({ askNotifications, notify, openCalendarAdd, switchTab }: {
+  askNotifications: () => Promise<unknown>;
   notify: (message: string) => void;
   openCalendarAdd: () => void;
   switchTab: (tab: TabKey) => void;
@@ -40,13 +40,13 @@ export function useAppTutorial({ askNotificationPermission, notify, openCalendar
     void saveCalendarTipSeen();
     setCalendarTipSeen(true);
   };
-  // 일정 입력 창에서 저장했을 때. 이미 일정을 넣었으니 캘린더 말풍선은 넘기고, 시작 화면에서 온 거면 알림 권한을 묻습니다.
+  // 일정 입력 창에서 저장했을 때. 이미 일정을 넣었으니 캘린더 말풍선은 넘기고, 시작 화면에서 온 거면 받을 알림을 고르게 합니다.
   const onEventSaved = () => {
     if (!calendarTipSeen) dismissCalendarTip();
     if (!firstEventPending) return;
     setFirstEventPending(false);
     setTutorialMode('notify');
-    void askNotificationPermission().catch(() => {}).finally(() => setTutorialMode('none'));
+    void askNotifications().catch(() => {}).finally(() => setTutorialMode('none'));
   };
   return {
     calendarTipSeen,

@@ -1,6 +1,6 @@
 import type { MemoEvent } from '../../api/dustEndpoints';
 import type { CalendarEvent } from '../../types/calendar';
-import { makeCalendarId } from './calendarUtils';
+import { makeCalendarId, MAX_EVENT_TITLE_LENGTH } from './calendarUtils';
 
 
 // 서버가 메모에서 뽑은 일정을 앱 일정으로 바꿉니다. 장소를 못 찾았으면 이름만 남깁니다(날씨는 기본 지역 기준).
@@ -23,7 +23,7 @@ export function memoEventToCalendarEvent(item: MemoEvent, notificationHoursBefor
     notificationHoursBefore,
     sensitive: false,
     time: item.time,
-    title: item.title,
+    title: item.title.slice(0, MAX_EVENT_TITLE_LENGTH),
   };
 }
 

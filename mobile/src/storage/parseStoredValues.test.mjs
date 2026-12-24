@@ -36,6 +36,15 @@ test('알림창 날씨는 켠 적이 없으면 꺼져 있다', () => {
   assert.equal(parseStoredNotificationSettings(JSON.stringify({ statusBarWeather: true })).statusBarWeather, true);
 });
 
+test('서버 알림 셋은 처음엔 꺼져 있고, 쓰던 사람의 저장값은 그대로다', () => {
+  const keys = ['weatherMorningAlerts', 'dustSpikeAlerts', 'weatherWarningAlerts'];
+  const fresh = parseStoredNotificationSettings(null);
+  assert.deepEqual(keys.map((key) => fresh[key]), [false, false, false]);
+  assert.equal(fresh.calendarReminders, true);
+  const kept = parseStoredNotificationSettings(JSON.stringify({ dustSpikeAlerts: false, weatherMorningAlerts: true }));
+  assert.deepEqual(keys.map((key) => kept[key]), [true, false, true]);
+});
+
 test('기상·수면 시각은 바꾼 것만 되살리고, 없거나 틀리면 07:00·23:00', () => {
   const fallback = { sleep: '23:00', wake: '07:00' };
   assert.deepEqual(['', null, '{', 'null', '{"sleep":"25:00","wake":7}'].map(parseDayFrame), Array(5).fill(fallback));
