@@ -16,6 +16,8 @@ export function useCalendarReminderSync(
   forecast: CalendarForecastContext,
   // 알림창 날씨도 같은 백그라운드 작업이 새로 쓴다.
   statusBarWeatherEnabled = false,
+  // 휴대폰 알림 권한. 새로 받으면 이미 저장한 일정의 알림도 바로 예약한다.
+  permissionAllowed = true,
 ) {
   const syncVersionRef = useRef(0);
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -90,5 +92,6 @@ export function useCalendarReminderSync(
     hasLoadedStore,
     remindersEnabled,
     exactAlarmAllowed,
+    permissionAllowed,
   ]);
 }

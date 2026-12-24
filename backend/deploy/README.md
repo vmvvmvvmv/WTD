@@ -99,7 +99,7 @@ cp .env.example .env && nano .env
 `.env`에서 꼭 바꿀 값:
 - `DJANGO_SECRET_KEY`: `venv/bin/python -c "import secrets; print(secrets.token_urlsafe(50))"`로 만든 값
 - `DB_PASS`: 4번에서 정한 비밀번호
-- `REDIS_URL`: 기본값은 `redis://127.0.0.1:6379/0`임. Redis를 쓰지 않을 때는 비워 두면 로컬 메모리 캐시로 동작함
+- `REDIS_URL`: 기본값은 `redis://127.0.0.1:6379/0`임. Redis를 쓰지 않을 때는 비워 두면 파일 캐시로 동작함
 - `PUBLIC_DATA_API_KEY`, `KMA_API_KEY`, `NAVER_*`, `LLM_API_KEY`: 로컬 `.env`의 값
 - `APP_TEST_TOKEN`: 앱 빌드에 넣을 값과 같게
 - `TRUSTED_PROXY_COUNT=1` (nginx 뒤라서. 0이면 AI 하루 제한을 모든 사용자가 나눠 씀)
@@ -122,6 +122,10 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now weathertodo weathertodo-collect-dust.timer weathertodo-collect-weather.timer weathertodo-morning.timer
 systemctl list-timers 'weathertodo*'
 ```
+
+아침 알림과 백업이 실패하면 `weathertodo-alert@.service`가 `ADMIN_EXPO_PUSH_TOKENS` 기기로 알린다(켜 둘 필요 없음, 실패할 때만 돈다). 시험: `sudo systemctl start weathertodo-alert@test.service`
+
+바깥 감시(Google Cloud Monitoring 업타임 체크)는 `https://dust.vmv-lab.com/health/`를 보고 **2xx만 정상**으로 둔다. DB가 멈추면 503이 나온다.
 
 ## 6-0. DB 백업 (매일 04:00, 7일 보관)
 
@@ -260,6 +264,7 @@ Play Console에 올릴 때 개인정보처리방침 URL은 `https://dust.vmv-lab
 cd ~/WTD && git pull
 cd backend && venv/bin/pip install -r requirements.txt
 venv/bin/python manage.py migrate && venv/bin/python manage.py collectstatic --noinput
+sudo cp deploy/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload   # deploy/systemd가 바뀌었을 때
 sudo systemctl restart weathertodo
 ```
 

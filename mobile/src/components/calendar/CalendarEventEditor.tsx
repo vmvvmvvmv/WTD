@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { DoodleIcon } from '../shared/DoodleIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from '../shared/WebView';
 import type { WebView as WebViewType } from 'react-native-webview';
@@ -18,7 +18,7 @@ import { AppActionIcon, type AppActionIconName } from '../shared/AppActionIcon';
 import { askConfirm } from '../shared/ConfirmSheet';
 import { styles } from '../../styles/appStyles';
 import { textColors } from '../../theme/bauhaus';
-import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel, weekdaysAfterMove } from './calendarUtils';
+import { clearDays, compareDateTime, dayLabel, endAfterMove, formatDate, parseDateParts, shortDayLabel, weekdaysAfterMove, eventPrecipitationText } from './calendarUtils';
 import { dailyPrecipitationIndicator, type CalendarDailyWeather } from './calendarWeatherRisk';
 import type { CalendarLocationCandidate } from './calendarLocation';
 import type { CalendarRepeatMode } from './calendarRepeat';
@@ -62,7 +62,7 @@ type Props = {
   onChangeEndDate: (value: string) => void;
   onChangeEndTime: (value: string) => void;
   onChangeLocation: (value: string) => void;
-  onChangeNotificationHoursBefore: (value: number | null) => void;
+  onChangeNotificationLeads: (leads: number[]) => void;
   onChangeSelectedLocation?: (value: CalendarLocationCandidate | null) => void;
   onChangeMemo: (value: string) => void;
   onChangeActivityInput: (value: CalendarActivityInput) => void;
@@ -81,7 +81,7 @@ type Props = {
   repeatEndDate: string;
   repeatMode: CalendarRepeatMode;
   repeatWeekdays: number[];
-  notificationHoursBefore?: number | null;
+  notificationLeads: number[];
   startDate: string;
   startTime: string;
   title: string;
@@ -112,7 +112,7 @@ export function CalendarEventEditor({
   onChangeEndDate,
   onChangeEndTime,
   onChangeLocation,
-  onChangeNotificationHoursBefore,
+  onChangeNotificationLeads,
   onChangeSelectedLocation,
   onChangeMemo,
   onChangeActivityInput,
@@ -129,7 +129,7 @@ export function CalendarEventEditor({
   repeatEndDate,
   repeatMode,
   repeatWeekdays,
-  notificationHoursBefore,
+  notificationLeads,
   startDate,
   startTime,
   title,
@@ -138,7 +138,7 @@ export function CalendarEventEditor({
   const [modalVisible, setModalVisible] = useState(false);
   if (!isOpen && modalVisible) setModalVisible(false);
   // 열 때 내용을 기억해 두고, 바뀐 채로 닫으려 하면 한 번 묻는다(쓴 내용이 말없이 사라지지 않게)
-  const snapshot = JSON.stringify([title, startDate, startTime, endDate, endTime, location, memo, repeatMode, repeatWeekdays, repeatEndDate, activityInput, notificationHoursBefore]);
+  const snapshot = JSON.stringify([title, startDate, startTime, endDate, endTime, location, memo, repeatMode, repeatWeekdays, repeatEndDate, activityInput, notificationLeads]);
   const openedAs = useRef('');
   useEffect(() => {
     if (!isOpen) return;
@@ -218,8 +218,14 @@ export function CalendarEventEditor({
 
   // 야외 일정이면 예보가 있는 날 중 맑은 날을 4개까지 보여 주고, 시작일에 비·눈이 오면 그 시간을 알려 줍니다.
   const isOutdoor = activityInput === 'outdoor';
-  const clearDates = isOutdoor ? clearDays(dailyWeatherByDate) : [];
-  const startDateRain = isOutdoor ? dailyPrecipitationIndicator(dailyWeatherByDate?.[startDate])?.label : undefined;
+  // 큰 글자에서는 네 번째 날짜만 다음 줄로 내려가서 3개만 보여 줍니다.
+  const { fontScale } = useWindowDimensions();
+  const clearDates = isOutdoor ? clearDays(dailyWeatherByDate, fontScale > 1.1 ? 3 : 4) : [];
+  const startDayWeather = isOutdoor ? dailyWeatherByDate?.[startDate] : undefined;
+  const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const rainOverlapText = eventPrecipitationText(startDayWeather, toMinutes(startTime), endDate === startDate ? toMinutes(endTime) : 24 * 60);
+  const dayRainLabel = dailyPrecipitationIndicator(startDayWeather)?.label;
+  const startDateRain = rainOverlapText || (dayRainLabel && `${shortDayLabel(startDate)} ${dayRainLabel}`);
   // 맑은 날을 누르면 시각과 일정 길이는 그대로 두고 날짜만 옮깁니다. 매주 반복 요일이 하나면 그 요일도 옮깁니다(잠긴 반복은 그대로).
   const moveToDate = (date: string) => {
     const end = endAfterMove(date, startDate, startTime, endDate, endTime);
@@ -508,7 +514,7 @@ export function CalendarEventEditor({
               <View style={styles.calendarDefaultGuideTextGroup}>
                 <Text style={styles.calendarDefaultGuideTitle}>{defaultActivityGuides[activityInput].title}</Text>
                 <Text style={styles.calendarDefaultGuideDesc}>
-                  {startDateRain ? `${shortDayLabel(startDate)} ${startDateRain}` : defaultActivityGuides[activityInput].desc}
+                  {startDateRain || defaultActivityGuides[activityInput].desc}
                 </Text>
                 {clearDates.length > 0 && (
                   <View style={styles.calendarClearDays}>
@@ -535,8 +541,9 @@ export function CalendarEventEditor({
             <View style={styles.calendarSheetRow}>
               <AppActionIcon name="notification" size={24} />
               <NotificationLeadSelector
-                notificationHoursBefore={notificationHoursBefore}
-                onChangeNotificationHoursBefore={onChangeNotificationHoursBefore}
+                leads={notificationLeads}
+                startAt={new Date(`${startDate}T${startTime}:00`).getTime()}
+                onChangeLeads={onChangeNotificationLeads}
               />
             </View>
             <View style={styles.calendarSheetDivider} />

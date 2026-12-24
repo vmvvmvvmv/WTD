@@ -6,9 +6,12 @@ let current: number | null = 1;
 
 export const CALENDAR_DEFAULT_LEAD_OPTIONS: { label: string; value: number | null }[] = [
   { label: '없음', value: null },
+  { label: '시작할 때', value: 0 },
+  { label: '10분 전', value: 10 / 60 },
   { label: '30분 전', value: 0.5 },
   { label: '1시간 전', value: 1 },
   { label: '3시간 전', value: 3 },
+  { label: '1일 전', value: 24 },
 ];
 
 export async function loadCalendarDefaultLead() {

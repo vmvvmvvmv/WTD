@@ -31,6 +31,9 @@ export function parseStoredCalendarEvents(value: string | null): CalendarEvent[]
         locationSource: typeof event.locationSource === 'string' ? event.locationSource : undefined,
         memo: typeof event.memo === 'string' ? event.memo : '',
         notificationHoursBefore: typeof event.notificationHoursBefore === 'number' ? event.notificationHoursBefore : null,
+        notificationExtraHoursBefore: Array.isArray(event.notificationExtraHoursBefore)
+          ? event.notificationExtraHoursBefore.filter((hours): hours is number => typeof hours === 'number' && hours >= 0)
+          : undefined,
         repeatEndDate: typeof event.repeatEndDate === 'string' ? event.repeatEndDate : undefined,
         repeatGroupId: typeof event.repeatGroupId === 'string' ? event.repeatGroupId : undefined,
         repeatMode: typeof event.repeatMode === 'string' ? event.repeatMode : undefined,

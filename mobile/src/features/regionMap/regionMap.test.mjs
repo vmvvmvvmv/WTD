@@ -69,6 +69,7 @@ test('전국 지도 페이지: 스크립트가 문법에 맞고 좌표 식이 �
   project(129.015, 35.117).forEach((value, i) => assert.ok(Math.abs(value - projectPoint([129.015, 35.117])[i]) < 1e-9));
   const html = buildRegionMapPage({ borders: [], cities: [], legends: { dust: [], weather: [] }, neighbors: [], icons: {}, mainland: [0, 0], project: PROJECT_SOURCE, regions: [] });
   assert.doesNotThrow(() => new Function(html.match(/<script>([\s\S]*)<\/script>/)[1]));
+  assert.deepEqual([...html.matchAll(/<button[^>]* value="(\w+)"/g)].map((button) => button[1]), ['weather', 'dust']);
 });
 
 test('이웃 나라 윤곽: 평양·다롄·후쿠오카는 그 나라 안, 서울·부산과 서해·동해는 밖', () => {

@@ -125,7 +125,7 @@ export function CalendarViewTabs<Key extends string>({ onChange, tabs, themeColo
             onPress={() => onChange(tab.key)}
             style={styles.calendarViewTab}
           >
-            <Text style={[styles.calendarViewTabText, themeColor && { color: ink.sub, opacity: isActive ? 1 : 0.8 }, isActive && { color: themeColor ? ink.main : accentTone }, isActive && isDragging && styles.calendarViewTabTextDragging]}>{tab.label}</Text>
+            <Text style={[styles.calendarViewTabText, themeColor && { color: ink.main, opacity: isActive ? 1 : 0.75 }, isActive && { color: themeColor ? ink.main : accentTone }, isActive && isDragging && styles.calendarViewTabTextDragging]}>{tab.label}</Text>
           </Pressable>
         );
       })}

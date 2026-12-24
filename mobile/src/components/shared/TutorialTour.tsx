@@ -96,10 +96,10 @@ function Bubble({ children, frame, rect, visible }: { children: ReactNode; frame
   );
 }
 
-// 첫 실행 때 홈 위 가운데에 뜨는 안내 배너. 카드는 지금 날씨 장면 구름 위에 앉은 토두(소품은 홈과 같은 지금 날씨 소품), 아래 '사용법 보기'를 누르면 사용법 페이지.
-// 카드 밑 '다시 보지 않기'는 다시 안 띄우고, '닫기'는 이번만 닫아 다음 실행 때 또 뜬다. 위치 권한은 처음 실행할 때 셋 중 하나를 누른 뒤에 묻는다.
-export function WelcomeBanner({ busy, motion, onClose, onGuide, onNeverShow, scene }: {
-  busy: boolean; motion: HomeWeatherMotionKind; onClose: () => void; onGuide: () => void; onNeverShow: () => void; scene: WeatherScene;
+// 첫 실행 때 홈 위 가운데에 뜨는 안내 배너. 카드는 지금 날씨 장면 구름 위에 앉은 토두(소품은 홈과 같은 지금 날씨 소품), 아래 '사용법 보기'는 사용법 페이지, '일정 넣기'는 바로 일정 입력 창.
+// 카드 밑 '다시 보지 않기'는 다시 안 띄우고, '닫기'는 이번만 닫아 다음 실행 때 또 뜬다. 위치 권한은 처음 실행할 때 사용법 말고 다른 하나를 누른 뒤에 묻는다.
+export function WelcomeBanner({ busy, motion, onAdd, onClose, onGuide, onNeverShow, scene }: {
+  busy: boolean; motion: HomeWeatherMotionKind; onAdd: () => void; onClose: () => void; onGuide: () => void; onNeverShow: () => void; scene: WeatherScene;
 }) {
   const reduceMotion = useReducedMotion();
   const props = useToduStore().say?.props;
@@ -114,9 +114,19 @@ export function WelcomeBanner({ busy, motion, onClose, onGuide, onNeverShow, sce
             <Text accessibilityRole="header" style={[styles.bannerTitle, { color: titleColor }]}>일정에 맞춰{'\n'}날씨를 알려 줘요</Text>
             <View style={styles.bannerTodu}><ToduCat accent={SCENE_ACCENT[scene].blue} animate={!reduceMotion} color={TODU_INK} mood="clear" props={props} size={150} /></View>
           </View>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={onGuide} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={bauhausColors.white} /> : <><Text style={styles.bannerActionText}>사용법 보기</Text><DoodleIcon color={bauhausColors.white} name="chevron-forward" size={20} /></>}
-          </Pressable>
+          <View style={styles.bannerActions}>
+            {busy ? <ActivityIndicator color={bauhausColors.white} style={styles.bannerAction} /> : (
+              <>
+                <Pressable accessibilityRole="button" onPress={onGuide} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
+                  <Text style={styles.bannerActionText}>사용법 보기</Text>
+                </Pressable>
+                <View style={styles.bannerDivider} />
+                <Pressable accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.bannerAction, pressed && styles.pressed]}>
+                  <Text style={styles.bannerActionText}>일정 넣기</Text><DoodleIcon color={bauhausColors.white} name="chevron-forward" size={20} />
+                </Pressable>
+              </>
+            )}
+          </View>
         </View>
         <View style={styles.bannerLinks}>
           <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={onNeverShow}><Text style={styles.bannerLinkText}>다시 보지 않기</Text></Pressable>
@@ -128,9 +138,9 @@ export function WelcomeBanner({ busy, motion, onClose, onGuide, onNeverShow, sce
 }
 
 // 사용법 장(처음 쓰는 순서대로): 장마다 실제 앱 화면 캡처 전체 + 볼 곳만 밝게 남기고 파란 테두리(그림에 그려 넣음).
-// 예시 일정 '한강 피크닉'(12/19 14~16시)·'저녁 산책'(비 오는 날)으로 찍고 휴대폰 상단바는 잘라 냄. 캡처 크기 720×1498.
+// 예시 일정 '한강 피크닉'(14~16시)·'저녁 산책'(비 오는 날)으로 찍고 휴대폰 상단바는 잘라 냄. 캡처 크기 720×1498.
 const GUIDE_PAGES = [
-  { body: '지금 날씨와 산책하기 좋은 시간', image: require('../../../assets/guide/guide-1.jpg'), title: '홈' },
+  { body: '지금 날씨와 시간별 예보', image: require('../../../assets/guide/guide-1.jpg'), title: '홈' },
   { body: "캘린더에서 + 또는 'AI로 입력'", image: require('../../../assets/guide/guide-2.jpg'), title: '일정 추가' },
   { body: '일정 시간과 장소의 날씨 표시', image: require('../../../assets/guide/guide-3.jpg'), title: '일정 날씨' },
   { body: '비 예보가 있으면 비 없는 시간으로 변경', image: require('../../../assets/guide/guide-4.jpg'), title: '일정 시간 변경' },
@@ -218,7 +228,7 @@ export function CalendarTip({ onDone }: { onDone: () => void }) {
       <Pressable accessibilityLabel="말풍선 닫기" onLayout={frame.onLayout} onPress={onDone} style={StyleSheet.absoluteFill}>
         <Bubble frame={frame.size} rect={rect} visible>
           <Text accessibilityRole="header" style={styles.title}>일정 추가</Text>
-          <Text style={styles.body}>오늘 날짜를 눌러 보세요. 아래에 “+ 일정 추가”가 나와요. 직접 적거나, AI로 한 번에 넣을 수 있어요.</Text>
+          <Text style={styles.body}>오늘 날짜를 눌러 보세요.{'\n'}아래에 “+ 일정 추가”가 나와요.{'\n'}직접 적거나, AI로 한 번에 넣을 수 있어요.</Text>
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
               <Text style={styles.primaryText}>확인</Text>
@@ -236,9 +246,11 @@ const baseStyles = StyleSheet.create({
   actions: { alignItems: 'center', flexDirection: 'row', gap: 18, justifyContent: 'flex-end', marginTop: 18 },
   body: { color: textColors.secondary, fontSize: 14, fontWeight: '500', lineHeight: 21, marginTop: 8 },
   bubble: { backgroundColor: bauhausColors.white, borderColor: bauhausColors.border, borderRadius: 14, borderWidth: 1, elevation: 8, left: 20, padding: 18, position: 'absolute', shadowColor: bauhausColors.foreground, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.12, shadowRadius: 16 },
-  bannerAction: { alignItems: 'center', backgroundColor: accent, flexDirection: 'row', gap: 4, justifyContent: 'center', minHeight: 60 },
+  bannerAction: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 4, justifyContent: 'center', minHeight: 60, paddingHorizontal: 6 },
+  bannerActions: { alignItems: 'center', backgroundColor: accent, flexDirection: 'row' },
   bannerActionText: { color: bauhausColors.white, fontSize: 16, fontWeight: '700' },
   bannerCard: { borderRadius: 28, maxWidth: 400, overflow: 'hidden', width: '100%' },
+  bannerDivider: { backgroundColor: 'rgba(255,255,255,0.3)', height: 20, width: 1 },
   bannerLinkText: { color: bauhausColors.white, fontSize: 14, fontWeight: '600' },
   bannerLinks: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, maxWidth: 400, paddingHorizontal: 6, width: '100%' },
   bannerRoot: { alignItems: 'center', backgroundColor: 'rgba(10, 14, 22, 0.96)', flex: 1, justifyContent: 'center', paddingHorizontal: 28 },

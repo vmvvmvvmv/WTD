@@ -31,6 +31,14 @@ export async function replaceCalendarNotifications(
   await actions.cancel(previousIds);
 }
 
+// '알람 및 리마인더' 권한이 없으면 알림이 정한 시각보다 늦게 옵니다. 시각은 됐는데 아직 예약 목록에 있는 알림을
+// 다시 예약하면서 지우면 영영 안 옵니다(12-24 폰에서 확인). 그래서 한 시간까지는 남겨 둡니다.
+const LATE_DELIVERY_MS = 60 * 60 * 1000;
+export function isAwaitingDelivery(data: Record<string, unknown> | null | undefined, now = Date.now()) {
+  const due = data?.triggerAt;
+  return typeof due === 'number' && due <= now && now - due < LATE_DELIVERY_MS;
+}
+
 // 앱 화면과 백그라운드 갱신이 동시에 예약을 바꾸면 서로 예약한 알림을 지우거나, 아무도 모르는 알림을 남긴다(두 번 울림).
 // 그래서 한 번에 하나씩 돌린다. 앞 작업이 실패해도 다음 작업은 돈다.
 let exclusiveQueue: Promise<unknown> = Promise.resolve();

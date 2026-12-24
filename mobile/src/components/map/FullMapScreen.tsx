@@ -66,6 +66,9 @@ type FullMapScreenProps = {
   weather?: WeatherState | null;
 };
 
+// 시간 자를 접어 둔 것을 앱이 켜져 있는 동안 기억(지도를 나갔다 와도 그대로)
+let rulerWasCollapsed = false;
+
 // The full map surface stays separate from App so search, marker mode, and bottom sheet UI evolve together.
 export function FullMapScreen({
   bottomToast,
@@ -113,6 +116,8 @@ export function FullMapScreen({
   // 지도에 보이는 시각: 0은 현재, n은 n번째 예보 시각. 측정소 값이 새로 오면 예보도 다시 받음.
   const [forecast, setForecast] = useState<MapForecast | null>(null);
   const [pickedStep, setStep] = useState(0);
+  const [rulerCollapsed, setRulerCollapsed] = useState(rulerWasCollapsed);
+  useEffect(() => { rulerWasCollapsed = rulerCollapsed; }, [rulerCollapsed]);
   useEffect(() => {
     let cancelled = false;
     getMapForecast().then((next) => { if (!cancelled && next?.times?.length) setForecast(next); }).catch(() => {});
@@ -140,7 +145,7 @@ export function FullMapScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values]);
   // 범례는 상세 창이나 시간 자 위로 올라감
-  const rulerTop = showRuler ? MAP_RULER_TOP : 0;
+  const rulerTop = showRuler && !rulerCollapsed ? MAP_RULER_TOP : 0;
   const setSheetHeight = (height: number) => mapWebViewRef.current?.injectJavaScript(`if (window.setSheetHeight) window.setSheetHeight(${Math.max(height, rulerTop)}); true;`);
   // 상세 창을 닫으면 지도의 고른 표시도 지웁니다.
   useEffect(() => {
@@ -153,7 +158,9 @@ export function FullMapScreen({
   // 바다처럼 구가 아닌 곳을 누르면 상세 창이 내려감
   const [closingStation, setClosingStation] = useState<StationDustItem | null>(null);
   const onMapMessage = (event: { nativeEvent: { data: string } }) => {
-    if (event.nativeEvent.data.includes('"map-tapped"')) setClosingStation(selectedStation);
+    const { data } = event.nativeEvent;
+    if (data.includes('"map-tapped"')) setClosingStation(selectedStation);
+    else if (data.includes('"map-mode"')) switchMapMarkerMode(data.includes('"dust"') ? 'dust' : 'weather');
     else handleMapMessage(event);
   };
   const submitSearch = useSubmitTopResult(searchSuggestions, isMapSearching, mapSearchText, focusResult);
@@ -203,30 +210,6 @@ export function FullMapScreen({
           <AppActionIcon name="location" size={25} />
         </Pressable>
       </View>
-      {!showSearchSuggestions && !isMapSearchFocused && (
-        <View style={[styles.mapMarkerModeControl, { borderColor: accentBorderTone, shadowColor: accentTone }]}>
-          {(['weather', 'dust'] as const).map((mode) => {
-            const active = mapMarkerMode === mode;
-            return (
-              <Pressable
-                accessibilityLabel={`${mode === 'weather' ? '기온' : '미세먼지'} 지도 보기`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                key={mode}
-                onPress={() => switchMapMarkerMode(mode)}
-                style={({ pressed }) => [
-                  styles.mapMarkerModeButton,
-                  active && { backgroundColor: accentTone },
-                  pressed && styles.pressedFeedback,
-                ]}
-              >
-                <DoodleIcon color={active ? '#FFFFFF' : undefined} name={mode === 'weather' ? 'thermometer-outline' : 'leaf-outline'} size={18} />
-                <Text style={[styles.mapMarkerModeButtonText, active && styles.mapMarkerModeButtonTextActive]}>{mode === 'weather' ? '기온' : '미세먼지'}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
       {showSearchSuggestions && !isMapSearchFocused && searchSuggestions.length > 0 && (
         <View style={[styles.searchSuggestions, { borderColor: accentBorderTone, shadowColor: accentTone }]}>
           {searchSuggestions.map((result) => (
@@ -330,7 +313,7 @@ export function FullMapScreen({
           <Text style={styles.mapLoadingText}>{"\uC9C0\uB3C4 \uAC31\uC2E0 \uC911"}</Text>
         </View>
       )}
-      {showRuler && <MapTimeRuler covered={!!selectedStation} hours={dates} onChange={setStep} step={step} />}
+      {showRuler && <MapTimeRuler collapsed={rulerCollapsed} covered={!!selectedStation} hours={dates} onChange={setStep} onCollapse={setRulerCollapsed} step={step} />}
       {selectedStation && (
         <StationBottomSheet
           closing={closingStation === selectedStation}

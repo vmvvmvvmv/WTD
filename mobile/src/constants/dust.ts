@@ -33,6 +33,7 @@ export const TODU_MEMORY_STORAGE_KEY = 'dust.todu-memory';
 export const NEWS_CACHE_STORAGE_KEY = 'dust.news-cache';
 // 새 일정 알림 기본값(몇 시간 전, 'none'이면 알림 없음).
 export const CALENDAR_DEFAULT_LEAD_STORAGE_KEY = 'dust.calendar-default-lead';
+export const CALENDAR_RECENT_LEADS_STORAGE_KEY = 'dust.calendar-recent-leads';
 export const HOLIDAYS_STORAGE_KEY = 'dust.holidays';
 // 4×4 달력 위젯: 보고 있는 달(이번 달에서 몇 달 떨어졌는지)·바탕색·투명도, 마지막으로 받은 날씨(달 넘길 때 다시 안 받으려고).
 export const WIDGET_MONTH_STORAGE_KEY = 'dust.widget-month';

@@ -110,7 +110,7 @@ export function HomeHeroBanner({
     const summary = closestToNoon(ahead.length > 0 ? ahead : items, (item) => Number(item.hour.slice(0, 2)));
     const temperatures = items.map((item) => item.temperature).filter((value): value is number => value !== undefined);
     // 그날 한 시간이라도 비·눈이 오면 무엇인지(대표 날씨가 맑음이어도 아이콘 절반으로 보여 주려고).
-    const precipitation: WeatherIconKind | null = items.some((item) => getWeatherVisualKind(item.label) === 'snow')
+    const precipitation: 'rain' | 'snow' | null = items.some((item) => getWeatherVisualKind(item.label) === 'snow')
       ? 'snow'
       : items.some((item) => item.isRainy) ? 'rain' : null;
     // 오늘만 '오늘', 나머지는 날짜로 적습니다(예: 31일(토)).
@@ -217,7 +217,15 @@ export function HomeHeroBanner({
   // 토두는 탭 바 위를 돌아다님(AppContent의 ToduRoamer). 날씨를 아는 여기서 기분·한마디·파란 면 색만 정해 둠.
   const mood = toduMood(weatherBackgroundKind, weatherMotionKind);
   const toduSayLine = toduLine({ day: now.getDate(), hour: nowHour, mood, rainOutlook });
-  const toduFactsJson = JSON.stringify(toduFacts({ now: weather?.temperature ?? undefined, rainOutlook, tomorrow: forecastDays[1]?.temperatures, yesterday: yesterdayWeather?.temperature ?? undefined }));
+  const [toduToday, toduTomorrow] = forecastDays.map((day) => ({ rainy: day.precipitation, sky: weatherIconKind(day.summary?.label), temperatures: day.temperatures }));
+  const toduFactsJson = JSON.stringify(toduFacts({
+    now: weather?.temperature ?? undefined,
+    rainOutlook,
+    sky: weatherIconKind(weather?.label, bannerWindSpeed),
+    today: nowHour < 12 ? toduToday : undefined,
+    tomorrow: toduTomorrow,
+    yesterday: yesterdayWeather?.temperature ?? undefined,
+  }));
   const toduAccent = SCENE_ACCENT[weatherBackgroundKind].blue;
   // 소품은 배너가 보여 주는 시간의 날씨·기온과 지금 미세먼지(먼지 효과와 같은 기준)로
   const toduProps = pickProps({ dusty: bannerHazy, rain: mood === 'rain' || mood === 'thunder', temperature: toNumber(weather?.temperature) }).join();

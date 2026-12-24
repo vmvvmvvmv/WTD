@@ -17,6 +17,7 @@ export type CalendarEvent = {
   locationSource?: 'naver_map' | 'station' | 'manual' | string;
   memo?: string;
   notificationHoursBefore?: number | null;
+  notificationExtraHoursBefore?: number[];
   repeatEndDate?: string;
   repeatGroupId?: string;
   repeatMode?: 'yearly' | 'monthly' | 'weekly' | 'daily' | string;

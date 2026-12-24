@@ -20,6 +20,7 @@ import {
   TODU_PREFS_STORAGE_KEY,
   FESTIVAL_STARS_STORAGE_KEY,
   CALENDAR_DEFAULT_LEAD_STORAGE_KEY,
+  CALENDAR_RECENT_LEADS_STORAGE_KEY,
   FAVORITE_REGIONS_STORAGE_KEY,
   HOLIDAYS_STORAGE_KEY,
   GPS_REGION_STORAGE_KEY,
@@ -250,11 +251,20 @@ export async function loadCalendarDefaultLeadValue(): Promise<number | null | un
   if (raw === null || raw === undefined) return undefined;
   if (raw === 'none') return null;
   const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? value : undefined;
+  return Number.isFinite(value) && value >= 0 && raw !== '' ? value : undefined;
 }
 
 export function saveCalendarDefaultLeadValue(value: number | null) {
   return saveString(CALENDAR_DEFAULT_LEAD_STORAGE_KEY, value === null ? 'none' : String(value));
+}
+
+// 알림에서 직접 설정한 시간(최근 3개).
+export async function loadCalendarRecentLeads(): Promise<number[]> {
+  return String((await safeGet(CALENDAR_RECENT_LEADS_STORAGE_KEY)) ?? '').split(',').filter(Boolean).map(Number).filter(Number.isFinite);
+}
+
+export function saveCalendarRecentLeads(leads: number[]) {
+  return saveString(CALENDAR_RECENT_LEADS_STORAGE_KEY, leads.join(','));
 }
 
 // 공휴일 {날짜: 이름}. 서버가 안 될 때도 마지막으로 받은 값으로 달력을 칠합니다.

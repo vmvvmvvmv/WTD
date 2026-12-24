@@ -25,6 +25,15 @@ export function mapForecastAt(forecast: MapForecast, station: StationDustItem, i
   return { label: label == null ? undefined : forecast.labels[label], temperature, windSpeed: grid.w[index] ?? undefined };
 }
 
+// 자의 눈금 이름(0번은 현재). 날짜가 먼저고, 6시간마다의 시각은 다른 이름과 네 칸 이상 떨어질 때만(예보 끝쪽은 3시간 간격이라 붙음).
+export function mapTickNames(dates: Date[]) {
+  const names = ['현재', ...dates.map((date, index) => (date.getHours() === 0 && index >= 3 ? `${date.getDate()}일` : ''))];
+  dates.forEach((date, index) => {
+    if (date.getHours() % 6 === 0 && names.slice(Math.max(0, index - 2), index + 5).every((name) => !name)) names[index + 1] = `${date.getHours()}시`;
+  });
+  return names;
+}
+
 // 예: '오늘 23시', '24일(목) 17시'
 export function mapHourText(date: Date, now: Date) {
   const day = date.toDateString() === now.toDateString() ? '오늘' : `${date.getDate()}일(${'일월화수목금토'[date.getDay()]})`;

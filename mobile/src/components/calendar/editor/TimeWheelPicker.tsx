@@ -8,7 +8,7 @@ import type { ScrollViewInstance } from 'react-native';
 
 const TIME_WHEEL_ITEM_HEIGHT = 56;
 
-function TimeWheelColumn({ labels, onSelect, selectedIndex }: {
+export function TimeWheelColumn({ labels, onSelect, selectedIndex }: {
   labels: string[];
   onSelect: (index: number) => void;
   selectedIndex: number;

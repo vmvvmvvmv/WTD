@@ -47,7 +47,7 @@ export function toduTalk(step: ToduTalkStep, c: ToduTalkContext): { choices: Tod
   const tomorrow: ToduChoice[] = c.facts.tomorrow || c.tomorrow.length ? [{ icon: 'sunny-outline', label: '내일은 어때?', step: 'tomorrow' }] : [];
   switch (step) {
     case 'weather':
-      return { choices: [...tomorrow, ...outfit, BACK], say: [c.facts.now, c.facts.rain].filter(Boolean).join('. ') || '아직 날씨를 못 받았다냥' };
+      return { choices: [...tomorrow, ...outfit, BACK], say: [c.facts.now, c.facts.day, c.facts.rain].filter(Boolean).join('. ') || '아직 날씨를 못 받았다냥' };
     case 'tomorrow':
       return { choices: [BACK, END], say: [c.facts.tomorrow, c.facts.rain?.startsWith('내일') ? c.facts.rain : null, tomorrowBrief(c.tomorrow)].filter(Boolean).join('. ') || '내일 날씨는 아직 모른다냥' };
     case 'plans': {

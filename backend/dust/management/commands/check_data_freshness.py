@@ -1,6 +1,7 @@
 import json
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError
 
 from dust.admin_alerts import alert_admins
 from dust.data_freshness import inspect_data_freshness
@@ -20,10 +21,14 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        result = inspect_data_freshness(
-            max_dust_age_hours=max(1, options["max_dust_age_hours"]),
-            max_weather_age_hours=max(1, options["max_weather_age_hours"]),
-        )
+        try:
+            result = inspect_data_freshness(
+                max_dust_age_hours=max(1, options["max_dust_age_hours"]),
+                max_weather_age_hours=max(1, options["max_weather_age_hours"]),
+            )
+        except DatabaseError:
+            alert_admins("freshness:db", "[WTD] DB에 연결할 수 없어요", "데이터 점검이 DB 오류로 실패했어요. 서버에서 확인: systemctl status mysql")
+            raise
 
         if options["as_json"]:
             self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))

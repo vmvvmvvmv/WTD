@@ -105,3 +105,12 @@ test('다시 알림은 일정 날짜·시간을 바꿨을 때만 낡은 것으�
   assert.equal(isSnoozeOutdated({ calendarEventId: 'a', snoozed: true }, new Map([['a', { ...ev, time: '9:00' }]])), false);
   assert.equal(isSnoozeOutdated(data, new Map()), false);
 });
+
+test('a reminder that is due but not delivered yet is kept for an hour', async () => {
+  const { isAwaitingDelivery } = await import('./calendarNotificationSync.ts');
+  const now = 10_000_000;
+  assert.equal(isAwaitingDelivery({ triggerAt: now - 60_000 }, now), true);
+  assert.equal(isAwaitingDelivery({ triggerAt: now + 60_000 }, now), false);
+  assert.equal(isAwaitingDelivery({ triggerAt: now - 3_600_000 }, now), false);
+  assert.equal(isAwaitingDelivery({}, now), false);
+});

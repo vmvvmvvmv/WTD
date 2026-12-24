@@ -248,3 +248,12 @@ export function nextWholeHourDateTime(selectedDate: string, now = new Date()) {
 export function daysUntil(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 }
+
+// 일정 입력 창의 비·눈 줄: 일정 시간과 겹치는지 알려 준다. 시각이 없는 먼 날짜(중기예보)는 빈 문자열.
+export function eventPrecipitationText(weather: CalendarDailyWeather | undefined, startMinutes: number, endMinutes: number) {
+  if (!weather?.hours?.length) return '';
+  const word = weather.kind === 'snow' ? '눈' : weather.kind === 'thunder' ? '천둥·번개' : '비';
+  const overlap = weather.hours.filter((hour) => hour * 60 < endMinutes && (hour + 1) * 60 > startMinutes);
+  if (overlap.length) return `일정 시간에 ${word} 예보 · ${Math.min(...overlap)}~${Math.max(...overlap) + 1}시`;
+  return `일정 시간엔 ${word} 없어요 · ${weather.time}에 ${word}`;
+}

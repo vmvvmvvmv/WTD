@@ -35,7 +35,7 @@ export type RegionMapPageNeighbor = { rings: number[][] };
 const PAGE_SCRIPT = `
 (function () {
   var MAX_SCALE = 45, CITY_SCALE = 1.7, NAVY = '#24477D', INK = '#1D2B4A', EMPTY = '#E6E9EE';
-  var canvas = document.getElementById('map'), ctx = canvas.getContext('2d'), legend = document.getElementById('legend');
+  var canvas = document.getElementById('map'), ctx = canvas.getContext('2d'), legend = document.getElementById('legend'), scale = document.getElementById('scale'), modeButtons = [].slice.call(legend.querySelectorAll('button'));
   var width = 1, height = 1, ratio = 1, legendLift = 0, minScale = 0.5, homeScale = 0.5;
   var view = { x: 0, y: 0, k: 1 }, values = null, mode = 'weather', selected = -1, placed = false, queued = false, motion = 0;
   var moving = false, settle = 0, sketch = null, SKETCH = { left: -300, top: -340, width: 600, height: 700, scale: 3.4 };
@@ -195,7 +195,7 @@ const PAGE_SCRIPT = `
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.textAlign = 'center';
-    var taken = [[45, height - 90 - legendLift, 45, 56]]; // 색 설명 자리
+    var taken = [[45, height - 90 - legendLift, 45, 56], [66, height - 165 - legendLift, 66, 20]]; // 색 설명과 그 위 기온·미세먼지 자리
     // tries: 다른 글자와 겹치면 차례로 옮겨 볼 거리
     var put = function (index, name, x, y, strong, halo, tries) {
       var value = valueOf(index), text = value && value.text, icon = value && value.icon && icons[value.icon];
@@ -351,19 +351,26 @@ const PAGE_SCRIPT = `
     if (values && values.stations[index] && window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'station-selected', station: values.stations[index] }));
   }
 
-  window.setMapMode = function (next) { mode = next; sketch = null; showLegend(); redraw(); };
+  window.setMapMode = function (next) {
+    mode = next; sketch = null;
+    modeButtons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.value === next)); });
+    showLegend(); redraw();
+  };
+  modeButtons.forEach(function (button) {
+    button.addEventListener('click', function () { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'map-mode', mode: button.value })); });
+  });
   // 높은 값이 위로 가게 쌓고, 비·눈이 오는 곳이 있으면 그 색도 밑에
   function showLegend() {
     var parts = LEGENDS[mode], wet = shown().map(function (value) { return value && value.wet; });
-    legend.innerHTML = parts.map(function (part, index) {
+    scale.innerHTML = '<section>' + parts.map(function (part, index) {
       var from = index ? parts[index - 1].edge : '';
       return '<div><i style="background:linear-gradient(0deg,' + part.colors.join(',') + ')"></i>' + part.label + (from ? ' <b>' + from + '~</b>' : '') + '</div>';
-    }).reverse().join('') + [['rain', '비'], ['snow', '눈']].filter(function (kind) { return wet.indexOf(kind[0]) >= 0; })
+    }).reverse().join('') + '</section>' + [['rain', '비'], ['snow', '눈']].filter(function (kind) { return wet.indexOf(kind[0]) >= 0; })
       .map(function (kind) { return '<div class="wet"><i class="' + kind[0] + '"></i>' + kind[1] + '</div>'; }).join('');
   }
-  // 상세 창이 올라오면 범례도 그 위로
+  // 상세 창이 올라오면 범례도 그 위로. 작은 화면에서는 검색창(아래 끝 80) 뒤로 들어가지 않는 데까지만
   window.setSheetHeight = function (sheet) {
-    legendLift = Math.max(0, sheet - 26);
+    legendLift = Math.max(0, Math.min(sheet - 26, legend.offsetTop - 80));
     legend.style.transform = 'translateY(' + -legendLift + 'px)';
     redraw();
   };
@@ -478,6 +485,9 @@ const PAGE_SCRIPT = `
 })();
 `;
 
+// 고른 쪽 밑줄은 탭 바와 같은 물결
+const MODE_BUTTONS = [['weather', '기온'], ['dust', '미세먼지']].map(([mode, name]) => `<button type="button" value="${mode}" aria-label="${name} 지도 보기">${name}<svg width="26" height="6" viewBox="0 0 26 6"><path d="M2 3.6Q8 1.6 13 3T24 2.6" fill="none" stroke="#304F80" stroke-linecap="round" stroke-width="2.6"/></svg></button>`).join('');
+
 export function buildRegionMapPage({ borders, cities, icons, legends, mainland, neighbors, project, regions }: {
   // 시·도 테두리(경계선과 해안선)
   borders: number[][];
@@ -495,12 +505,23 @@ export function buildRegionMapPage({ borders, cities, icons, legends, mainland, 
 html,body{margin:0;height:100%;overflow:hidden;background:${MAP_SEA};-webkit-tap-highlight-color:transparent;user-select:none}
 canvas{display:block;touch-action:none}
 #legend{transition:transform .2s ease-out;position:fixed;left:12px;bottom:36px;color:#1D2B4A;font:600 9.5px/13px sans-serif;pointer-events:none;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
-#legend div{display:flex;align-items:center;height:13px}
+#legend button{position:relative;height:40px;margin:0 0 2px;padding:0 8px;border:0;background:none;color:#3E4A63;font:600 13px sans-serif;text-shadow:inherit;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+#legend button:first-child{margin-left:-8px}
+#legend button[aria-pressed=true]{color:#304F80;font-weight:700}
+#legend button svg{display:none;position:absolute;left:50%;bottom:3px;margin-left:-13px}
+#legend button[aria-pressed=true] svg{display:block}
+/* 기온(일곱 줄)·미세먼지(네 줄)를 바꾸거나 비 표시가 생겨도 위 글자가 제자리에 있게 */
+#scale{min-height:109px}
+/* 지도와 같은 색 칸이 묻히지 않게 띠 둘레에 흰 선 */
+#scale section{position:relative}
+#scale section::before{content:'';position:absolute;left:-1.5px;top:-1.5px;bottom:-1.5px;width:12px;border-radius:3px;background:#fff;box-shadow:0 0 2px rgba(20,40,79,.33)}
+#scale div{display:flex;align-items:center;height:13px}
 #legend b{margin-left:3px;font-weight:500}
-#legend i{width:9px;height:13px;margin-right:5px}
-#legend .wet{margin-top:3px}
-#legend .wet i{height:9px}
+#legend i{position:relative;width:9px;height:13px;margin-right:6px}
+#legend section div:first-child i{border-radius:2px 2px 0 0}#legend section div:last-child i{border-radius:0 0 2px 2px}
+#legend .wet{margin-top:5px}
+#legend .wet i{height:9px;border-radius:1px;box-shadow:0 0 0 1.5px #fff,0 0 2px 1.5px rgba(20,40,79,.33)}
 #legend .rain{background:repeating-linear-gradient(107deg,#2F78D0 0 1.3px,#fff 1.3px 3.4px)}#legend .snow{background:radial-gradient(circle at 2.2px 2.2px,#fff 1.4px,transparent 1.6px) 0 0/4.5px 4.5px #7F9CC6}
-</style></head><body><canvas id="map"></canvas><div id="legend"></div><script>
+</style></head><body><canvas id="map"></canvas><div id="legend">${MODE_BUTTONS}<div id="scale"></div></div><script>
 var PROJECT=${project},SHEET=${MAP_SHEET_HEIGHT},SEA='${MAP_SEA}',NEIGHBORS=${data(neighbors)},BORDERS=${data(borders)},LEGENDS=${data(legends)},REGIONS=${data(regions)},CITIES=${data(cities)},ICONS=${data(icons)},MAINLAND=${data(mainland)};${PAGE_SCRIPT}</script></body></html>`;
 }

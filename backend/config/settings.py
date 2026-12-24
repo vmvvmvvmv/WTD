@@ -147,6 +147,8 @@ DATABASES = {
         'HOST': DB_HOST,
         'PORT': DB_PORT,
         'CONN_MAX_AGE': env_int('DB_CONN_MAX_AGE', 300),
+        # MySQL이 재시작돼 끊긴 연결을 다시 쓰다 500이 나지 않게, 요청마다 쓰기 전에 확인한다.
+        'CONN_HEALTH_CHECKS': True,
         'OPTIONS': {
             'charset': 'utf8mb4',
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",

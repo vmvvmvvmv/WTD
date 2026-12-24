@@ -57,5 +57,6 @@ test('모든 단계에 할 말이 있고, 고른 말은 있는 단계나 할 일
   }
   assert.match(toduTalk('tomorrow', { ...base, facts: { rain: '내일 밤 9시쯤부터 비가 와요', tomorrow: '내일은 4~12°래요' } }).say, /4~12.*밤 9시/);
   assert.doesNotMatch(toduTalk('tomorrow', base).say, /비가 와요/);
+  assert.equal(toduTalk('weather', { ...base, facts: { compare: '어제랑 비슷해요', day: '낮엔 흐리고 최고 8°예요', now: '지금 맑고 7°예요', rain: '밤 9시쯤부터 비가 와요' } }).say, '지금 맑고 7°예요. 낮엔 흐리고 최고 8°예요. 밤 9시쯤부터 비가 와요');
   assert.ok(!labels('start', { outfit: undefined }).includes('뭐 입고 나가지?'));
 });
