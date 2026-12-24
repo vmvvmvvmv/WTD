@@ -39,12 +39,12 @@ class WeatherMorningMessageTests(SimpleTestCase):
                   point(13, wind_speed=9.4), point(14, temperature=19.0, wind_speed=8.2)]
         title, body = build_weather_morning_message('강남구', points, [])
         self.assertEqual(title, '강남구')
-        self.assertEqual(body, '오전 8~10시에 비가 와요. 기온은 12~19°예요.\n우산과 바람막이를 챙기면 좋아요.')
+        self.assertEqual(body, '오전 8~10시에 비가 와요.\n우산과 바람막이를 챙기면 좋아요.\n최저 기온은 12°, 최고 기온은 19°예요.')
 
     def test_snow_comes_before_rain(self):
         points = [point(7, temperature=-3.0), point(8, label='눈', pty='3', temperature=-1.0), point(14, temperature=4.0)]
         _, body = build_weather_morning_message('강남구', points, [])
-        self.assertEqual(body, '오전 8~9시에 눈이 와요. 기온은 -3~4°예요.\n우산, 두꺼운 겉옷과 미끄럽지 않은 신발을 챙기면 좋아요.')
+        self.assertEqual(body, '오전 8~9시에 눈이 와요.\n우산, 두꺼운 겉옷과 미끄럽지 않은 신발을 챙기면 좋아요.\n최저 기온은 -3°, 최고 기온은 4°예요.')
 
     def test_snow_with_high_probability_is_not_called_rain(self):
         _, body = build_weather_morning_message('강남구', [point(9, label='눈', pty='3', rain_probability=80)], [{'time': '09:00'}])
@@ -52,15 +52,15 @@ class WeatherMorningMessageTests(SimpleTestCase):
 
     def test_thunder_is_the_main_weather(self):
         _, body = build_weather_morning_message('강남구', [point(15, label='천둥번개')], [])
-        self.assertEqual(body, '오후 3~4시에 천둥·번개가 쳐요. 기온은 18°예요.')
+        self.assertEqual(body, '오후 3~4시에 천둥·번개가 쳐요.\n기온은 18°예요.')
 
     def test_calm_day_shows_sky(self):
         _, body = build_weather_morning_message('강남구', [point(9, temperature=20.0), point(15, label='흐림', temperature=23.0), point(16, label='흐림', temperature=21.0)], [])
-        self.assertEqual(body, '오늘은 흐려요. 기온은 20~23°예요.')
+        self.assertEqual(body, '오늘은 흐려요.\n최저 기온은 20°, 최고 기온은 23°예요.')
 
     def test_big_range_and_heat(self):
         _, body = build_weather_morning_message('강남구', [point(7, temperature=19.0), point(14, temperature=31.0)], [])
-        self.assertEqual(body, '오늘은 맑아요. 기온은 19~31°예요.\n겉옷과 물·양산을 챙기면 좋아요.')
+        self.assertEqual(body, '오늘은 맑아요.\n겉옷과 물·양산을 챙기면 좋아요.\n최저 기온은 19°, 최고 기온은 31°예요.')
 
     def test_events_are_one_line(self):
         points = [point(9), point(15, label='비', rain_probability=80), point(16)]
@@ -77,7 +77,7 @@ class WeatherMorningMessageTests(SimpleTestCase):
         self.assertEqual(body.splitlines()[-1], '오전 10시~오후 12시 일정에 비 예보가 있어요. 기온은 16~17°예요.')
         _, clear = build_weather_morning_message('강남구', [point(9)], [{'time': '09:00'}])
         # 한 시간짜리 일정은 윗줄 기온과 같아서 기온을 두 번 쓰지 않는다.
-        self.assertEqual(clear, '오늘은 맑아요. 기온은 18°예요.\n오전 9시 일정 때는 맑아요.')
+        self.assertEqual(clear, '오늘은 맑아요.\n기온은 18°예요.\n오전 9시 일정 때는 맑아요.')
 
     def test_past_event_without_forecast_is_skipped(self):
         _, body = build_weather_morning_message('강남구', [point(9)], [{'time': '06:00', 'endTime': '07:00'}])
@@ -90,8 +90,8 @@ class OtherMessageTests(SimpleTestCase):
     def test_early_event(self):
         start = datetime(2026, 10, 11, 6, 30)
         self.assertEqual(build_early_event_message('강남구', start, [point(6, label='비', rain_probability=80)]),
-                         ('강남구', '오전 6시 30분 일정에 비 예보가 있어요. 기온은 18°예요.\n우산을 챙기면 좋아요.'))
-        self.assertEqual(build_early_event_message('강남구', start, [point(6)])[1], '오전 6시 30분 일정 때는 맑아요. 기온은 18°예요.')
+                         ('강남구', '오전 6시 30분 일정에 비 예보가 있어요.\n우산을 챙기면 좋아요.\n기온은 18°예요.'))
+        self.assertEqual(build_early_event_message('강남구', start, [point(6)])[1], '오전 6시 30분 일정 때는 맑아요.\n기온은 18°예요.')
 
     def test_soon(self):
         self.assertEqual(build_soon_message('강남구', [(14, 'rain', '비가 와요')]), ('강남구', '오후 2시쯤 비가 와요.\n우산을 챙기면 좋아요.'))

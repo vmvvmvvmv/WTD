@@ -208,6 +208,15 @@ def _degrees(low: int, high: int) -> str:
     return f"{low}°" if low == high else f"{low}~{high}°"
 
 
+def temperature_line(points: list) -> str:
+    """'최저 기온은 9°, 최고 기온은 16°예요.' 접힌 알림은 두 줄만 보여서 날씨·챙길 것 다음 줄에 쓴다(12-24 사용자 결정)."""
+    values = [round(point.temperature) for point in points if point.temperature is not None]
+    if not values:
+        return ""
+    low, high = min(values), max(values)
+    return f"기온은 {low}°예요." if low == high else f"최저 기온은 {low}°, 최고 기온은 {high}°예요."
+
+
 def _and_join(items: list[str]) -> str:
     """['우산', '바람막이'] → '우산과 바람막이', 셋이면 '우산, 겉옷과 바람막이'. 받침에 따라 과/와."""
     if len(items) == 1:
@@ -240,16 +249,13 @@ def _bring_items(points: list) -> list[str]:
 
 
 def build_early_event_message(region: str, start: datetime, points: list) -> tuple[str, str]:
-    """7시 전 일정 알림. 예: '오전 6시 일정에 비 예보가 있어요. 기온은 8°예요.' / '우산을 챙기면 좋아요.'"""
+    """7시 전 일정 알림. 예: '오전 6시 일정에 비 예보가 있어요. / '우산을 챙기면 좋아요.' / '기온은 8°예요.'"""
     name, hours = _main_weather(points)
     when = hour_text(start.hour, start.minute)
     first = (f"{when} 일정에 {name} 예보가 있어요." if hours
              else f"{when} 일정 때는 {WEATHER_PHRASES[name]}." if name in WEATHER_PHRASES else f"{when} 일정이 있어요.")
-    temperatures = [round(point.temperature) for point in points if point.temperature is not None]
-    if temperatures:
-        first += f" 기온은 {_degrees(min(temperatures), max(temperatures))}예요."
     bring = _bring_items(points)
-    return region, "\n".join([first] + ([bring_text(bring)] if bring else []))
+    return region, "\n".join(line for line in (first, bring_text(bring) if bring else "", temperature_line(points)) if line)
 
 
 def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasurement], events: list[dict]) -> tuple[str, str]:
@@ -260,10 +266,8 @@ def build_weather_morning_message(region: str, points: list[WeatherHourlyMeasure
     temperatures = [point.temperature for point in points if point.temperature is not None]
     low = round(min(temperatures)) if temperatures else None
     high = round(max(temperatures)) if temperatures else None
-    if low is not None and high is not None:
-        first = f"{first} 기온은 {_degrees(low, high)}예요.".strip()
     bring = _bring_items(points)
-    lines = [line for line in (first, bring_text(bring) if bring else "") if line]
+    lines = [line for line in (first, bring_text(bring) if bring else "", temperature_line(points)) if line]
 
     # 일정: 시작~끝 시간대 날씨. 같은 시간대는 하나로, 예보가 없는 일정(이미 지남)은 뺀다.
     found = []
