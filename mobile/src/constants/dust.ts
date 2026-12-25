@@ -28,6 +28,8 @@ export const DAY_FRAME_STORAGE_KEY = 'dust.day-frame';
 export const TODU_PREFS_STORAGE_KEY = 'dust.todu-prefs';
 // 일정 추천에서 찜한 행사(목록 자료 그대로, JSON 배열).
 export const FESTIVAL_STARS_STORAGE_KEY = 'dust.festival-stars';
+// 걸음·칼로리 기록(features/walk/walkLog). 이 휴대폰에만 둔다.
+export const WALK_LOG_STORAGE_KEY = 'dust.walk-log';
 export const TODU_BOND_STORAGE_KEY = 'dust.todu-bond';
 export const TODU_MEMORY_STORAGE_KEY = 'dust.todu-memory';
 export const NEWS_CACHE_STORAGE_KEY = 'dust.news-cache';

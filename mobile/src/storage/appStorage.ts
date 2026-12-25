@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { parseBond, type ToduBond } from '../features/todu/toduBond';
+import { parseWalkLog, type WalkLog } from '../features/walk/walkLog';
 import { parseNewsCache, type NewsCache } from '../features/news/newsCache';
 
 import { toIsoDate } from '../utils/date';
@@ -18,6 +19,7 @@ import {
   TODU_MEMORY_STORAGE_KEY,
   NEWS_CACHE_STORAGE_KEY,
   TODU_PREFS_STORAGE_KEY,
+  WALK_LOG_STORAGE_KEY,
   FESTIVAL_STARS_STORAGE_KEY,
   CALENDAR_DEFAULT_LEAD_STORAGE_KEY,
   CALENDAR_RECENT_LEADS_STORAGE_KEY,
@@ -226,6 +228,16 @@ export async function loadFestivalStars(): Promise<FestivalItem[]> {
 
 export function saveFestivalStars(items: FestivalItem[]) {
   return saveString(FESTIVAL_STARS_STORAGE_KEY, JSON.stringify(items));
+}
+
+// 걸음·칼로리 기록. failed면 파일은 있는데 못 읽은 것이라, 부른 쪽이 빈 값으로 덮어쓰지 않아야 한다.
+export async function loadWalkLog(): Promise<{ failed: boolean; log: WalkLog }> {
+  const { failed, value } = await readStored(WALK_LOG_STORAGE_KEY);
+  return { failed, log: parseWalkLog(value) };
+}
+
+export function saveWalkLog(log: WalkLog) {
+  return saveJson(WALK_LOG_STORAGE_KEY, log);
 }
 
 // 토두와 친한 정도(features/todu/toduBond)
