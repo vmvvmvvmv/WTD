@@ -75,6 +75,11 @@ const appStyles = StyleSheet.create({
   festivalChipText: { fontSize: 14 },
   festivalMoreButton: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 4, minHeight: 40, paddingHorizontal: 12 },
   festivalMoreText: { fontSize: 13, fontWeight: '700' },
+  recommendTabRow: { borderBottomColor: '#ECECEF', borderBottomWidth: 1, flexDirection: 'row', marginBottom: 8 },
+  recommendTab: { alignItems: 'center', borderBottomColor: 'transparent', borderBottomWidth: 2, flex: 1, justifyContent: 'center', marginBottom: -1, minHeight: 48 },
+  recommendTabText: { color: textColors.secondary, fontSize: 15, fontWeight: '600' },
+  recommendTabTextSelected: { color: textColors.heading, fontWeight: '800' },
+  recommendSource: { color: textColors.muted, fontSize: 11, marginTop: 12, textAlign: 'center' },
   recommendScreen: { paddingBottom: 70, paddingHorizontal: 20 }, // 아래 여백: 맨 끝 '더 보기'가 탭 바 가운데 캘린더 버튼에 가리지 않게
   tabPageTitle: { color: bauhausColors.foreground, fontSize: 27, fontWeight: '700' },
   tabPageContent: { flex: 1, minHeight: 0 },
@@ -270,6 +275,10 @@ const appStyles = StyleSheet.create({
   dayFlowPlaceStrip: { marginHorizontal: -20, marginTop: 12 },
   dayFlowPlaceStripContent: { gap: 14, paddingHorizontal: 20 },
   dayFlowPlace: { width: 140 },
+  // 장소 줄 맨 끝 '더 보기'
+  dayFlowMore: { alignItems: 'center' },
+  dayFlowMoreRoom: { alignItems: 'center', height: 140, justifyContent: 'center' },
+  dayFlowMoreCircle: { alignItems: 'center', borderColor: '#A9B8CC', borderRadius: 34, borderStyle: 'dashed', borderWidth: 2, height: 68, justifyContent: 'center', width: 68 },
   dayFlowPlacePhoto: { backgroundColor: '#EEF1F6', borderRadius: 14, height: 140, width: 140 },
   dayFlowPlaceTitle: { color: textColors.primary, fontSize: 15, fontWeight: '600', lineHeight: 20, marginTop: 9 },
   dayFlowPlaceFoot: { alignItems: 'center', columnGap: 8, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 4 },

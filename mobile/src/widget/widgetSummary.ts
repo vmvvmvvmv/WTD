@@ -75,12 +75,15 @@ export function widgetSuggestionLine(risk: CalendarRiskResult) {
   return suggestion.date ? '하루 미루면 피할 수 있어요' : `${suggestion.time}로 옮기면 피할 수 있어요`;
 }
 
+// 남은 일정이 없을 때의 글(위젯·알림창 날씨 공통).
+export const noNextEventText = (data: Pick<WidgetData, 'eventsDone'>) => (data.eventsDone ? COPY.eventsDoneToday : COPY.noEventsToday);
+
 // 알림창 날씨 글: 제목은 기온·날씨·미세먼지, 본문은 다음 일정(위젯과 같은 말), 머리글은 동네.
-export function statusBarWeatherContent(data: Pick<WidgetData, 'dustLabel' | 'nextEvent' | 'regionLabel' | 'temperature' | 'weatherLabel'>) {
+export function statusBarWeatherContent(data: Pick<WidgetData, 'dustLabel' | 'eventsDone' | 'nextEvent' | 'regionLabel' | 'temperature' | 'weatherLabel'>) {
   const weather = [typeof data.temperature === 'number' ? `${Math.round(data.temperature)}°` : '', data.weatherLabel].filter(Boolean).join(' ');
   const event = data.nextEvent;
   return {
-    body: event ? `${[clockText(event.time), event.title].filter(Boolean).join(' ')} · ${event.riskLine}` : COPY.noEventsToday,
+    body: event ? `${[clockText(event.time), event.title].filter(Boolean).join(' ')} · ${event.riskLine}` : noNextEventText(data),
     // 시각은 폰이 알림 옆에 따로 적어 준다. 머리글을 짧게 둬야 접힌 알림에서 제목이 안 잘린다.
     subtitle: data.regionLabel,
     title: [weather, `미세먼지 ${data.dustLabel}`].filter(Boolean).join(' · '),

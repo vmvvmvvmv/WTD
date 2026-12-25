@@ -40,3 +40,11 @@ test('시간 칸: 지금 칸과 비 오는 칸을 표시한다', () => {
   assert.deepEqual([first.timeLabel, first.isCurrent, first.isRainy], ['현재', true, false]);
   assert.deepEqual([second.timeLabel, second.isCurrent, second.isRainy], ['19시', false, true]);
 });
+
+test('현재 칸은 강수확률이 높아도 실제로 안 오면 비로 치지 않는다', () => {
+  const rainy = (hour, extra) => forecastHour({ date: '2026-12-23', hour, label: '흐림', rain_probability: 60, ...extra }, 0, '2026-12-23', now).isRainy;
+  assert.equal(rainy('18:00'), false);
+  assert.equal(rainy('18:00', { rain_mm: 0.5 }), true);
+  assert.equal(rainy('18:00', { label: '비' }), true);
+  assert.equal(rainy('19:00'), true);
+});

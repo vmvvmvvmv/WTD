@@ -1,6 +1,8 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { parseBond, type ToduBond } from '../features/todu/toduBond';
+import { parseWalkLog, type WalkLog } from '../features/walk/walkLog';
+import type { StarredPlace } from '../features/places/guideList';
 import { parseNewsCache, type NewsCache } from '../features/news/newsCache';
 
 import { toIsoDate } from '../utils/date';
@@ -18,7 +20,9 @@ import {
   TODU_MEMORY_STORAGE_KEY,
   NEWS_CACHE_STORAGE_KEY,
   TODU_PREFS_STORAGE_KEY,
+  WALK_LOG_STORAGE_KEY,
   FESTIVAL_STARS_STORAGE_KEY,
+  PLACE_STARS_STORAGE_KEY,
   CALENDAR_DEFAULT_LEAD_STORAGE_KEY,
   CALENDAR_RECENT_LEADS_STORAGE_KEY,
   FAVORITE_REGIONS_STORAGE_KEY,
@@ -215,17 +219,34 @@ export function saveToduPrefs(prefs: { quiet: boolean; show: boolean }) {
 }
 
 // 일정 추천 찜: 목록에서 받은 행사 자료 그대로(시·도를 바꾸거나 목록에서 빠져도 보이게). 깨진 값은 빈 목록
-export async function loadFestivalStars(): Promise<FestivalItem[]> {
+async function loadStars<T>(key: string): Promise<T[]> {
   try {
-    const parsed: unknown = JSON.parse((await safeGet(FESTIVAL_STARS_STORAGE_KEY)) ?? '[]');
+    const parsed: unknown = JSON.parse((await safeGet(key)) ?? '[]');
     return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === 'string' && typeof item.title === 'string') : [];
   } catch {
     return [];
   }
 }
 
+export const loadFestivalStars = () => loadStars<FestivalItem>(FESTIVAL_STARS_STORAGE_KEY);
+export const loadPlaceStars = () => loadStars<StarredPlace>(PLACE_STARS_STORAGE_KEY);
+
+export function savePlaceStars(items: StarredPlace[]) {
+  return saveString(PLACE_STARS_STORAGE_KEY, JSON.stringify(items));
+}
+
 export function saveFestivalStars(items: FestivalItem[]) {
   return saveString(FESTIVAL_STARS_STORAGE_KEY, JSON.stringify(items));
+}
+
+// 걸음·칼로리 기록. failed면 파일은 있는데 못 읽은 것이라, 부른 쪽이 빈 값으로 덮어쓰지 않아야 한다.
+export async function loadWalkLog(): Promise<{ failed: boolean; log: WalkLog }> {
+  const { failed, value } = await readStored(WALK_LOG_STORAGE_KEY);
+  return { failed, log: parseWalkLog(value) };
+}
+
+export function saveWalkLog(log: WalkLog) {
+  return saveJson(WALK_LOG_STORAGE_KEY, log);
 }
 
 // 토두와 친한 정도(features/todu/toduBond)

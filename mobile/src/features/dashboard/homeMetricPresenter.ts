@@ -150,7 +150,9 @@ export function rainOutlookText(items: OutlookHour[], now: Date, current?: { lab
     const stop = ahead.find((item) => !isWetHour(item));
     return stop ? `${topic} ${when(stop)}쯤 그쳐요` : `${when(ahead[ahead.length - 1])}까지 ${subject} 계속 와요`;
   }
-  const first = ahead.findIndex(isWetHour);
+  // 지금 안 오면 이번 시각은 확률만으로 '온다'고 하지 않는다(forecastHour의 현재 칸과 같은 기준).
+  const isNow = (item: OutlookHour) => new Date(`${item.date}T${item.hour.slice(0, 2)}:00:00`).getTime() === start.getTime();
+  const first = ahead.findIndex((item) => isWetHour(isNow(item) ? { ...item, rainProbability: undefined } : item));
   if (first >= 0) {
     // 첫 칸이 확률만 높은 '흐림'이면 비인지 눈인지는 이어지는 비·눈 칸에서 본다.
     const dry = ahead.findIndex((item, index) => index > first && !isWetHour(item));

@@ -138,7 +138,7 @@ export function WelcomeBanner({ busy, motion, onAdd, onClose, onGuide, onNeverSh
 }
 
 // 사용법 장(처음 쓰는 순서대로): 장마다 실제 앱 화면 캡처 전체 + 볼 곳만 밝게 남기고 파란 테두리(그림에 그려 넣음).
-// 예시 일정 '한강 피크닉'(14~16시)·'저녁 산책'(비 오는 날)으로 찍고 휴대폰 상단바는 잘라 냄. 캡처 크기 720×1498.
+// 예시 일정 '해변 피크닉'(14~16시)·'아침 산책'(비 오는 날)으로, 지역은 부산 좌동으로 찍고 휴대폰 상단바는 잘라 냄. 캡처 크기 720×1498.
 const GUIDE_PAGES = [
   { body: '지금 날씨와 시간별 예보', image: require('../../../assets/guide/guide-1.jpg'), title: '홈' },
   { body: "캘린더에서 + 또는 'AI로 입력'", image: require('../../../assets/guide/guide-2.jpg'), title: '일정 추가' },

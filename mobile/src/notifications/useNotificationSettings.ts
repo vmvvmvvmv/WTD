@@ -62,7 +62,7 @@ export function useNotificationSettings(
     setChoosing(false);
     if (choice) {
       setSettings((current) => ({ ...current, ...choice, enabled: true }));
-      await askPermission();
+      if (await askPermission() && choice.calendarReminders) askExactAlarmIfNeeded();
     }
     choiceDoneRef.current?.();
     choiceDoneRef.current = null;
@@ -80,13 +80,17 @@ export function useNotificationSettings(
   } : null;
   // 알림을 단 일정을 저장했는데 권한이 없으면 묻는다. OS가 권한 창을 더 안 띄워 주면 휴대폰 설정으로 안내한다.
   // 안드로이드 12 이하는 권한이 처음부터 있어서, 첫 일정이고 서버 알림이 모두 꺼져 있으면 권한이 있어도 고르게 한다.
-  // 거절해도 앱을 켤 때마다 한 번만 묻는다.
+  // 알림 권한이 있으면 '알람 및 리마인더'도 묻는다(없으면 화면이 꺼진 동안 알림이 늦는다). 둘 다 거절해도 앱을 켤 때마다 한 번만 묻는다.
   const askAfterSave = async (saved: CalendarEvent[]) => {
-    if (IS_EXPO_GO || askedThisRunRef.current || !settings.enabled || !settings.calendarReminders) return;
+    if (IS_EXPO_GO || !settings.enabled || !settings.calendarReminders) return;
     if (!saved.some((event) => typeof event.notificationHoursBefore === 'number')) return;
     const permission = await readNotificationPermission().catch(() => null);
     const firstEvent = events.length === 0 && !settings.weatherMorningAlerts && !settings.dustSpikeAlerts && !settings.weatherWarningAlerts;
-    if (!permission || (permission.allowed && !firstEvent) || askedThisRunRef.current) return;
+    if (!permission) return;
+    if (askedThisRunRef.current || (permission.allowed && !firstEvent)) {
+      if (permission.allowed) askExactAlarmIfNeeded();
+      return;
+    }
     askedThisRunRef.current = true;
     if (permission.allowed || permission.canAsk) await askChoice();
     else askToOpenSettings();

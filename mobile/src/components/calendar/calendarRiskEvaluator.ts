@@ -168,7 +168,9 @@ export function isPastEvent(event: CalendarEvent, todayDateLabel: string, now = 
   if (currentDateLabel !== todayDateLabel) return false;
 
   const endDateTime = dateTimeMs(event.endDate ?? event.date, event.endTime ?? event.time);
-  return typeof endDateTime === 'number' && endDateTime < now.getTime();
+  // 끝 시각이 없으면 1시간짜리로 봄
+  const extra = event.endTime ? 0 : 60 * 60 * 1000;
+  return typeof endDateTime === 'number' && endDateTime + extra <= now.getTime();
 }
 
 function isPointInEventRange(pointDateValue: string, pointTime: string, event: CalendarEvent) {
@@ -489,7 +491,9 @@ export function evaluateCalendarEventRisk(event: CalendarEvent, context: RiskCon
   const now = context.now ?? new Date();
   const nowLabel = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const weatherPoints = normalizeWeatherPoints(context.weatherItems)
-    .filter((point) => point.date !== nowLabel || nowLabel !== context.todayDateLabel || (dateTimeMs(point.date, point.label) ?? Infinity) > now.getTime() - HALF_SLOT_MS);
+    .filter((point) => point.date !== nowLabel || nowLabel !== context.todayDateLabel || (dateTimeMs(point.date, point.label) ?? Infinity) > now.getTime() - HALF_SLOT_MS)
+    // 이번 시각은 확률로 비를 정하지 않는다(안 오는데 지금부터 비로 나오지 않게). 홈의 현재 칸(forecastHour)과 같은 기준.
+    .map((point) => (point.date === nowLabel && Number(point.label.slice(0, 2)) === now.getHours() ? { ...point, rainProbability: undefined } : point));
   const weatherResult = selectWeatherPoints(event, weatherPoints);
   const weatherAggregate = aggregateWeather(weatherResult.points);
   const coveredDates = new Set(weatherPoints.filter((point) => isPointInEventRange(point.date, point.label, event)).map((point) => point.date));

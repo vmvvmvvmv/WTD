@@ -1,1 +1,1 @@
-export type TabKey = 'home' | 'map' | 'calendar' | 'recommend' | 'account';
+export type TabKey = 'home' | 'map' | 'calendar' | 'health' | 'recommend' | 'account';

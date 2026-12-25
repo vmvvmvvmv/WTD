@@ -88,6 +88,9 @@ test('rainOutlookText says when rain or snow starts or stops within the next 24 
   const cloudy60 = hours((hour) => hour >= 14 && hour < 16).map((item) => ({ ...item, rainProbability: 60 }));
   assert.equal(rainOutlookText(cloudy60, now, { label: '비' }), '내일 오후 1시까지 비가 계속 와요');
   assert.equal(rainOutlookText(chance(20), now), '내일 오후 1시까지 비·눈 소식이 없어요');
+  // 지금 안 오면 이번 시각 확률이 60%여도 지금부터 온다고 하지 않고 다음 시각부터 말한다.
+  const wetChance = hours().map((item) => ({ ...item, rainProbability: 60 }));
+  assert.equal(rainOutlookText(wetChance, new Date(2026, 11, 11, 14, 5), { label: '흐림', rainMm: 0 }), '오후 3시쯤부터 비가 와요');
 });
 
 test('buildHomeMetricSlides uses the rain outlook line for the rain slide', () => {

@@ -26,8 +26,8 @@ import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import type { CalendarEvent } from '../../types/calendar';
-import { daysUntil, eventDateLabel, eventRangeLength, formatSelectedDateTitle } from './calendarUtils';
-import type { CalendarRiskResult, RainFreeSuggestion } from './calendarRiskEvaluator';
+import { daysUntil, eventDateLabel, eventLocationName, eventRangeLength, formatSelectedDateTitle, isLocationResolved } from './calendarUtils';
+import { type CalendarRiskResult, isPastEvent, type RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
 import { useCalendarDaySheetDrag } from './useCalendarDaySheetDrag';
@@ -75,17 +75,6 @@ function activityLabel(event: CalendarEvent) {
 function impactLabel(event: CalendarEvent) {
   if (event.sensitive && event.activityType === 'outdoor') return COPY.riskLabel.adjust;
   return COPY.riskLabel.good;
-}
-
-function isLocationResolved(event: CalendarEvent) {
-  return typeof event.locationLat === 'number' && typeof event.locationLng === 'number';
-}
-
-// 검색으로 고른 가게·건물은 그 이름을, 지도·측정소로 고른 곳은 동네 이름을. 빈 문자열이면 다음 값으로 넘어갑니다.
-function eventLocationName(event: CalendarEvent) {
-  if (!event.location) return '';
-  if (!isLocationResolved(event)) return event.location;
-  return (event.locationSource === 'naver_local' ? event.location : '') || event.locationRegion || event.locationCity || event.location;
 }
 
 function eventLocationMeta(event: CalendarEvent) {
@@ -274,13 +263,15 @@ export function CalendarDaySheet({
           </View>
         ) : events.map((event, index) => {
           const risk = riskByEvent?.[event.id];
+          // 지난 일정은 시간 · 실외 · 장소 한 줄과 메모만(날짜는 창 제목에 있고, 여러 날 일정만 남김)
+          const past = isPastEvent(event, todayDateLabel);
           const tone = risk?.tone ?? accentTone;
           // 홈 활동 가이드와 같은 기준: 아이콘은 그 일정 시간대 날씨, 예보는 한 줄로.
           const weatherKind = risk ? activityWeatherKind(risk) : 'unknown';
-          const forecastLabel = risk ? activityForecastLabel(risk) : '';
-          const summary = risk ? (risk.summary ?? risk.desc.split('\n')[0]) : '';
+          const forecastLabel = risk && !past ? activityForecastLabel(risk) : '';
+          const summary = risk && !past ? (risk.summary ?? risk.desc.split('\n')[0]) : '';
           // 접었을 때 빠지는 내용(나머지 조언, 현재 지역 날씨로 대신했다는 안내)이 있을 때만 펼칠 수 있게.
-          const hasDetail = (!!risk?.desc && risk.desc.replace(/\n/g, ' ') !== summary) || (!!event.location && !isLocationResolved(event));
+          const hasDetail = !past && ((!!risk?.desc && risk.desc.replace(/\n/g, ' ') !== summary) || (!!event.location && !isLocationResolved(event)));
           const detailOpen = hasDetail && openDetailIds.includes(event.id);
           return (
             // 날짜를 바꾸면 일정이 차례로 올라오며 나타나고, 지운 일정은 흐려지며 사라지면서 아래 일정이 그 자리로 올라옵니다.
@@ -306,7 +297,7 @@ export function CalendarDaySheet({
                   >
                     <Text style={styles.calendarEventTitle}>{event.title}</Text>
                     <Text numberOfLines={detailOpen ? undefined : 1} style={styles.calendarEventMeta}>
-                      {eventDateLabel(event)} {event.time}{event.endTime ? `~${event.endTime}` : ''} · {activityLabel(event)}
+                      {past && eventRangeLength(event) === 1 ? '' : `${eventDateLabel(event)} `}{event.time}{event.endTime ? `~${event.endTime}` : ''} · {activityLabel(event)}
                       {!detailOpen && !!eventLocationName(event) && ` · ${eventLocationName(event)}`}
                     </Text>
                     {detailOpen && !!eventLocationMeta(event) && <Text style={styles.calendarEventMeta}>{eventLocationMeta(event)}</Text>}
@@ -324,12 +315,12 @@ export function CalendarDaySheet({
                   </Pressable>
                 </View>
                 <View style={[styles.calendarEventActions, isCompact && styles.calendarEventActionsCompact]}>
-                  <View style={styles.calendarBadgeStack}>
+                  {!past && <View style={styles.calendarBadgeStack}>
                     {/* 앞으로 남은 날(삼성 캘린더 '7일 남음'처럼) */}
                     {daysUntil(todayDateLabel, event.date) > 0 && <Text style={[styles.calendarGuideBadge, { backgroundColor: bauhausColors.blueSoft, color: bauhausColors.blue }]}>{daysUntil(todayDateLabel, event.date) === 1 ? '내일' : `${daysUntil(todayDateLabel, event.date)}일 남음`}</Text>}
                     {eventRangeLength(event) > 1 && <Text style={[styles.calendarGuideBadge, { backgroundColor: bauhausColors.blueSoft, color: bauhausColors.blue }]}>{`${eventRangeLength(event)}${TEXT.day}`}</Text>}
                     <Text style={[styles.calendarGuideBadge, { backgroundColor: `${tone}14`, color: tone }]}>{risk?.badge ?? impactLabel(event)}</Text>
-                  </View>
+                  </View>}
                   <Pressable
                     accessibilityLabel={`${event.title} 일정 편집`}
                     onPress={() => onEditEvent?.(event)}
@@ -346,7 +337,7 @@ export function CalendarDaySheet({
                   </Pressable>
                 </View>
               </View>
-              {!!onMoveEvent && !!risk?.rainFreeSuggestion && (
+              {!past && !!onMoveEvent && !!risk?.rainFreeSuggestion && (
                 <Pressable
                   accessibilityLabel={`${event.title} 일정을 ${suggestionRangeText(risk.rainFreeSuggestion)}로 옮기기`}
                   accessibilityRole="button"

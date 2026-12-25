@@ -19,6 +19,8 @@ export type WidgetData = {
   // 4×4 달력 위젯용 한 달(설정에서 고른 달·색·투명도 포함). 날씨 그림은 예보가 있는 날(약 10일)만.
   month?: WidgetMonthPrefs & { cells: WidgetMonthCell[]; title: string; today: string };
   dustLabel: string;
+  // 오늘 일정이 있었지만 모두 끝났음('없어요' 대신 '끝났어요').
+  eventsDone?: boolean;
   // 작은 위젯 크기별 색·투명도(위젯 이름 → 설정). 없으면 자동·0%.
   looks?: Record<string, WidgetLook>;
   nextEvent?: { riskIcon: WidgetIconName; riskLine: string; suggestionLine: string; time: string; title: string };
@@ -79,7 +81,8 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
   const weatherData = weatherResult.status === 'fulfilled' ? weatherResult.value : null;
   const weather = weatherData?.weather;
 
-  const event = pickNextEvent(state.calendarEvents.filter((item) => isDateInEventRange(today, item)), today, now);
+  const todayEvents = state.calendarEvents.filter((item) => isDateInEventRange(today, item));
+  const event = pickNextEvent(todayEvents, today, now);
   const whoDust = state.outfitSettings.whoDustStandard;
   // 민감군 모드면 앱처럼 모든 일정을 민감군으로 판단한다.
   const sensitive = state.outfitSettings.sensitiveMode || event?.sensitive === true;
@@ -101,6 +104,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
   const base: Omit<WidgetData, 'month'> = {
     background,
     dustLabel: getAirQualityMeta('pm10', dustValue, whoDust).label,
+    eventsDone: !event && todayEvents.length > 0,
     nextEvent: event && risk ? {
       riskIcon: widgetRiskIcon(risk),
       riskLine: widgetRiskLine(risk, whoDust, sensitive),

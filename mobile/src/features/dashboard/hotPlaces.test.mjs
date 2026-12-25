@@ -46,9 +46,11 @@ test('내 지역은 가까운 곳, 검색한 지역은 방문 순위 먼저', ()
 
 test('날마다 앞순위 12곳 안에서 다른 3곳', () => {
   const list = many('바닷가', 1, 30);
-  const days = Array.from({ length: 4 }, (_, index) => themes(list, { day: `2026-12-2${index}` })[0].places.map((item) => Number(item.label.slice(3))));
+  const days = Array.from({ length: 4 }, (_, index) => themes(list, { day: `2026-12-2${index}` })[0].places.slice(0, 3).map((item) => Number(item.label.slice(3))));
   assert.ok(days.every((found) => found.length === 3 && Math.max(...found) <= 12));
   assert.equal(new Set(days.flat()).size, 12);
+  // 나머지도 빠짐없이 뒤에 이어짐
+  assert.equal(new Set(themes(list)[0].places.map((item) => item.id)).size, 30);
 });
 
 test('비 오면 실내만, 비가 아닌데 실내가 없으면 바깥도', () => {
@@ -147,9 +149,11 @@ test('일정 추천 자동 테마', async () => {
   assert.equal(inFestivalTheme('빛축제', ev('광복로 겨울빛 트리축제', 'x', 'y', '축제'), 'x'), true);
 });
 
-test('배너는 테마마다 한 곳이고 날마다 바뀐다', () => {
+test('옆으로 넘기면 테마를 돌아가며 모든 곳이 나오고 첫 장소는 날마다 바뀐다', () => {
   const list = [{ kind: '바닷가', places: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }, { kind: '카페', places: [{ id: 'd' }, { id: 'e' }] }];
   const ids = (day) => bannerThemes(list, day).map((theme) => theme.places.map((place) => place.id).join());
+  assert.deepEqual(bannerThemes(list, day).map((theme) => theme.kind), ['바닷가', '카페', '바닷가', '카페', '바닷가']);
+  assert.deepEqual(ids(day).sort(), ['a', 'b', 'c', 'd', 'e']);
   const days = ['2026-12-21', '2026-12-22', '2026-12-23'].map(ids);
   assert.deepEqual([...new Set(days.map(([sea]) => sea))].sort(), ['a', 'b', 'c']);
   assert.notEqual(days[0][1], days[1][1]);
@@ -159,9 +163,11 @@ test('오늘 문 닫은 곳은 같은 테마의 다음 장소로 바꾸고, 다 
   const list = themes([...many('산', 1, 3), ...many('바닷가', 11, 3)]);
   const first = bannerThemes(list, day)[0].places[0].id;
   const swapped = bannerThemes(list, day, (item) => item.id === first);
-  assert.equal(swapped.length, 2);
+  assert.equal(swapped.length, 5);
+  assert.ok(!swapped.some((theme) => theme.places[0].id === first));
   assert.notEqual(swapped[0].places[0].id, first);
-  assert.deepEqual(bannerThemes(list, day, (item) => item.category === '산').map((theme) => theme.kind), ['바닷가']);
+  assert.deepEqual(bannerThemes(list, day, (item) => item.category === '산').map((theme) => theme.kind), ['바닷가', '바닷가', '바닷가']);
+  assert.deepEqual(bannerThemes([], day), []);
 });
 
 test('운영 시간과 쉬는 요일로 오늘 갈 수 있는지 본다', () => {

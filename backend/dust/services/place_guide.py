@@ -1,7 +1,8 @@
-"""홈 추천 가이드의 장소 목록(관광공사).
+"""홈 추천 가이드와 일정 추천의 장소 목록(관광공사).
 
 전국의 사진 있는 장소를 방문 순위 자료와 짝지어 한 달에 한 번 GuidePlace에 담아 둔다(collect_guide_places).
-나오는 기준: 사진이 있고, 놀러 가는 분류(THEMES)이고, 시·군·구 중심 관광지 100위 안. 카페는 순위가 없어 연관 관광지의 카페로 나온 곳.
+나오는 기준: 사진이 있고, 놀러 가는 분류(THEMES)이고, 시·군·구 중심 관광지 100위 안. 카페와 식당은 순위가 없어 연관 관광지로 나온 곳.
+식당(FOOD_THEMES)은 일정 추천의 맛집에만 나오고 홈 목록(places_near)에는 안 나온다.
 순위는 티맵 이동 기록이라 실제로 찾아간 곳이다. 모자라도 기준을 낮추지 않는다.
 """
 import logging
@@ -12,9 +13,11 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
+from dust.current_dust_service import canonical_sido_name
 from dust.external_api import public_api_get
 from dust.models import GuidePlace
 from dust.services.common import _to_float
@@ -29,7 +32,7 @@ REFRESH_DAYS = 25
 # 관광지·문화시설·레포츠·쇼핑·음식점
 CONTENT_TYPES = (12, 14, 28, 38, 39)
 CAFE = "카페"
-# 관광공사 분류(lclsSystm3) 앞부분 → 칩 이름. 여기 없는 분류(도서관·기념비·체육관·백화점·식당 등)는 안 나온다.
+# 관광공사 분류(lclsSystm3) 앞부분 → 칩 이름. 여기 없는 분류(도서관·기념비·체육관·백화점·주점 등)는 안 나온다.
 THEMES = (
     ("바닷가", ("NA0208", "NA0209")),
     ("항구·시장", ("NA0207", "SH0601", "SH0602")),
@@ -44,9 +47,18 @@ THEMES = (
     ("자연 명소", ("NA0205", "NA0206", "NA0301", "NA0303", "NA0305", "NA0404", "NA0501")),
     (CAFE, ("FD05",)),
 )
-_INDOOR = ("VE07", "VE0204", "EX0501", "LS0103", "LS0109", "FD05")
+FOOD_THEMES = (
+    ("한식", ("FD01",)),
+    ("중식", ("FD0201",)),
+    ("일식", ("FD0202",)),
+    ("양식", ("FD0203",)),
+    ("세계 음식", ("FD0204", "FD0205")),
+    ("분식·간식", ("FD03",)),
+)
+FOOD_NAMES = {title for title, _ in FOOD_THEMES}
+_INDOOR = ("VE07", "VE0204", "EX0501", "LS0103", "LS0109", "FD")
 _CLOSED = re.compile(r"폐쇄|폐업|휴업|휴관|공사\s?중|예정")
-_CHAIN = re.compile(r"스타벅스|이디야|투썸|메가\s?MGC|메가커피|컴포즈|빽다방|할리스|탐앤탐스|엔제리너스|파스쿠찌|폴바셋|커피빈|더벤티|배스킨|던킨|공차")
+_CHAIN = re.compile(r"스타벅스|이디야|투썸|메가\s?MGC|메가커피|컴포즈|빽다방|할리스|탐앤탐스|엔제리너스|파스쿠찌|폴바셋|커피빈|더벤티|배스킨|던킨|공차|맥도날드|버거킹|롯데리아|맘스터치|써브웨이|파리바게뜨|뚜레쥬르|본죽|김밥천국|도미노|피자헛")
 # 역·터미널·백화점은 옆의 다른 곳(부산역 풍물거리, 백화점 안 매장)과 헷갈려서 이름이 똑같을 때만 짝짓는다
 _PLAIN_SPOT = re.compile(r"(역|터미널|정류장|정류소|백화점|아울렛|몰|마트|CC|cc)(/|$)")
 _SIDO = "서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주"
@@ -57,7 +69,7 @@ class GuideCollectError(RuntimeError):
 
 
 def theme_of(code):
-    return next((title for title, prefixes in THEMES if str(code).startswith(prefixes)), "")
+    return next((title for title, prefixes in THEMES + FOOD_THEMES if str(code).startswith(prefixes)), "")
 
 
 def name_keys(name, district=""):
@@ -70,6 +82,12 @@ def name_keys(name, district=""):
         keys |= {re.sub(rf"^(?:{area})(?=.{{2}})", "", key) for key in keys}
     keys = {re.sub(r"(해수욕장|해변|해안)$", "해변", key) for key in keys}
     return keys | {short for short in (re.sub(r"(국립공원|도립공원|군립공원|국민관광지|관광지|유원지)$", "", key) for key in keys) if len(short) > 1}
+
+
+def _district(row):
+    """시군구 번호 5자리. 세종은 시·도와 시군구 칸에 둘 다 36110이 와서 한 번만 쓴다."""
+    sido, signgu = str(row.get("lDongRegnCd") or ""), str(row.get("lDongSignguCd") or "")
+    return signgu if len(signgu) == 5 else f"{sido}{signgu}"
 
 
 def _km(lat1, lng1, lat2, lng2):
@@ -115,7 +133,7 @@ def latest_month(today: date, district="11110"):
 
 
 def fetch_ranks(month, districts, workers=3):
-    """{시군구: (중심 관광지, 연관 카페 이름들)}. 못 받은 시군구는 빠진다."""
+    """{시군구: (중심 관광지, 연관 카페 이름들, 연관 식당 이름들)}. 못 받은 시군구는 빠진다."""
     def one(code):
         try:
             hubs = _get("LocgoHubTarService1/areaBasedList1", baseYm=month, areaCd=code[:2], signguCd=code, numOfRows=200)[1]
@@ -123,20 +141,26 @@ def fetch_ranks(month, districts, workers=3):
         except GuideCollectError:
             logger.warning("Guide rank request failed for district %s", code)
             return code, None
-        return code, (hubs, [(item["rlteTatsNm"], f"{item['rlteSignguCd']}") for item in related if item.get("rlteCtgrySclsNm") == "카페/찻집"])
+        cafes, foods = [], []
+        for item in related:
+            if item.get("rlteCtgrySclsNm") == "카페/찻집":
+                cafes.append((item["rlteTatsNm"], f"{item['rlteSignguCd']}"))
+            elif item.get("rlteCtgryMclsNm") == "음식":
+                foods.append((item["rlteTatsNm"], f"{item['rlteSignguCd']}"))
+        return code, (hubs, cafes, foods)
 
     with ThreadPoolExecutor(workers) as pool:
         return {code: found for code, found in pool.map(one, districts) if found is not None}
 
 
 def pick_places(items, ranks, kinds, district_names):
-    """기준을 넘는 장소만 GuidePlace 값으로. 짝은 name_keys가 겹치고 2km 안(카페는 같은 시군구)."""
+    """기준을 넘는 장소만 GuidePlace 값으로. 짝은 name_keys가 겹치고 2km 안(카페·식당은 같은 시군구의 같은 갈래)."""
     by_name, by_cell = defaultdict(list), defaultdict(list)
     for item in items:
         lat, lng = _to_float(item.get("mapy")), _to_float(item.get("mapx"))
         if not theme_of(item.get("lclsSystm3")) or lat is None or lng is None:
             continue
-        code = f"{item.get('lDongRegnCd', '')}{item.get('lDongSignguCd', '')}"
+        code = _district(item)
         entry = (code, item, lat, lng)
         by_cell[round(lat, 2), round(lng, 2)].append(entry)
         for key in name_keys(item["title"], district_names.get(code, "")):
@@ -152,7 +176,7 @@ def pick_places(items, ranks, kinds, district_names):
             cells = [(round(lat + dy / 100, 2), round(lng + dx / 100, 2)) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
             same = [entry for cell in cells for entry in by_cell.get(cell, [])
                     if len(whole) > 2 and whole in re.sub(r"\s", "", entry[1]["title"]).lower() and _km(lat, lng, entry[2], entry[3]) <= 0.5]
-        same = [entry for entry in same if theme_of(entry[1]["lclsSystm3"]) != CAFE]
+        same = [entry for entry in same if theme_of(entry[1]["lclsSystm3"]) not in FOOD_NAMES | {CAFE}]
         return min(same, key=lambda entry: (len(entry[1]["title"]), entry[1]["contentid"]), default=None)
 
     def add(entry, rank, visits):
@@ -166,7 +190,7 @@ def pick_places(items, ranks, kinds, district_names):
             "theme": theme_of(kind_code), "indoor": kind_code.startswith(_INDOOR), "rank": rank, "visits": visits,
         }
 
-    hubs = [(int(hub["hubRank"]), code, hub) for code, (found, _) in ranks.items() for hub in found]
+    hubs = [(int(hub["hubRank"]), code, hub) for code, (found, _, _) in ranks.items() for hub in found]
     for rank, code, hub in sorted(hubs, key=lambda entry: entry[0]):
         name, lat, lng = hub["hubTatsNm"], _to_float(hub.get("mapY")), _to_float(hub.get("mapX"))
         if rank > 100 or _CLOSED.search(name) or lat is None or lng is None:
@@ -174,18 +198,18 @@ def pick_places(items, ranks, kinds, district_names):
         found = match_hub(name, code, lat, lng)
         if found:
             add(found, rank, 0)
-    cafes = Counter(cafe for _, found in ranks.values() for cafe in found)
-    for (name, code), visits in cafes.most_common():
-        if _CHAIN.search(name) or _CLOSED.search(name):
-            continue
-        found = next((entry for key in name_keys(name, district_names.get(code, "")) for entry in by_name.get(key, []) if entry[0] == code and theme_of(entry[1]["lclsSystm3"]) == CAFE), None)
-        if found:
-            add(found, None, visits)
+    for column, themes in ((1, {CAFE}), (2, FOOD_NAMES)):
+        for (name, code), visits in Counter(place for found in ranks.values() for place in found[column]).most_common():
+            if _CHAIN.search(name) or _CLOSED.search(name):
+                continue
+            found = next((entry for key in name_keys(name, district_names.get(code, "")) for entry in by_name.get(key, []) if entry[0] == code and theme_of(entry[1]["lclsSystm3"]) in themes), None)
+            if found:
+                add(found, None, visits)
     return list(picked.values())
 
 
 def _codes():
-    districts = {f"{row['lDongRegnCd']}{row['lDongSignguCd']}": row["lDongSignguNm"] for row in _get("KorService2/ldongCode2", lDongListYn="Y", numOfRows=1000)[1]}
+    districts = {_district(row): row["lDongSignguNm"] for row in _get("KorService2/ldongCode2", lDongListYn="Y", numOfRows=1000)[1]}
     # '해변. 해수욕장', '산, 고개, 오름, 봉우리', '타워 / 전망대'처럼 길면 첫 낱말만
     kinds = {row["lclsSystm3Cd"]: re.split(r"[,./ㆍ]", row["lclsSystm3Nm"])[0].strip() for row in _get("KorService2/lclsSystmCode2", lclsSystmListYn="Y", numOfRows=1000)[1]}
     kinds.update({"HS030100": "사찰", "HS030200": "교회·성당", "VE010200": "전망대", "EX050100": "온천", "NA010100": "산", "NA030500": "자연 명소", "NA050100": "자연 명소", "EX070200": "체험", "HS011200": "유적지"})
@@ -227,12 +251,8 @@ def is_fresh():
     return newest is not None and timezone.now() - newest < timedelta(days=REFRESH_DAYS)
 
 
-def places_near(lat, lng, per_theme=40):
-    """RADIUS_KM 안의 장소. 테마마다 순위 높은 per_theme곳까지(서울처럼 많은 곳에서 답이 커지지 않게)."""
-    lat_span, lng_span = RADIUS_KM / 111, RADIUS_KM / (111 * math.cos(math.radians(lat)))
-    rows = [place for place in GuidePlace.objects.filter(lat__range=(lat - lat_span, lat + lat_span), lng__range=(lng - lng_span, lng + lng_span))
-            if _km(lat, lng, place.lat, place.lng) <= RADIUS_KM]
-    rows.sort(key=lambda place: (place.rank or 0, -place.visits, place.content_id))
+def _by_theme(rows, per_theme):
+    """앱에 줄 값으로. 테마마다 앞의 per_theme곳까지."""
     counts, found = Counter(), []
     for place in rows:
         counts[place.theme] += 1
@@ -240,6 +260,35 @@ def places_near(lat, lng, per_theme=40):
             found.append({"id": place.content_id, "title": place.title, "address": place.address, "lat": place.lat, "lng": place.lng, "image": place.image,
                           "kind": place.kind, "theme": place.theme, "indoor": place.indoor, "rank": place.rank, "visits": place.visits})
     return found
+
+
+def places_near(lat, lng, per_theme=40):
+    """RADIUS_KM 안의 장소(식당 빼고). 테마마다 순위 높은 per_theme곳까지(서울처럼 많은 곳에서 답이 커지지 않게)."""
+    lat_span, lng_span = RADIUS_KM / 111, RADIUS_KM / (111 * math.cos(math.radians(lat)))
+    rows = [place for place in GuidePlace.objects.exclude(theme__in=FOOD_NAMES).filter(lat__range=(lat - lat_span, lat + lat_span), lng__range=(lng - lng_span, lng + lng_span))
+            if _km(lat, lng, place.lat, place.lng) <= RADIUS_KM]
+    rows.sort(key=lambda place: (place.rank or 0, -place.visits, place.content_id))
+    return _by_theme(rows, per_theme)
+
+
+def sido_of(address):
+    """주소의 시·도. 광주·전남은 주소가 '전남광주통합특별시'로 같아 구로 끝나면 광주(앱 regionPlaceSearch와 같은 규칙)."""
+    words = address.split()
+    if words and words[0] == "전남광주통합특별시":
+        return "광주" if len(words) > 1 and words[1].endswith("구") else "전남"
+    return canonical_sido_name(words[0]) if words else ""
+
+
+def places_in(area, group, per_theme=60):
+    """시·도의 관광지(group='spot', 순위 순)나 맛집('food', 함께 간 횟수 순). 모아 둔 표에서만 읽는다."""
+    def load():
+        stored = GuidePlace.objects.filter(theme__in=FOOD_NAMES) if group == "food" else GuidePlace.objects.exclude(theme__in=FOOD_NAMES)
+        rows = [place for place in stored if sido_of(place.address) == area]
+        rows.sort(key=lambda place: (place.rank or 999, -place.visits, place.content_id))
+        # 세종은 둘째 말이 길·동 이름이라 비운다
+        return [{**place, "district_name": next(iter(re.findall(r"^\S+ (\S+[시군구])(?= |$)", place["address"])), "")} for place in _by_theme(rows, per_theme)]
+
+    return cache.get_or_set(f"guide-list:{area}:{group}", load, 3600)
 
 
 def place_info(content_id, may_fetch=lambda: True):

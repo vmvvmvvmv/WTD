@@ -1,5 +1,6 @@
 import { API_URL, APP_TEST_TOKEN } from '../config/runtime';
 import type { GuidePlace, PlaceInfo } from '../features/dashboard/hotPlaces';
+import type { ListPlace, PlaceGroup } from '../features/places/guideList';
 import type { MapForecast } from '../features/regionMap/mapForecast';
 import type { CalendarEvent } from '../types/calendar';
 import type { OutfitRecommendation, OutfitSensitivity } from '../types/outfit';
@@ -143,6 +144,11 @@ export function searchNaverPlaces(params: { query: string; size?: number }) {
 // 홈 추천 가이드: 그 위치 20km 안의 갈 만한 곳(관광공사 사진 + 방문 순위). 측정소 위치를 보냄
 export function getGuidePlaces(lat: number, lng: number) {
   return fetchOptionalJson<{ places?: GuidePlace[] }>('/dust/places/guide/', { lat, lng });
+}
+
+// 일정 추천의 관광지·맛집: 시·도 하나의 목록. 옛 서버(404)는 null
+export function getGuidePlaceList(city: string, group: PlaceGroup) {
+  return fetchOptionalJson<{ places?: ListPlace[] }>('/dust/places/guide/list/', { city, group });
 }
 
 // 추천 장소의 소개·운영 시간(관광공사)

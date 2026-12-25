@@ -66,3 +66,18 @@ test('산책 좋은 시간이 따로 있으면 비 오는 시간만 실내를 �
   assert.equal(guides.length, 1);
   assert.equal(guides[0].detail, '6~7시 비 예보 · 그 시간엔 실내가 좋아요');
 });
+
+test('이번 시각은 확률만 높으면 비 예보라고 하지 않고, 다음 시각부터는 말한다', async () => {
+  const { outingHours, withoutNowRainChance } = await import('./bestOutingWindow.ts');
+  const { badTimeText } = await import('./dayCapsules.ts');
+  const say = (items, clockHour, nowHour = clockHour) => {
+    const weatherItems = withoutNowRainChance(items, today, clockHour);
+    const [outdoor] = buildDefaultActivityGuides({ bestWindow: null, currentPm10: 40, nowHour, todayDateLabel: today, weatherItems });
+    return [outdoor.detail.split(' · ')[0], badTimeText(outingHours({ dustItems: [], fallbackPm10: 40, todayDateLabel: today, weatherItems }), nowHour)];
+  };
+  const likely = [10, 11, 12, 13].map((h) => hour(h, { label: '흐림', rain_probability: h < 13 ? 60 : 10 }));
+  assert.deepEqual(say(likely, 10), ['11~13시 비 예보', '11~13시 비']);
+  // 10시 반이 지나면 다음 시각(11시)부터 보지만 11시 확률은 그대로 쓴다.
+  assert.deepEqual(say(likely, 10, 11), ['11~13시 비 예보', '13시까지 비']);
+  assert.deepEqual(say([hour(10, { label: '비' }), hour(11)], 10), ['10~11시 비 예보', '11시까지 비']);
+});

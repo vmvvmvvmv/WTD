@@ -11,12 +11,13 @@ import { DoodleIcon } from '../shared/DoodleIcon';
 
 // 홈 추천 가이드의 놀 곳을 누르면 뜨는 정보 창(일정 추천 행사 상세와 같은 모양): 사진·종류·소개·거리·주소·이용 정보,
 // 네이버 지도 링크, 맨 아래 '일정 만들러 가기'(시간은 정하지 않고 보통 새 일정처럼).
-export function PlaceDetail({ more, onAdd, onClose, place }: { more?: { label: string; url: string } | null; onAdd: () => void; onClose: () => void; place: HotPlace | null }) {
+// onToggleStar: 일정 추천에서만 찜하기 줄을 보임
+export function PlaceDetail({ more, onAdd, onClose, onToggleStar, place, starred = false }: { more?: { label: string; url: string } | null; onAdd: () => void; onClose: () => void; onToggleStar?: () => void; place: (Omit<HotPlace, 'distanceKm'> & { distanceKm?: number }) | null; starred?: boolean }) {
   const insets = useSafeAreaInsets();
   if (!place) return null;
   const kind = place.category;
   const rows = [
-    ['거리', formatDistanceKm(place.distanceKm)],
+    ['거리', place.distanceKm === undefined ? '' : formatDistanceKm(place.distanceKm)],
     ['주소', place.address ?? ''],
     // 관광공사 이용 정보(있는 곳만)
     ['운영', tidyInfo(place.info?.hours) ?? ''],
@@ -73,6 +74,18 @@ export function PlaceDetail({ more, onAdd, onClose, place }: { more?: { label: s
                 <DoodleIcon name="chevron-forward" size={16} />
               </Pressable>
             ))}
+            {onToggleStar && (
+              <Pressable
+                accessibilityLabel={starred ? `${place.label} 찜 해제` : `${place.label} 찜하기`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: starred }}
+                onPress={onToggleStar}
+                style={({ pressed }) => [styles.festivalDetailLink, pressed && styles.pressedFeedback]}
+              >
+                <Text style={[styles.festivalDetailLinkText, { color: accentTone }]}>{starred ? '찜했어요' : '찜하기'}</Text>
+                <DoodleIcon name={starred ? 'star' : 'star-outline'} size={18} />
+              </Pressable>
+            )}
           </View>
         </DetailScroll>
         <View style={[styles.festivalDetailBar, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>

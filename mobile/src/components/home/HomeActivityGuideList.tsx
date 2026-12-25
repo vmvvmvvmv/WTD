@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Image, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { styles } from '../../styles/appStyles';
 import { accentTone } from '../../theme/appTheme';
@@ -23,7 +23,7 @@ import { COPY } from '../../constants/copy';
 import { DayFrame } from './DayFrame';
 import { PlaceDetail } from './PlaceDetail';
 
-const showSource = () => askConfirm('가 볼 만한 곳', '한국관광공사 관광정보와 방문 데이터 기준이에요.\n운영 시간은 현지 사정에 따라 다를 수 있어요.', [{ style: 'cancel', text: '확인' }]);
+const showSource = () => askConfirm('방문해볼만한 곳', '한국관광공사 관광정보와 방문 데이터 기준이에요.\n운영 시간은 현지 사정에 따라 다를 수 있어요.', [{ style: 'cancel', text: '확인' }]);
 
 // 끝난 일정의 캡슐. 남은 일정은 캘린더와 같은 종류 색(날씨는 안의 그림이 말해 줌)
 const DONE_COLOR = '#E9EBEF';
@@ -42,9 +42,12 @@ export function HomeActivityGuideList({
   hotLoading,
   hotRegion,
   onAddHotPlace,
+  onMoreHotPlaces,
   onMoveCalendarEvent,
   onAddToday,
   onOpenCalendar,
+  onOpenPlaces,
+  placesStart = 0,
   placeTime,
   rainNote,
   suggestWalk,
@@ -61,17 +64,22 @@ export function HomeActivityGuideList({
   bestOutingWindow: BestOutingWindow | null;
   defaultActivityGuides: ReturnType<typeof buildDefaultActivityGuides>;
   hidden: boolean;
-  // 테마마다 그날의 한 곳
+  // 한 칸에 한 곳. 테마를 돌아가며 이어짐
   hotGroups?: HotTheme[];
   // 장소 목록이나 운영 시간을 받는 중
   hotLoading?: boolean;
   // '네이버에서 더 보기' 검색에 넣을 지역
   hotRegion?: { city?: string; name?: string; region?: string };
   onAddHotPlace?: (place: HotPlace) => void;
+  // 장소를 끝까지 넘겼을 때
+  onMoreHotPlaces?: () => void;
   onMoveCalendarEvent?: (event: CalendarEvent) => void;
   // 캘린더의 오늘 창을 엶(없으면 캘린더로 이동)
   onAddToday?: () => void;
   onOpenCalendar?: () => void;
+  // '더 보기'(일정 추천). x는 넘기던 가로 자리, placesStart는 돌아왔을 때 이어 보여 줄 자리
+  onOpenPlaces: (x: number) => void;
+  placesStart?: number;
   // 추천 장소에 갈 시각 '14:00'
   placeTime: string;
   // 지금 비가 오면 '비는 아침 8시쯤 그쳐요'. 있으면 추천은 실내만(guideThemes)
@@ -88,6 +96,11 @@ export function HomeActivityGuideList({
   const [opened, setOpened] = useState<{ place: HotPlace; theme: string } | null>(null);
   // 오늘 일정에 이미 넣은 곳은 다시 권하지 않음
   const groups = onAddHotPlace ? hotGroups.filter((group) => !todayCalendarEvents.some((event) => event.title === group.places[0].label)) : [];
+  const { width: windowWidth } = useWindowDimensions();
+  const placeListRef = useRef<FlatList<HotTheme>>(null);
+  const placeX = useRef(placesStart);
+  // 장소가 차례로 다시 채워지므로 넘기던 자리만큼 길어질 때까지 따라감
+  const returnX = useRef(placesStart);
   const hasEvents = activityGuideRows.length > 0;
   // 시간 순서. 어제부터 이어지는 일정은 0시부터라 맨 앞
   const mine = todayCalendarEvents
@@ -98,12 +111,46 @@ export function HomeActivityGuideList({
     .sort((a, b) => a.hours.start - b.hours.start || a.hours.end - b.hours.end);
   const headNote = [badTime, rainNote].filter(Boolean).join(' · ');
 
+  // 장소가 하나도 없는 날에도 일정 추천으로 갈 길은 남긴다.
+  const moreCell = (
+    <Pressable
+      accessibilityLabel="더 보기, 관광지·맛집·행사"
+      accessibilityRole="button"
+      onPress={() => onOpenPlaces(placeX.current)}
+      style={({ pressed }) => [styles.dayFlowPlace, styles.dayFlowMore, pressed && styles.pressedFeedback]}
+    >
+      <View style={styles.dayFlowMoreRoom}>
+        <View style={styles.dayFlowMoreCircle}><DoodleIcon name="add" noSpark size={30} /></View>
+      </View>
+      <Text style={styles.dayFlowPlaceTitle}>더 보기</Text>
+      <Text style={[styles.dayFlowMeta, { textAlign: 'center' }]}>관광지 · 맛집 · 행사</Text>
+    </Pressable>
+  );
   const places = groups.length > 0 ? (
-    <ScrollView contentContainerStyle={styles.dayFlowPlaceStripContent} horizontal showsHorizontalScrollIndicator={false} style={styles.dayFlowPlaceStrip}>
-      {groups.map(({ kind, places: [place] }) => {
+    <FlatList
+      ListFooterComponent={moreCell}
+      contentContainerStyle={styles.dayFlowPlaceStripContent}
+      data={groups}
+      horizontal
+      // 많아야 12곳(useHotPlaces). 한 번에 다 그려야 더 보기에서 돌아올 때 넘기던 자리까지 감
+      initialNumToRender={12}
+      // 지역이 바뀌면 처음부터
+      key={groups[0].places[0].id}
+      keyExtractor={(group) => group.places[0].id}
+      onContentSizeChange={(contentWidth) => {
+        if (returnX.current <= 0) return;
+        placeListRef.current?.scrollToOffset({ animated: false, offset: returnX.current });
+        if (contentWidth >= returnX.current + windowWidth) returnX.current = 0;
+      }}
+      onEndReached={onMoreHotPlaces}
+      onEndReachedThreshold={1}
+      onScroll={({ nativeEvent }) => { placeX.current = nativeEvent.contentOffset.x; }}
+      onScrollBeginDrag={() => { returnX.current = 0; }}
+      ref={placeListRef}
+      renderItem={({ item: { kind, places: [place] } }) => {
         const openText = placeOpenText(place.info, placeTime);
         return (
-          <View key={place.id} style={styles.dayFlowPlace}>
+          <View style={styles.dayFlowPlace}>
             <Pressable
               accessibilityLabel={[place.label, kind, formatDistanceKm(place.distanceKm), placeInfoLine(place.info)].filter(Boolean).join(', ')}
               accessibilityHint="자세히 봐요"
@@ -131,9 +178,16 @@ export function HomeActivityGuideList({
             </View>
           </View>
         );
-      })}
-    </ScrollView>
-  ) : hotLoading ? <Text style={styles.dayFlowMeta}>찾는 중…</Text> : null;
+      }}
+      showsHorizontalScrollIndicator={false}
+      style={styles.dayFlowPlaceStrip}
+    />
+  ) : (
+    <>
+      {hotLoading && <Text style={styles.dayFlowMeta}>찾는 중…</Text>}
+      <View style={{ alignItems: 'flex-start', marginTop: 12 }}>{moreCell}</View>
+    </>
+  );
 
   const eventRow = ({ event, hours, item }: (typeof mine)[number]) => {
     const completed = item.isCompleted;
@@ -203,7 +257,7 @@ export function HomeActivityGuideList({
     <View style={[styles.dayFlow, hidden && styles.homeSectionHidden]}>
       {!!headNote && <Text style={styles.dayGuideNote}>{headNote}</Text>}
       <DayFrame events={mine.map((row) => ({ ...row.hours, id: row.event.id, node: eventRow(row) }))} onAdd={onAddToday ?? onOpenCalendar} walk={suggestWalk ? bestOutingWindow : null} today={{ date: todayDateLabel, hours: dayHours }} tomorrow={tomorrow} whoDust={whoDust} />
-      {!hasEvents && !places && !bestOutingWindow && defaultActivityGuides.map((guide) => (
+      {!hasEvents && groups.length === 0 && !hotLoading && !bestOutingWindow && defaultActivityGuides.map((guide) => (
         <View accessibilityLabel={`${guide.title}. ${guide.detail}`} accessible key={guide.key} style={styles.dayGuideDefault}>
           <View style={styles.dayFlowTitleRow}>
             <AppActionIcon name={guide.icon} size={26} />
@@ -223,18 +277,16 @@ export function HomeActivityGuideList({
           <Text style={[styles.dayFlowAction, { color: accentTone }]}>{COPY.addEvent}</Text>
         </Pressable>
       )}
-      {places && (
-        <View style={styles.dayFlowPlaces}>
-          <View style={styles.dayFlowTitleRow}>
-            <Text style={styles.dayFlowTitle}>{rainNote || (groups.length > 0 && groups.every((group) => group.places[0].indoor)) ? '실내 가 볼 만한 곳' : '가 볼 만한 곳'}</Text>
-            {/* 고른 기준은 눌렀을 때만 */}
-            <Pressable accessibilityLabel="가 볼 만한 곳을 고른 기준 보기" accessibilityRole="button" hitSlop={14} onPress={showSource} style={({ pressed }) => pressed && styles.pressedFeedback}>
-              <DoodleIcon name="information-circle" noSpark size={15} />
-            </Pressable>
-          </View>
-          {places}
+      <View style={styles.dayFlowPlaces}>
+        <View style={styles.dayFlowTitleRow}>
+          <Text style={styles.dayFlowTitle}>{rainNote || (groups.length > 0 && groups.every((group) => group.places[0].indoor)) ? '방문해볼만한 실내 장소' : '방문해볼만한 곳'}</Text>
+          {/* 고른 기준은 눌렀을 때만 */}
+          <Pressable accessibilityLabel="방문해볼만한 곳을 고른 기준 보기" accessibilityRole="button" hitSlop={14} onPress={showSource} style={({ pressed }) => pressed && styles.pressedFeedback}>
+            <DoodleIcon name="information-circle" noSpark size={15} />
+          </Pressable>
         </View>
-      )}
+        {places}
+      </View>
       <PlaceDetail
         more={opened && { label: `네이버에서 ${opened.theme} 더 보기`, url: naverMoreUrl(opened.theme, hotRegion) }}
         onAdd={() => {

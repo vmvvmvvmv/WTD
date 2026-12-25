@@ -60,8 +60,8 @@ export function AppTabBar({
   return (
     <>
       {/* 토두는 탭 바보다 먼저 그려 캘린더 동그라미 뒤로 지나가게. 탭 바는 언제나 화면 맨 아래라 부모 기준 bottom으로 흰 막대 윗선에 세움 */}
-      {/* 일정 추천은 행사 사진 목록, 지도는 화면 전체가 지도라 토두 없이 */}
-      {barHeight > 0 && toduPrefs.show && activeTab !== 'recommend' && activeTab !== 'map' && <ToduRoamer groundFromBottom={insets.bottom} hidden={hidden} lift={catLift} link={todu} />}
+      {/* 건강은 기록 목록, 일정 추천은 행사 사진 목록, 지도는 화면 전체가 지도라 토두 없이 */}
+      {barHeight > 0 && toduPrefs.show && activeTab !== 'health' && activeTab !== 'recommend' && activeTab !== 'map' && <ToduRoamer groundFromBottom={insets.bottom} hidden={hidden} lift={catLift} link={todu} />}
       {collapsed ? (
         // 다 내려간 뒤엔 폰 아래 제스처 줄 높이만 남김
         <View pointerEvents="none" style={{ height: insets.bottom }} />
@@ -75,7 +75,8 @@ export function AppTabBar({
           {/* 지도에서는 예보 시간 서랍(MapTimeRuler)이 막대와 한 덩어리로 보이게 그림자 없이 */}
           <View pointerEvents="none" style={[styles.tabBarSurface, { backgroundColor: accentSoftTone }, activeTab === 'map' && { boxShadow: 'none' }]} />
           {tabRoutes.map((route) => {
-            const isActive = route.key === activeTab;
+            // 일정 추천은 홈에서 연 화면이라 홈이 켜진 모양
+            const isActive = route.key === (activeTab === 'recommend' ? 'home' : activeTab);
 
             return (
               <Pressable
