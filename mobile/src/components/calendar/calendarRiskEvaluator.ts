@@ -168,7 +168,9 @@ export function isPastEvent(event: CalendarEvent, todayDateLabel: string, now = 
   if (currentDateLabel !== todayDateLabel) return false;
 
   const endDateTime = dateTimeMs(event.endDate ?? event.date, event.endTime ?? event.time);
-  return typeof endDateTime === 'number' && endDateTime < now.getTime();
+  // 끝 시각이 없으면 1시간짜리로 봄
+  const extra = event.endTime ? 0 : 60 * 60 * 1000;
+  return typeof endDateTime === 'number' && endDateTime + extra <= now.getTime();
 }
 
 function isPointInEventRange(pointDateValue: string, pointTime: string, event: CalendarEvent) {

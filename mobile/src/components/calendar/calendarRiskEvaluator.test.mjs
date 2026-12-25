@@ -236,3 +236,15 @@ test('이번 시각은 확률만 높으면 비로 보지 않고, 실제 비나 �
   assert.equal(rangeWith({}, { rain_probability: 60 }).rainTimeRange, '11:00~12:00');
   assert.equal(rangeWith({ label: '비', rain_mm: 1 }, {}).rainTimeRange, '10:00~11:00');
 });
+
+test('지난 일정: 끝난 뒤부터, 끝 시각이 없으면 시작 1시간 뒤부터, 여러 날이면 마지막 날까지는 아님', async () => {
+  const { isPastEvent } = await import('./calendarRiskEvaluator.ts');
+  const at = (time) => new Date(`2026-12-26T${time}:00`);
+  const past = (event, time) => isPastEvent({ date: '2026-12-26', ...event }, '2026-12-26', at(time));
+  assert.equal(past({ time: '09:00', endTime: '10:00' }, '09:59'), false);
+  assert.equal(past({ time: '09:00', endTime: '10:00' }, '10:00'), true);
+  assert.equal(past({ time: '09:00' }, '09:30'), false);
+  assert.equal(past({ time: '09:00' }, '10:00'), true);
+  assert.equal(past({ date: '2026-12-24', endDate: '2026-12-26', time: '09:00', endTime: '18:00' }, '12:00'), false);
+  assert.equal(past({ date: '2026-12-25', time: '09:00' }, '00:10'), true);
+});
