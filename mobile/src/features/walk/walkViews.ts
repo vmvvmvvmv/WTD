@@ -1,4 +1,4 @@
-import { addDays } from '../../components/calendar/calendarUtils';
+import { addDays, eventLocationName } from '../../components/calendar/calendarUtils';
 import type { CalendarEvent } from '../../types/calendar';
 import { getWeatherVisualKind, type WeatherVisualKind } from '../../utils/weather';
 import { MIN_STEPS, walkKcal, walkSpan, type WalkSpan, type WalkSum } from './walkMath';
@@ -14,7 +14,7 @@ export function walkRows(records: Record<string, WalkRecord>, events: CalendarEv
       if (!record || record.steps < MIN_STEPS || !walkSpan(event)) return [];
       return [{
         date: event.date,
-        place: event.locationRegion || event.location,
+        place: eventLocationName(event) || undefined,
         record,
         timeLabel: event.endTime ? `${event.time}~${event.endTime}` : event.time,
         title: event.title,

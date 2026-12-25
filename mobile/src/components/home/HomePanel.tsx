@@ -74,7 +74,9 @@ export function HomePanel({
   onOpenCalendarDraft,
   onOpenCalendar,
   onOpenMap,
+  onOpenPlaces,
   outfitEnabled,
+  placesStart,
   outfitFallbackLocation,
   hotPlaceCenter,
   hotPlaceIsHome,
@@ -113,6 +115,10 @@ export function HomePanel({
   onOpenCalendarDraft?: (event: CalendarEvent) => void;
   onOpenCalendar?: () => void;
   onOpenMap: () => void;
+  // '방문해볼만한 곳'의 '더 보기'. x는 넘기던 가로 자리
+  onOpenPlaces: (x: number) => void;
+  // 더 보기에서 돌아왔을 때 이어서 보여 줄 가로 자리
+  placesStart?: number;
   outfitEnabled: boolean;
   outfitFallbackLocation?: OutfitFallbackLocation;
   // 기준 지역 측정소 좌표: 추천 장소의 거리와 너무 먼 곳 빼기에 씀
@@ -361,6 +367,8 @@ export function HomePanel({
           hotGroups={hotRows}
           hotLoading={hotLoading}
           onMoreHotPlaces={loadMoreHot}
+          onOpenPlaces={onOpenPlaces}
+          placesStart={placesStart}
           hotRegion={outfitFallbackLocation}
           rainNote={rainNote}
           onAddHotPlace={onOpenCalendarDraft ? (place) => onOpenCalendarDraft(hotPlaceEvent(place, openSlot(place.info, walkFrom ? { date: todayDateLabel, time: walkFrom } : nextWholeHourDateTime(todayDateLabel)), !place.indoor, makeCalendarId(), outfitFallbackLocation)) : undefined}

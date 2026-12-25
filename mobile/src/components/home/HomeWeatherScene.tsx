@@ -14,7 +14,7 @@ import { fallTiltDegrees, rainDropCount, snowFlakeCount } from './precipitationM
 export type HomeWeatherMotionKind = WeatherVisualKind | 'wind' | 'thunder';
 
 // 위젯과 같은 납작한 일러스트(배경색은 theme/weatherTheme). 비·눈·해·별은 아래 모션이 그린다.
-const HOME_BANNER_BACKGROUNDS: Record<WeatherScene, number> = {
+export const HOME_BANNER_BACKGROUNDS: Record<WeatherScene, number> = {
   clear: require('../../../assets/home-banner-clear.png'),
   cloudy: require('../../../assets/home-banner-cloudy.png'),
   night: require('../../../assets/home-banner-night.png'),

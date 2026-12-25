@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarPanel } from '../components/calendar/CalendarPanel';
@@ -11,6 +11,13 @@ import { useRegionTransition } from '../components/home/useRegionTransition';
 import { FullMapScreen } from '../components/map/FullMapScreen';
 import { useMapSearch } from '../components/map/useMapSearch';
 import { useWalkLog } from '../features/walk/useWalkLog';
+import { askWalkPermissionSettings } from '../components/health/askWalk';
+import { HealthPanel } from '../components/health/HealthPanel';
+import { WalkDialog, type WalkDialogMode } from '../components/health/WalkDialog';
+import { outingHours } from '../features/dashboard/bestOutingWindow';
+import { type WalkTip, walkTip } from '../features/walk/walkTip';
+import { walkRows } from '../features/walk/walkViews';
+import { addDays as addCalendarDays, makeCalendarId } from '../components/calendar/calendarUtils';
 import { normalizeLatLng } from '../utils/geo';
 import { stationRegionName, type RegionSearchResult } from '../features/region/regionPlaceSearch';
 import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
@@ -76,7 +83,11 @@ const noteTouch = (event: GestureResponderEvent) => emitTodu({ kind: 'touch', x:
 export function AppContent() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [draftFromTab, setDraftFromTab] = useState<TabKey>('home');
-  // 설정을 연 탭(홈·일정 추천). 설정에서 뒤로 가면 여기로 돌아간다.
+  // 홈 '더 보기'로 일정 추천을 열었을 때 보던 자리(세로 y, 장소 줄 가로 x). 뒤로 오면 그 자리로.
+  const [homeReturn, setHomeReturn] = useState<{ x: number; y: number } | null>(null);
+  const homeScrollY = useRef(0);
+  const { height: windowHeight } = useWindowDimensions();
+  // 설정을 연 탭(홈·건강). 설정에서 뒤로 가면 여기로 돌아간다.
   const [settingsFromTab, setSettingsFromTab] = useState<TabKey>('home');
   // 홈 '오늘 일정' 카드의 추가 버튼으로 캘린더를 열면, 오늘 창과 일정 추가 메뉴를 펼친 채로 엽니다.
   // 캘린더 탭에서 일정 입력 창을 열 날짜(홈 '오늘 일정 추가'·날씨 줄의 날짜, 달력 위젯 +).
@@ -242,7 +253,40 @@ export function AppContent() {
   const homeSearchRegion = gpsRegion ?? selectedRegion;
   const homeSearchOriginStation = findStationForRegion(homeSearchRegion);
   const homeSearchCoords = normalizeLatLng(homeSearchOriginStation?.lat, homeSearchOriginStation?.lng);
-  useWalkLog({ events: calendarEvents, home: homeSearchCoords, loaded: hasLoadedCalendarStore, unreadable: calendarEventsUnreadable });
+  const walkLog = useWalkLog({ events: calendarEvents, home: homeSearchCoords, loaded: hasLoadedCalendarStore, unreadable: calendarEventsUnreadable });
+  const [walkDialog, setWalkDialog] = useState<WalkDialogMode | null>(null);
+  // 권한을 받아 켜지면 같은 창이 몸무게로 이어진다. 건너뛰어도 켜진 채로 걸음만 센다.
+  const enableWalk = async (retry = true) => {
+    const answer = await walkLog.enable(walkLog.kg);
+    setWalkDialog(answer === 'on' ? 'weight' : null);
+    if (answer === 'blocked' && retry) askWalkPermissionSettings(() => void enableWalk(false));
+  };
+  const toggleWalk = () => {
+    if (!walkLog.enabled) setWalkDialog('on');
+    else if (walkLog.blocked) askWalkPermissionSettings(walkLog.refresh, () => void walkLog.disable());
+    else setWalkDialog('off');
+  };
+  const healthRows = useMemo(() => walkRows(walkLog.records, calendarEvents, walkLog.kg), [calendarEvents, walkLog.kg, walkLog.records]);
+  // 건강 탭의 '걷기 좋은 시간'. 내일 미세먼지는 시간별 예보가 없으면 하루 예보값
+  const healthTip = () => {
+    const tomorrow = addCalendarDays(todayDateLabel, 1);
+    const tomorrowPm10 = prediction?.predictions?.[prediction.future_dates?.indexOf(tomorrow) ?? -1];
+    const hoursOf = (date: string, fallbackPm10?: number) => ({
+      date,
+      hours: outingHours({ dustItems: hourlyItems, fallbackPm10, sensitive: outfitSettings.sensitiveMode, todayDateLabel: date, weatherItems: weatherHourlyItems, whoDust: outfitSettings.whoDustStandard }),
+    });
+    return walkTip({ clockHour: new Date().getHours(), today: hoursOf(todayDateLabel, currentPm10), tomorrow: hoursOf(tomorrow, tomorrowPm10) });
+  };
+  const addWalk = (tip: WalkTip) => openCalendarDraft({
+    activityType: 'outdoor',
+    date: tip.date,
+    endDate: tip.date,
+    endTime: `${String(tip.endHour).padStart(2, '0')}:00`,
+    id: makeCalendarId(),
+    sensitive: false,
+    time: `${String(tip.startHour).padStart(2, '0')}:00`,
+    title: '산책',
+  });
   const homeRegionSearch = useRegionPlaceSearch(
     homeRegionSearchText,
     mapStations,
@@ -519,12 +563,12 @@ export function AppContent() {
     return () => subscription.remove();
   }, [activeTab, showFavoritePicker, showHomeRegionSearch]);
 
-  // Android 뒤로가기: 일정 추천에서 연 설정은 일정 추천으로(그 밖엔 useAppNavigationEvents가 홈으로 보냄).
+  // Android 뒤로가기: 건강 탭에서 연 설정은 건강 탭으로(그 밖엔 useAppNavigationEvents가 홈으로 보냄).
   useEffect(() => {
-    if (activeTab !== 'account' || settingsFromTab !== 'recommend') return;
+    if (activeTab !== 'account' || settingsFromTab !== 'health') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       Keyboard.dismiss();
-      setActiveTab('recommend');
+      setActiveTab('health');
       return true;
     });
     return () => subscription.remove();
@@ -535,6 +579,9 @@ export function AppContent() {
     Keyboard.dismiss();
     // 홈에서 캘린더·설정으로 가면 돌아왔을 때 홈을 처음 상태로(큰 지도는 홈 안의 화면이라 유지)
     if (nextTab !== 'home' && nextTab !== 'map') resetHomeSection();
+    // 보던 자리로 돌아가는 것은 일정 추천에서 바로 홈으로 올 때만
+    if (nextTab !== 'recommend' && activeTab !== 'recommend') setHomeReturn(null);
+    if (nextTab === 'health') walkLog.refresh();
     setActiveTab(nextTab);
   }
 
@@ -579,6 +626,17 @@ export function AppContent() {
       <BottomToast message={toast?.message ?? ''} showId={toast?.id ?? 0} />
       <ConfirmHost />
       {notificationChoiceSheet && <NotificationChoiceSheet {...notificationChoiceSheet} />}
+      {walkDialog && (
+        <WalkDialog
+          initialKg={walkLog.kg}
+          mode={walkDialog}
+          onClose={() => setWalkDialog(null)}
+          onSaveKg={(kg) => { setWalkDialog(null); walkLog.setKg(kg); }}
+          scene={topScene}
+          onTurnOff={() => { setWalkDialog(null); void walkLog.disable(); }}
+          onTurnOn={() => void enableWalk()}
+        />
+      )}
       {/* 위젯 ⚙로 들어와도 닫으면(✕·뒤로·확인) 앱 화면에 남는다. 폰 홈 화면으로 바로 나가면 당황스러웠다. */}
       <WidgetSettingsScreen onClose={() => setWidgetSettingsOpen(false)} open={widgetSettingsOpen} />
       {tutorialMode === 'start' && (
@@ -665,7 +723,7 @@ export function AppContent() {
           <View style={styles.tabPageContent}>
             <CalendarPanel
               openAddDate={calendarAddDate}
-              onEventSaved={onEventSaved}
+              onEventSaved={() => { setHomeReturn(null); onEventSaved(); }}
               onTipDone={tutorialMode === 'none' && !calendarTipSeen && !firstEventPending ? dismissCalendarTip : undefined}
               onEditorClosed={onEditorClosed}
               onOpenedAddDate={() => setCalendarAddDate(null)}
@@ -721,10 +779,18 @@ export function AppContent() {
       <ScrollView
         key={activeTab}
         ref={mainScrollRef}
-        onContentSizeChange={tabBarOnContentSize} onLayout={tabBarOnLayout} onScroll={tabBarOnScroll}
+        onContentSizeChange={(contentWidth, contentHeight) => {
+          tabBarOnContentSize(contentWidth, contentHeight);
+          if (activeTab !== 'home' || !homeReturn) return;
+          mainScrollRef.current?.scrollTo({ animated: false, y: homeReturn.y });
+          if (contentHeight >= homeReturn.y + windowHeight) setHomeReturn(null);
+        }}
+        onLayout={tabBarOnLayout}
+        onScroll={(event) => { homeScrollY.current = event.nativeEvent.contentOffset.y; tabBarOnScroll(event); }}
+        onScrollBeginDrag={() => { if (activeTab === 'home' && homeReturn) setHomeReturn(null); }}
         scrollEventThrottle={16}
         style={styles.screenTransitionScroll}
-        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, { paddingBottom: 30 + TAB_BAR_CORNER + (toduShown && activeTab !== 'recommend' ? TODU_ROOM : 0) }]}
+        contentContainerStyle={[styles.screen, styles.edgeToEdgeScreen, { paddingBottom: 30 + TAB_BAR_CORNER + (toduShown && activeTab !== 'recommend' && activeTab !== 'health' ? TODU_ROOM : 0) }]}
         keyboardShouldPersistTaps="handled"
        refreshControl={<RefreshControl colors={[accentTone]} refreshing={isRefreshingCurrent} tintColor={accentTone} onRefresh={() => { emitTodu({ kind: 'refresh' }); void loadCurrentDust().then((ok) => { if (ok === false && currentItem) setNotificationMessage('새로 불러오지 못했어요. 이전 값을 보여 주고 있어요.'); }); }} />}
       >
@@ -771,17 +837,17 @@ export function AppContent() {
             )}
           </View>
         ) : (
-          <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }]}>
+          <View style={[styles.tabPageHeader, { backgroundColor: topThemeColor, borderBottomColor: topThemeColor }, activeTab === 'health' && { marginBottom: 0 }]}>
             <View style={styles.tabPageTitleRow}>
-              {/* 설정은 톱니바퀴를 누른 화면(홈·일정 추천)으로 돌아가기 */}
-              {activeTab === 'account' && (
-                <Pressable accessibilityLabel={settingsFromTab === 'recommend' ? '일정 추천으로 돌아가기' : '홈으로 돌아가기'} accessibilityRole="button" hitSlop={10} onPress={() => switchTab(settingsFromTab)} style={({ pressed }) => pressed && styles.pressedFeedback}>
+              {/* 설정은 톱니바퀴를 누른 화면(홈·건강)으로, 일정 추천은 홈으로 돌아가기 */}
+              {activeTab !== 'health' && (
+                <Pressable accessibilityLabel={activeTab === 'account' && settingsFromTab === 'health' ? '건강으로 돌아가기' : '홈으로 돌아가기'} accessibilityRole="button" hitSlop={10} onPress={() => switchTab(activeTab === 'account' ? settingsFromTab : 'home')} style={({ pressed }) => pressed && styles.pressedFeedback}>
                   <DoodleIcon color={topInk.main} name="chevron-back" noSpark size={24} />
                 </Pressable>
               )}
-              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>{activeTab === 'recommend' ? '일정 추천' : '설정'}</Text>
+              <Text style={[styles.tabPageTitle, { color: topInk.main }]}>{activeTab === 'health' ? '건강' : activeTab === 'recommend' ? '일정 추천' : '설정'}</Text>
             </View>
-            {activeTab === 'recommend' && (
+            {activeTab === 'health' && (
               <Pressable accessibilityLabel="설정 열기" accessibilityRole="button" hitSlop={8} onPress={openSettings} style={({ pressed }) => [styles.homeSettingsButton, pressed && styles.pressedFeedback]}>
                 <DoodleIcon color={topInk.main} name="settings" noSpark size={23} />
               </Pressable>
@@ -812,6 +878,11 @@ export function AppContent() {
               setMapViewKey((key) => key + 1);
               setActiveTab('map');
             }}
+            onOpenPlaces={(x) => {
+              setHomeReturn({ x, y: homeScrollY.current });
+              switchTab('recommend');
+            }}
+            placesStart={homeReturn?.x}
             outfitEnabled={outfitSettings.enabled}
             outfitFallbackLocation={selectedRegion}
             hotPlaceCenter={normalizeLatLng(findStationForRegion(selectedRegion)?.lat, findStationForRegion(selectedRegion)?.lng)}
@@ -834,6 +905,21 @@ export function AppContent() {
             dataResolved={weatherForecastResolved}
             loadFailed={!!error && !currentItem}
             loading={regionTransition.isTransitioning}
+          />
+        )}
+
+        {activeTab === 'health' && (
+          <HealthPanel
+            available={walkLog.available}
+            blocked={walkLog.blocked}
+            enabled={walkLog.enabled}
+            headColor={topThemeColor}
+            onAddWalk={addWalk}
+            onTurnOn={toggleWalk}
+            rows={healthRows}
+            tip={healthTip()}
+            today={todayDateLabel}
+            whoDust={outfitSettings.whoDustStandard}
           />
         )}
 
@@ -876,6 +962,7 @@ export function AppContent() {
             onOpenTutorial={() => setTutorialMode('guide')}
             onUseCurrentLocation={() => pressCurrentLocation(false)}
             selectedRegion={selectedRegion}
+            walk={{ available: walkLog.available, blocked: walkLog.blocked, enabled: walkLog.enabled, kg: walkLog.kg, onEditKg: () => setWalkDialog('kg'), onToggle: toggleWalk }}
           />
         )}
       </ScrollView>

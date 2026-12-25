@@ -265,3 +265,14 @@ export function clockText(text: string) {
     .replace(/(\d{1,2}):(\d{2})/g, (_, hour, minute) => `${Number(hour) < 12 ? '오전' : '오후'} ${Number(hour) % 12 || 12}:${minute}`)
     .replace(/(오전|오후)( \d+:\d+~)\1 /g, '$1$2');
 }
+
+export function isLocationResolved(event: CalendarEvent) {
+  return typeof event.locationLat === 'number' && typeof event.locationLng === 'number';
+}
+
+// 검색으로 고른 가게·건물은 그 이름을, 지도·측정소로 고른 곳은 동네 이름을. 빈 문자열이면 다음 값으로 넘어갑니다.
+export function eventLocationName(event: CalendarEvent) {
+  if (!event.location) return '';
+  if (!isLocationResolved(event)) return event.location;
+  return (event.locationSource === 'naver_local' ? event.location : '') || event.locationRegion || event.locationCity || event.location;
+}

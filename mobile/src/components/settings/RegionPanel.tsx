@@ -46,6 +46,7 @@ export function RegionPanel({
   onUpdateOutfitSetting,
   onUseCurrentLocation,
   selectedRegion,
+  walk,
 }: {
   favoriteRegions: RegionState[];
   gpsRegion: RegionState | null;
@@ -71,6 +72,7 @@ export function RegionPanel({
   onUpdateOutfitSetting: <K extends keyof OutfitSettings>(key: K, value: OutfitSettings[K]) => void;
   onUseCurrentLocation: () => void;
   selectedRegion: RegionState;
+  walk: { available: boolean; blocked: boolean; enabled: boolean; kg: number | null; onEditKg: () => void; onToggle: () => void };
 }) {
   const toduPrefs = useToduStore().prefs;
   const updateTodu = (next: ToduPrefs) => { setToduPrefs(next); saveToduPrefs(next); };
@@ -182,6 +184,30 @@ export function RegionPanel({
           value={outfitSettings.whoDustStandard}
           onValueChange={(value) => onUpdateOutfitSetting('whoDustStandard', value)}
         />
+        {/* 걸음을 셀 수 없는 휴대폰에는 줄을 안 보인다. 권한이 꺼졌으면 알림처럼 꺼짐으로 보이고, 누르면 켜는 길을 안내한다. */}
+        {walk.available && (
+          <NotificationToggleRow
+            description={walk.enabled && walk.blocked ? '신체 활동 권한이 꺼져 기록이 멈췄어요' : '실외 일정 시간에 걸은 걸음 · 이 휴대폰에만 저장'}
+            label="걸음·칼로리 기록"
+            value={walk.enabled && !walk.blocked}
+            onValueChange={walk.onToggle}
+          />
+        )}
+        {walk.available && walk.enabled && (
+          <Pressable
+            accessibilityLabel={`몸무게 ${walk.kg === null ? '안 적음' : `${walk.kg}킬로그램`}. 바꾸기`}
+            accessibilityRole="button"
+            onPress={walk.onEditKg}
+            style={({ pressed }) => [styles.notificationRow, { gap: 4 }, pressed && styles.pressedFeedback]}
+          >
+            <View style={styles.notificationLabelGroup}>
+              <Text style={styles.notificationLabel}>몸무게</Text>
+              <Text style={styles.notificationDescription}>칼로리 계산에만 사용</Text>
+            </View>
+            <Text style={[styles.notificationLabel, { color: accentTone }]}>{walk.kg === null ? '안 적음' : `${walk.kg}kg`}</Text>
+            <DoodleIcon name="chevron-forward" size={17} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.settingsSection}>

@@ -26,7 +26,7 @@ import { bauhausColors, textColors } from '../../theme/bauhaus';
 import { AppActionIcon } from '../shared/AppActionIcon';
 import { WeatherIcon, weatherIconKind } from '../shared/WeatherIcon';
 import type { CalendarEvent } from '../../types/calendar';
-import { daysUntil, eventDateLabel, eventRangeLength, formatSelectedDateTitle } from './calendarUtils';
+import { daysUntil, eventDateLabel, eventLocationName, eventRangeLength, formatSelectedDateTitle, isLocationResolved } from './calendarUtils';
 import type { CalendarRiskResult, RainFreeSuggestion } from './calendarRiskEvaluator';
 import type { CalendarWeatherRiskIndicator } from './calendarWeatherRisk';
 import { suggestionRangeText } from './confirmCalendarEventMove';
@@ -75,17 +75,6 @@ function activityLabel(event: CalendarEvent) {
 function impactLabel(event: CalendarEvent) {
   if (event.sensitive && event.activityType === 'outdoor') return COPY.riskLabel.adjust;
   return COPY.riskLabel.good;
-}
-
-function isLocationResolved(event: CalendarEvent) {
-  return typeof event.locationLat === 'number' && typeof event.locationLng === 'number';
-}
-
-// 검색으로 고른 가게·건물은 그 이름을, 지도·측정소로 고른 곳은 동네 이름을. 빈 문자열이면 다음 값으로 넘어갑니다.
-function eventLocationName(event: CalendarEvent) {
-  if (!event.location) return '';
-  if (!isLocationResolved(event)) return event.location;
-  return (event.locationSource === 'naver_local' ? event.location : '') || event.locationRegion || event.locationCity || event.location;
 }
 
 function eventLocationMeta(event: CalendarEvent) {

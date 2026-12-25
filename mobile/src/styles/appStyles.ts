@@ -270,6 +270,10 @@ const appStyles = StyleSheet.create({
   dayFlowPlaceStrip: { marginHorizontal: -20, marginTop: 12 },
   dayFlowPlaceStripContent: { gap: 14, paddingHorizontal: 20 },
   dayFlowPlace: { width: 140 },
+  // 장소 줄 맨 끝 '더 보기'
+  dayFlowMore: { alignItems: 'center' },
+  dayFlowMoreRoom: { alignItems: 'center', height: 140, justifyContent: 'center' },
+  dayFlowMoreCircle: { alignItems: 'center', borderColor: '#A9B8CC', borderRadius: 34, borderStyle: 'dashed', borderWidth: 2, height: 68, justifyContent: 'center', width: 68 },
   dayFlowPlacePhoto: { backgroundColor: '#EEF1F6', borderRadius: 14, height: 140, width: 140 },
   dayFlowPlaceTitle: { color: textColors.primary, fontSize: 15, fontWeight: '600', lineHeight: 20, marginTop: 9 },
   dayFlowPlaceFoot: { alignItems: 'center', columnGap: 8, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 4 },
