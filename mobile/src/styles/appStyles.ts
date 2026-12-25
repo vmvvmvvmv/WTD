@@ -75,6 +75,11 @@ const appStyles = StyleSheet.create({
   festivalChipText: { fontSize: 14 },
   festivalMoreButton: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 4, minHeight: 40, paddingHorizontal: 12 },
   festivalMoreText: { fontSize: 13, fontWeight: '700' },
+  recommendTabRow: { borderBottomColor: '#ECECEF', borderBottomWidth: 1, flexDirection: 'row', marginBottom: 8 },
+  recommendTab: { alignItems: 'center', borderBottomColor: 'transparent', borderBottomWidth: 2, flex: 1, justifyContent: 'center', marginBottom: -1, minHeight: 48 },
+  recommendTabText: { color: textColors.secondary, fontSize: 15, fontWeight: '600' },
+  recommendTabTextSelected: { color: textColors.heading, fontWeight: '800' },
+  recommendSource: { color: textColors.muted, fontSize: 11, marginTop: 12, textAlign: 'center' },
   recommendScreen: { paddingBottom: 70, paddingHorizontal: 20 }, // 아래 여백: 맨 끝 '더 보기'가 탭 바 가운데 캘린더 버튼에 가리지 않게
   tabPageTitle: { color: bauhausColors.foreground, fontSize: 27, fontWeight: '700' },
   tabPageContent: { flex: 1, minHeight: 0 },

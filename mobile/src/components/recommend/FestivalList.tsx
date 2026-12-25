@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { getFestivals, getPlaceImage, type FestivalItem } from '../../api/dustEndpoints';
 import { COPY } from '../../constants/copy';
@@ -11,6 +11,9 @@ import { RegionKeywordRows } from '../shared/RegionSearchRows';
 import { regionPicks } from '../../features/region/regionPlaceSearch';
 import { useCachedStations } from '../../features/stations/useCachedStations';
 import { FestivalDetail, type FestivalDay } from './FestivalDetail';
+import { PhotoBanner } from './PhotoBanner';
+import { FilterChip, MoreRow, RegionRow, SearchRow, SIDO } from './RecommendFilters';
+import { ALL } from '../../features/places/guideList';
 import { addDays } from '../calendar/calendarUtils';
 import { haversineKm } from '../../utils/geo';
 import { loadFestivalStars, saveFestivalStars } from '../../storage/appStorage';
@@ -41,7 +44,6 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
   const stations = useCachedStations();
   // 검색어가 지역 이름이면('강남구') 고를 수 있는 지역 줄
   const regions = useMemo(() => regionPicks(stations, query, SIDO), [query, stations]);
-  const [regionOpen, setRegionOpen] = useState(false);
   const [opened, setOpened] = useState<FestivalItem | null>(null);
   // 찜한 행사(폰에 저장, 다른 시·도 것도 '# 찜'에 함께). 끝난 행사는 안 보임
   const [stars, setStars] = useState<FestivalItem[]>([]);
@@ -52,7 +54,6 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
     saveFestivalStars(next);
     return next;
   });
-  const bannerWidth = useWindowDimensions().width - 40;
   // 자료에 사진이 없는 행사·장소는 이름으로 네이버 사진을 찾아 채움(못 찾으면 null → 손그림 아이콘)
   const [found, setFound] = useState<Record<string, string | null>>({});
   // 보이는 스키장·눈썰매장만 그곳 오늘 날씨를 받음(못 받으면 null → 날씨 없이)
@@ -166,18 +167,7 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
     }
     return undefined;
   }, [lookups]);
-  const chip = (name: string, selected: boolean, onPress: () => void) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      hitSlop={4}
-      key={name}
-      onPress={() => { onPress(); resetPage(); }}
-      style={[styles.hotPlaceChip, styles.festivalChip, selected && { borderColor: accentTone }]}
-    >
-      <Text style={[styles.hotPlaceChipText, styles.festivalChipText, selected && { color: accentTone }]}>{name}</Text>
-    </Pressable>
-  );
+  const chip = (name: string, selected: boolean, onPress: () => void) => <FilterChip key={name} name={name} onPress={() => { onPress(); resetPage(); }} selected={selected} />;
   return (
     <View style={styles.festivalSection}>
       <View style={styles.defaultGuideSourceRow}>
@@ -186,53 +176,26 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
         <Text numberOfLines={1} style={styles.defaultGuideSourceHint}>2주 안 · 한국관광공사·문화정보원</Text>
       </View>
       {/* 검색: 제목·장소·주소 글자 */}
-      <View style={styles.festivalSearchRow}>
-        <DoodleIcon name="search" size={18} />
-        <TextInput
-          accessibilityLabel="행사 검색"
-          onChangeText={(text) => { setQuery(text); resetPage(); }}
-          // 맞는 행사가 없을 때만 맨 위 지역으로(행사 이름으로 찾은 결과를 치우지 않게)
-          onSubmitEditing={() => { if (shown.length === 0) pickRegion(regions[0]); }}
-          placeholder="행사·장소·지역 검색"
-          placeholderTextColor="#9A9AA3"
-          returnKeyType="search"
-          style={styles.festivalSearchInput}
-          value={query}
-        />
-        {!!query && (
-          <Pressable accessibilityLabel="검색어 지우기" hitSlop={8} onPress={() => { setQuery(''); resetPage(); }}>
-            <DoodleIcon color="#9A9AA3" name="close" size={16} />
-          </Pressable>
-        )}
-      </View>
+      <SearchRow
+        label="행사 검색"
+        onChange={(text) => { setQuery(text); resetPage(); }}
+        // 맞는 행사가 없을 때만 맨 위 지역으로(행사 이름으로 찾은 결과를 치우지 않게)
+        onSubmit={() => { if (shown.length === 0) pickRegion(regions[0]); }}
+        placeholder="행사·장소·지역 검색"
+        value={query}
+      />
       <RegionKeywordRows
         keywords={regions.map((region) => region.label)}
         onPick={(label) => pickRegion(regions.find((region) => region.label === label))}
         query={query}
       />
-      {/* 지역: 누르면 시·도와 구·군 칩이 펼쳐짐 */}
-      <Pressable
-        accessibilityLabel={`지역 ${sido} ${gu === ALL ? '전체' : gu}. 누르면 ${regionOpen ? '접어요' : '바꿀 수 있어요'}`}
-        accessibilityRole="button"
-        onPress={() => setRegionOpen((value) => !value)}
-        style={({ pressed }) => [styles.festivalRegionRow, pressed && styles.pressedFeedback]}
-      >
-        <DoodleIcon name="location-sharp" size={17} />
-        <Text style={[styles.festivalRegionText, { color: accentTone }]}>{sido}{gu === ALL ? '' : ` · ${gu}`}</Text>
-        <DoodleIcon name={regionOpen ? 'chevron-up' : 'chevron-down'} size={14} />
-      </Pressable>
-      {regionOpen && (
-        <View style={styles.festivalRegionPanel}>
-          <Text style={styles.festivalRegionLabel}>시·도</Text>
-          <View style={styles.festivalChipWrap}>{SIDO.map((name) => chip(name, name === sido, () => { setSido(name); setGu(ALL); setKind(ALL); }))}</View>
-          {gus.length > 1 && (
-            <>
-              <Text style={styles.festivalRegionLabel}>구·군</Text>
-              <View style={styles.festivalChipWrap}>{[ALL, ...gus].map((name) => chip(name, name === gu, () => setGu(name)))}</View>
-            </>
-          )}
-        </View>
-      )}
+      <RegionRow
+        gu={gu}
+        gus={gus}
+        onGu={(name) => { setGu(name); resetPage(); }}
+        onSido={(name) => { setSido(name); setGu(ALL); setKind(ALL); resetPage(); }}
+        sido={sido}
+      />
       {/* 칩 줄마다 무엇을 고르는지 작은 설명 한 줄 */}
       {themes.length > 0 && <Text style={styles.festivalFilterLabel}>테마</Text>}
       {themes.length > 0 && (
@@ -252,64 +215,22 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
       ) : loaded && shown.length === 0 && regions.length === 0 && (
         <Text style={styles.festivalEmpty}>{items.length === 0 || (gu !== ALL && !gus.includes(gu)) ? `${sido}${gu === ALL ? '' : ` ${gu}`}에서 2주 안에 열리는 행사를 찾지 못했어요.` : '조건에 맞는 행사가 없어요.'}</Text>
       )}
-      {/* 행사마다 화면 폭 큰 사진, 아래쪽을 어둡게 흐려 그 위에 흰 글씨(사진 없으면 강조색 바탕) */}
       {visible.map((item) => (
-        <Pressable
+        <PhotoBanner
           accessibilityLabel={`${item.title}, ${periodText(item)}. 누르면 자세히 봐요`}
-          accessibilityRole="button"
+          badge={[starIds.has(item.id) && '찜', !!item.start && item.start <= today && '진행 중', weatherOf(item)?.text].filter(Boolean).join(' · ')}
+          image={item.image}
           key={item.id}
+          meta={[periodText(item), item.place || (item.start ? placeArea(item.address)?.region : item.address.split(' ').slice(0, 2).join(' ')), !item.start && distanceOf(item) < Infinity && `${Math.round(distanceOf(item))}km`].filter(Boolean).join(' · ')}
+          noImageIcon={NO_IMAGE_ICONS[item.kind ?? ''] ?? 'flag-outline'}
           onPress={() => setOpened(item)}
-          style={({ pressed }) => [styles.festivalBanner, !item.image && { backgroundColor: accentTone }, pressed && styles.pressedFeedback]}
-        >
-          {/* 사진이 없으면 위쪽 가운데에 종류 손그림 아이콘(빈 바탕만 보이지 않게) */}
-          {!item.image && (
-            <View pointerEvents="none" style={styles.festivalBannerNoImage}>
-              <DoodleIcon color="#FFFFFF" name={NO_IMAGE_ICONS[item.kind ?? ''] ?? 'flag-outline'} noSpark size={52} />
-            </View>
-          )}
-          {/* 공연·전시 포스터는 세로라 통째로 보이게 가운데 두고, 양옆은 같은 그림을 흐리게 깔아 채움 */}
-          {!!item.image && (isPoster(item)
-            ? <>
-              {/* 흐린 배경은 1/8 크기로 읽어 흐리게 한 뒤 8배로 키움(흐림 계산이 약 1/64, 여러 장 그려도 덜 버벅임) */}
-              <Image
-                blurRadius={3}
-                resizeMethod="resize"
-                resizeMode="cover"
-                source={{ uri: item.image }}
-                style={{ height: 190 / BLUR_SHRINK, left: 0, position: 'absolute', top: 0, transform: [{ scale: BLUR_SHRINK }], transformOrigin: 'top left', width: bannerWidth / BLUR_SHRINK }}
-              />
-              <Image accessibilityIgnoresInvertColors resizeMethod="resize" resizeMode="contain" source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
-            </>
-            // resize: 원본(포스터는 수천 px)이 아니라 배너 크기로 줄여 읽어 메모리·디코딩을 아낌
-            : <Image accessibilityIgnoresInvertColors resizeMethod="resize" resizeMode="cover" source={{ uri: item.image }} style={StyleSheet.absoluteFill} />)}
-          {/* 아래로 짙어지는 그늘: SVG 대신 RN 기본 그라데이션(배너가 수십 장이어도 스크롤 때 다시 그리는 부담이 적음) */}
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: FADE }]} />
-          <View style={styles.festivalBannerText}>
-            {(starIds.has(item.id) || (!!item.start && item.start <= today) || !!weatherOf(item)) && (
-              <Text style={styles.festivalBannerBadge}>{[starIds.has(item.id) && '찜', !!item.start && item.start <= today && '진행 중', weatherOf(item)?.text].filter(Boolean).join(' · ')}</Text>
-            )}
-            <Text numberOfLines={2} style={styles.festivalBannerTitle}>{item.title}</Text>
-            {/* 한 줄 소개(서버가 상세 소개 첫 문장을 붙임, 공연·전시는 없는 경우가 많음) */}
-            {!!item.summary && <Text numberOfLines={1} style={styles.festivalBannerSummary}>{item.summary}</Text>}
-            <View style={styles.festivalBannerMetaRow}>
-              <Text numberOfLines={1} style={styles.festivalBannerMeta}>{[periodText(item), item.place || (item.start ? placeArea(item.address)?.region : item.address.split(' ').slice(0, 2).join(' ')), !item.start && distanceOf(item) < Infinity && `${Math.round(distanceOf(item))}km`].filter(Boolean).join(' · ')}</Text>
-              <DoodleIcon color="#FFFFFF" name="chevron-forward" noSpark size={18} />
-            </View>
-          </View>
-        </Pressable>
+          poster={isPoster(item)}
+          // 한 줄 소개(서버가 상세 소개 첫 문장을 붙임, 공연·전시는 없는 경우가 많음)
+          summary={item.summary}
+          title={item.title}
+        />
       ))}
-      {shown.length > FIRST_COUNT && (
-        <Pressable
-          accessibilityLabel={count >= shown.length ? '행사 접기' : `행사 더 보기, ${shown.length - count}건 남음`}
-          accessibilityRole="button"
-          hitSlop={6}
-          onPress={() => setCount((value) => (value >= shown.length ? FIRST_COUNT : value + MORE_COUNT))}
-          style={({ pressed }) => [styles.festivalMoreButton, pressed && styles.pressedFeedback]}
-        >
-          <Text style={[styles.festivalMoreText, { color: accentTone }]}>{count >= shown.length ? '접기' : `더 보기 · ${shown.length - count}건 남음`}</Text>
-          <DoodleIcon name={count >= shown.length ? 'chevron-up' : 'chevron-down'} size={14} />
-        </Pressable>
-      )}
+      <MoreRow count={count} first={FIRST_COUNT} label="행사" onPress={() => setCount((value) => (value >= shown.length ? FIRST_COUNT : value + MORE_COUNT))} total={shown.length} unit="건" />
       <FestivalDetail
         item={opened}
         days={opened ? daysOf(opened) : []}
@@ -329,16 +250,12 @@ export function FestivalList({ city, nowHour, onAdd, today, weatherAt, weatherOn
 
 const FIRST_COUNT = 3;
 const MORE_COUNT = 5;
-const BLUR_SHRINK = 8;
-const FADE = 'linear-gradient(to bottom, rgba(0,0,0,0) 25%, rgba(0,0,0,0.35) 50%, rgba(0,0,0,0.78) 72%, rgba(0,0,0,0.96) 100%)';
 const isPoster = (item: FestivalItem) => item.kind === '공연' || item.kind === '전시';
-const ALL = '전체';
 const KINDS = ['축제', '공연', '전시'];
 const SPOT_THEME = '스키·눈썰매';
 const STAR_THEME = '찜';
 // 손그림으로 그려지는 것만(snow-outline 등 날씨 이름은 입체 날씨 아이콘으로 그려져 어울리지 않음)
 const NO_IMAGE_ICONS: Record<string, 'calendar-outline' | 'flag-outline' | 'location-sharp' | 'sparkles'> = { 공연: 'sparkles', 눈썰매장: 'location-sharp', 스키장: 'location-sharp', 전시: 'calendar-outline', 축제: 'flag-outline' };
-const SIDO = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
 
 const shortDate = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 const periodText = (item: FestivalItem) => (!item.start ? `${item.kind ?? ''} · 겨울 시즌` : item.start === item.end ? shortDate(item.start) : `${shortDate(item.start)}~${shortDate(item.end)}`);

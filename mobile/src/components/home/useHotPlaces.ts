@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from 'react';
 
 import { getGuidePlaceInfo, getGuidePlaces } from '../../api/dustEndpoints';
 import { bannerThemes, type GuidePlace, guideThemes, type HotTheme, isClosedToday, type PlaceInfo } from '../../features/dashboard/hotPlaces';
@@ -19,6 +19,36 @@ const MAX = 12;
 let lastMore = { count: 0, key: '' };
 // 실패하면 3초, 6초 … 48초 뒤 다시
 const retryDelay = (attempt: number) => 3000 * 2 ** Math.min(attempt, 4);
+
+// 보이는 장소(쉼표로 이은 번호)의 운영 시간·소개를 받아 setInfos에 채움. 일정 추천도 함께 씀
+export function useLoadPlaceInfos(shownIds: string, setInfos: Dispatch<SetStateAction<Record<string, PlaceInfo>>>) {
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // 앱을 켤 때 날씨·뉴스와 한꺼번에 몰리면 서버가 429로 거절해서(한 IP 초당 10번) 하나씩 차례로 받고, 못 받은 곳은 쉬었다가 세 번까지 다시 받음
+    const loadInfos = async (ids: string[], round: number) => {
+      const missed: string[] = [];
+      for (const id of ids) {
+        if (!alive) return;
+        try {
+          const info = await remember(infoCache, id, () => getGuidePlaceInfo(id).then((data) => {
+            if (!data?.info || Object.keys(data.info).length === 0) throw new Error('no info');
+            // 서버가 문장 끝에서 자르면 '인상적이다.…'가 됨
+            return { ...data.info, overview: data.info.overview?.replace(/\.…$/, '.') };
+          }));
+          if (alive) setInfos((prev) => (prev[id] === info ? prev : { ...prev, [id]: info }));
+        } catch {
+          missed.push(id);
+          // 못 받은 곳은 빈 정보로 두고 보여 줌(다시 받으면 채움)
+          if (alive) setInfos((prev) => (prev[id] ? prev : { ...prev, [id]: {} }));
+        }
+      }
+      if (alive && missed.length > 0 && round < 3) timer = setTimeout(() => loadInfos(missed, round + 1), retryDelay(round));
+    };
+    if (shownIds) loadInfos(shownIds.split(','), 0);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [setInfos, shownIds]);
+}
 
 type Options = { center?: { lat: number; lng: number } | null; day: string; home: boolean; outdoor: boolean; raining: boolean; time: string; until?: string };
 
@@ -49,32 +79,7 @@ export function useHotThemes({ center, day, home, outdoor, raining, time, until 
   const limit = Math.min(MAX, FIRST + (more.key === key ? more.count : 0));
   const themes = useMemo(() => bannerThemes(candidates, day, (place) => isClosedToday(infos[place.id], day, time, until)).slice(0, limit), [candidates, day, infos, limit, time, until]);
   const shownIds = themes.map((theme) => theme.places[0].id).join();
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // 앱을 켤 때 날씨·뉴스와 한꺼번에 몰리면 서버가 429로 거절해서(한 IP 초당 10번) 하나씩 차례로 받고, 못 받은 곳은 쉬었다가 세 번까지 다시 받음
-    const loadInfos = async (ids: string[], round: number) => {
-      const missed: string[] = [];
-      for (const id of ids) {
-        if (!alive) return;
-        try {
-          const info = await remember(infoCache, id, () => getGuidePlaceInfo(id).then((data) => {
-            if (!data?.info || Object.keys(data.info).length === 0) throw new Error('no info');
-            // 서버가 문장 끝에서 자르면 '인상적이다.…'가 됨
-            return { ...data.info, overview: data.info.overview?.replace(/\.…$/, '.') };
-          }));
-          if (alive) setInfos((prev) => (prev[id] === info ? prev : { ...prev, [id]: info }));
-        } catch {
-          missed.push(id);
-          // 못 받은 곳은 빈 정보로 두고 보여 줌(다시 받으면 채움)
-          if (alive) setInfos((prev) => (prev[id] ? prev : { ...prev, [id]: {} }));
-        }
-      }
-      if (alive && missed.length > 0 && round < 3) timer = setTimeout(() => loadInfos(missed, round + 1), retryDelay(round));
-    };
-    if (shownIds) loadInfos(shownIds.split(','), 0);
-    return () => { alive = false; clearTimeout(timer); };
-  }, [shownIds]);
+  useLoadPlaceInfos(shownIds, setInfos);
   // 운영 시간을 확인하기 전에 보여 주면 닫은 곳이 잠깐 나왔다 바뀌어서, 확인한 곳까지만 보여 줌. 처음 몇 곳을 다 확인할 때까지는 '찾는 중'
   const unchecked = themes.findIndex((theme) => !infos[theme.places[0].id]);
   const ready = unchecked < 0 ? themes.length : unchecked;

@@ -114,7 +114,7 @@ export function HomeActivityGuideList({
   // 장소가 하나도 없는 날에도 일정 추천으로 갈 길은 남긴다.
   const moreCell = (
     <Pressable
-      accessibilityLabel="더 보기, 축제·공연·전시"
+      accessibilityLabel="더 보기, 관광지·맛집·행사"
       accessibilityRole="button"
       onPress={() => onOpenPlaces(placeX.current)}
       style={({ pressed }) => [styles.dayFlowPlace, styles.dayFlowMore, pressed && styles.pressedFeedback]}
@@ -123,7 +123,7 @@ export function HomeActivityGuideList({
         <View style={styles.dayFlowMoreCircle}><DoodleIcon name="add" noSpark size={30} /></View>
       </View>
       <Text style={styles.dayFlowPlaceTitle}>더 보기</Text>
-      <Text style={[styles.dayFlowMeta, { textAlign: 'center' }]}>축제 · 공연 · 전시</Text>
+      <Text style={[styles.dayFlowMeta, { textAlign: 'center' }]}>관광지 · 맛집 · 행사</Text>
     </Pressable>
   );
   const places = groups.length > 0 ? (

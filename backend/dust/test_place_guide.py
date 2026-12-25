@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
@@ -21,8 +22,8 @@ def hub(name, rank, lat=38.38, lng=128.46):
 
 
 class PickPlacesTests(SimpleTestCase):
-    def pick(self, items, hubs=(), cafes=(), district="51820"):
-        rows = guide.pick_places(items, {district: (list(hubs), list(cafes))}, {}, NAMES)
+    def pick(self, items, hubs=(), cafes=(), foods=(), district="51820"):
+        rows = guide.pick_places(items, {district: (list(hubs), list(cafes), list(foods))}, {}, NAMES)
         return {row["title"]: row for row in rows}
 
     def test_name_keys_ignore_region_and_beach_word(self):
@@ -57,6 +58,33 @@ class PickPlacesTests(SimpleTestCase):
         self.assertEqual(list(found), ["바다정원"])
         self.assertEqual((found["바다정원"]["visits"], found["바다정원"]["rank"], found["바다정원"]["indoor"]), (3, None, True))
 
+    def test_food_needs_photo_match_and_visits(self):
+        items = [item("1", "가람집옹심이", "FD010100", content_type="39"), item("2", "안 가본 국밥", "FD010100"), item("3", "맥도날드 고성점", "FD030200"), item("4", "밤술집", "FD040200")]
+        found = self.pick(items, foods=[("가람집옹심이", "51820")] * 2 + [("맥도날드/고성점", "51820"), ("밤술집", "51820")])
+        self.assertEqual(list(found), ["가람집옹심이"])
+        food = found["가람집옹심이"]
+        self.assertEqual((food["theme"], food["visits"], food["rank"], food["indoor"]), ("한식", 2, None, True))
+
+    def test_sejong_code_comes_twice(self):
+        sejong = {**item("1", "국립세종수목원", "NA040500"), "lDongRegnCd": "36110", "lDongSignguCd": "36110"}
+        found = self.pick([sejong], [hub("국립세종수목원", 1)], district="36110")
+        self.assertEqual(found["국립세종수목원"]["district"], "36110")
+
+    def test_food_and_cafe_never_match_each_other(self):
+        items = [item("1", "바다정원", "FD050100"), item("2", "솔밭", "FD010100")]
+        self.assertEqual(self.pick(items, cafes=[("솔밭", "51820")], foods=[("바다정원", "51820")]), {})
+
+    def test_sight_hub_never_matches_a_restaurant(self):
+        self.assertEqual(self.pick([item("1", "경포대횟집", "FD010100")], [hub("경포대", 1)]), {})
+
+
+class FetchRanksTests(SimpleTestCase):
+    def test_related_places_split_into_cafes_and_food(self):
+        related = [{"rlteTatsNm": name, "rlteSignguCd": "51820", "rlteCtgryMclsNm": middle, "rlteCtgrySclsNm": small}
+                   for name, middle, small in (("바다정원", "음식", "카페/찻집"), ("가람집", "음식", "한식"), ("건봉사", "관광지", "사찰"))]
+        with patch.object(guide, "_get", side_effect=lambda path, **params: (3, related if path.startswith("TarRlte") else [])):
+            self.assertEqual(guide.fetch_ranks("202611", ["51820"]), {"51820": ([], [("바다정원", "51820")], [("가람집", "51820")])})
+
 
 def row(content_id, **extra):
     return {"content_id": content_id, "content_type": "12", "district": "51820", "title": f"곳{content_id}", "address": "", "lat": 38.38, "lng": 128.46, "image": "https://x/a.jpg",
@@ -66,7 +94,7 @@ def row(content_id, **extra):
 class CollectTests(TestCase):
     def collect(self, rows, districts=("51820",), ranked=("51820",)):
         with patch.object(guide, "_codes", return_value=({code: "고성군" for code in districts}, {})), patch.object(guide, "fetch_photo_places", return_value=[]), \
-                patch.object(guide, "latest_month", return_value="202611"), patch.object(guide, "fetch_ranks", return_value={code: ([], []) for code in ranked}), \
+                patch.object(guide, "latest_month", return_value="202611"), patch.object(guide, "fetch_ranks", return_value={code: ([], [], []) for code in ranked}), \
                 patch.object(guide, "pick_places", return_value=rows):
             return guide.collect(date(2026, 12, 21))
 
@@ -115,6 +143,11 @@ class GuideEndpointTests(TestCase):
         self.assertEqual([place["id"] for place in places if place["theme"] == "전통·역사"], ["2", "1"])
         self.assertEqual([place["id"] for place in places if place["theme"] == "카페"], ["5", "4"])
 
+    def test_home_list_has_no_restaurants(self):
+        GuidePlace.objects.all().delete()
+        GuidePlace.objects.create(**row("9", theme="한식", kind="관광식당"), updated_at=timezone.now())
+        self.assertEqual(guide.places_near(38.38, 128.46), [])
+
     def test_bad_position_is_400(self):
         for params in ({}, {"lat": "x", "lng": 1}, {"lat": "nan", "lng": "nan"}, {"lat": "inf", "lng": 128}, {"lat": 90, "lng": 128}):
             self.assertEqual(self.client.get("/dust/places/guide/", params).status_code, 400, params)
@@ -135,3 +168,42 @@ class GuideEndpointTests(TestCase):
             self.assertEqual(self.client.get("/dust/places/guide/info/", {"id": "999"}).status_code, 404)
             self.assertEqual(self.client.get("/dust/places/guide/info/", {"id": "1;x"}).status_code, 400)
             fetch.assert_not_called()
+
+
+@patch.dict("os.environ", {"APP_TEST_TOKEN": ""})
+class GuideListTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        for data in (
+            row("1", address="강원특별자치도 고성군 거진읍 1", rank=5), row("2", address="강원특별자치도 속초시 2", rank=1),
+            row("3", address="강원특별자치도 속초시 3", theme="카페", rank=None, visits=9),
+            row("4", address="강원특별자치도 속초시 4", theme="한식", rank=None, visits=2), row("5", address="강원특별자치도 고성군 5", theme="일식", rank=None, visits=7),
+            row("6", address="전남광주통합특별시 동구 6", theme="한식", rank=None, visits=1), row("7", address="전남광주통합특별시 여수시 7", theme="한식", rank=None, visits=1),
+        ):
+            GuidePlace.objects.create(**data, updated_at=timezone.now())
+
+    def ids(self, city, group):
+        response = self.client.get("/dust/places/guide/list/", {"city": city, "group": group})
+        self.assertEqual(response.status_code, 200)
+        return [place["id"] for place in response.json()["places"]]
+
+    def test_sido_of(self):
+        for address, sido in (("전남광주통합특별시 동구 금남로 1", "광주"), ("전남광주통합특별시 여수시 1", "전남"), ("강원특별자치도 고성군", "강원"), ("서울특별시 종로구", "서울"), ("", "")):
+            self.assertEqual(guide.sido_of(address), sido, address)
+
+    def test_groups_and_order(self):
+        self.assertEqual(self.ids("강원", "spot"), ["2", "1", "3"])
+        self.assertEqual(self.ids("강원특별자치도", "food"), ["5", "4"])
+        place = self.client.get("/dust/places/guide/list/", {"city": "강원", "group": "food"}).json()["places"][0]
+        self.assertEqual((place["district_name"], place["theme"]), ("고성군", "일식"))
+
+    def test_gwangju_and_jeonnam_do_not_mix(self):
+        self.assertEqual((self.ids("광주", "food"), self.ids("전남", "food")), (["6"], ["7"]))
+
+    def test_sejong_road_name_is_not_a_district(self):
+        GuidePlace.objects.create(**row("8", address="세종특별자치시 갈매로 388"), updated_at=timezone.now())
+        self.assertEqual([place["district_name"] for place in self.client.get("/dust/places/guide/list/", {"city": "세종", "group": "spot"}).json()["places"]], [""])
+
+    def test_unknown_city_or_group_is_400(self):
+        for params in ({"city": "없는곳", "group": "food"}, {"city": "서울", "group": "x"}, {}):
+            self.assertEqual(self.client.get("/dust/places/guide/list/", params).status_code, 400, params)

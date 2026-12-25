@@ -925,6 +925,7 @@ export function AppContent() {
 
         {activeTab === 'recommend' && (
           <RecommendScreen
+            center={normalizeLatLng(findStationForRegion(selectedRegion)?.lat, findStationForRegion(selectedRegion)?.lng)}
             city={selectedRegion?.city}
             onOpenCalendarDraft={openCalendarDraft}
             todayDateLabel={todayDateLabel}

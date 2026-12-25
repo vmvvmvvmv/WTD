@@ -397,6 +397,17 @@ def guide_places(request):
 
 
 @api_view(['GET'])
+def guide_place_list(request):
+    # 일정 추천의 관광지·맛집: 고른 시·도의 목록(미리 모아 둔 표에서만 읽음).
+    from dust.services.place_guide import places_in
+
+    area, group = canonical_sido_name(request.GET.get("city", "")), request.GET.get("group")
+    if area not in SIDO_ALIASES or group not in ("spot", "food"):
+        return error_response(400, "시·도와 종류가 필요해요.")
+    return Response({"places": places_in(area, group)})
+
+
+@api_view(['GET'])
 def guide_place_info(request):
     from dust.services.place_guide import place_info
 
