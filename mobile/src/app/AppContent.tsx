@@ -10,6 +10,7 @@ import { HomeRegionSearchPanel } from '../components/home/HomeRegionSearchPanel'
 import { useRegionTransition } from '../components/home/useRegionTransition';
 import { FullMapScreen } from '../components/map/FullMapScreen';
 import { useMapSearch } from '../components/map/useMapSearch';
+import { useWalkLog } from '../features/walk/useWalkLog';
 import { normalizeLatLng } from '../utils/geo';
 import { stationRegionName, type RegionSearchResult } from '../features/region/regionPlaceSearch';
 import { useRegionPlaceSearch } from '../features/region/useRegionPlaceSearch';
@@ -112,6 +113,7 @@ export function AppContent() {
 
   const {
     events: calendarEvents,
+    eventsUnreadable: calendarEventsUnreadable,
     hydrateEvents: hydrateCalendarEvents,
     addEvent: addCalendarEvent,
     addEvents: addCalendarEvents,
@@ -240,6 +242,7 @@ export function AppContent() {
   const homeSearchRegion = gpsRegion ?? selectedRegion;
   const homeSearchOriginStation = findStationForRegion(homeSearchRegion);
   const homeSearchCoords = normalizeLatLng(homeSearchOriginStation?.lat, homeSearchOriginStation?.lng);
+  useWalkLog({ events: calendarEvents, home: homeSearchCoords, loaded: hasLoadedCalendarStore, unreadable: calendarEventsUnreadable });
   const homeRegionSearch = useRegionPlaceSearch(
     homeRegionSearchText,
     mapStations,
